@@ -1,4 +1,0 @@
-# 兼容根目录旧入口与数据库同步；独立部署使用各项目自己的 requirements.txt。
--r DATA/DATADAJIANG/requirements.txt
--r DATA/DATAGAODE/requirements.txt
--r DATA/DATATIANDI/requirements.txt

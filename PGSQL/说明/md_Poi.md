@@ -11,7 +11,7 @@ python DATA/DATAGAODE/main.py --action poidata --region "东昌府区" --grid-si
 python DATA/DATATIANDI/main.py --action poidata --region "郑州市" --grid-size 50000 --keywords "公园"
 ```
 
-下文带 `--category` / `--provider` 的命令使用根目录 `main.py` 兼容入口；独立入口省略这两个参数。数据库连接在对应项目的 `settings.local.json` 中配置，采集参数在对应项目的 `config/settings.py` 中配置。
+使用对应项目的独立入口。数据库连接在对应项目的 `settings.local.json` 中配置，采集参数在对应项目的 `config/settings.py` 中配置。
 
 **核心特性：**
 - 支持从数据库动态获取区域边界（省/市两级）
@@ -25,16 +25,15 @@ python DATA/DATATIANDI/main.py --action poidata --region "郑州市" --grid-size
 ## 命令行接口结构
 
 ```bash
-main.py --category <poi|dji> [--provider <amap|tianditu>] [--action <poitype|poidata>]
+python DATA/DATAGAODE/main.py --action <poitype|poidata>
+python DATA/DATATIANDI/main.py --action <poitype|poidata>
 ```
 
 ### 接口层级
 
 | 层级 | 参数 | 选项 | 说明 |
 |------|------|------|------|
-| 一级分类 | `--category` | `poi`, `dji` | **必填**，选择数据模块 |
-| 数据源 | `--provider` | `amap`, `tianditu` | POI模块**必填**，选择地图数据源 |
-| 操作类型 | `--action` | `poitype`, `poidata` | POI模块**必填**，选择操作类型 |
+| 操作类型 | `--action` | `poitype`, `poidata` | 选择操作类型，默认 `poidata` |
 
 ---
 
@@ -52,16 +51,16 @@ POI数据获取支持**两种搜索模式**，系统会根据传入参数自动�
 
 ```bash
 # 高德类型列表入库到 gis_poiType_gd
-python main.py --category poi --provider amap --action poitype --save-to-db
+python DATA/DATAGAODE/main.py --action poitype --save-to-db
 
 # 天地图类型列表入库到 gis_poiType_td
-python main.py --category poi --provider tianditu --action poitype --save-to-db
+python DATA/DATATIANDI/main.py --action poitype --save-to-db
 
 # 高德地图 - 从数据库读取POI类型
-python main.py --category poi --provider amap --action poitype
+python DATA/DATAGAODE/main.py --action poitype
 
 # 天地图 - 从数据库读取POI类型
-python main.py --category poi --provider tianditu --action poitype
+python DATA/DATATIANDI/main.py --action poitype
 
 
 ```
@@ -70,8 +69,6 @@ python main.py --category poi --provider tianditu --action poitype
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `--category` | string | 是 | 固定值 `poi` |
-| `--provider` | string | 是 | `amap` 或 `tianditu` |
 | `--action` | string | 是 | 固定值 `poitype` |
 | `--save-to-db` | bool | 否 | 将 POI 类型写入对应数据库表 |
 
@@ -79,17 +76,17 @@ python main.py --category poi --provider tianditu --action poitype
 
 | 数据源 | 获取方式 | 入库表 |
 |--------|----------|--------|
-| 高德 | `main.py` 调用 `_get_amap_poi_types()`，从数据库 `gis_poiType_gd` 表读取 | `gis_poiType_gd` |
-| 天地图 | `main.py` 调用 `_get_tianditu_poi_types()`，从数据库 `gis_poiType_td` 表读取 | `gis_poiType_td` |
+| 高德 | 本项目 `poi_types.py` 的 `get_poi_types()`，优先从 API 获取 | `gis_poi_type_gd` |
+| 天地图 | 本项目 `poi_types.py` 的 `get_poi_types()`，优先从数据库获取 | `gis_poi_type_td` |
 
 **核心代码函数**：
 
 | 函数名 | 功能 | 位置 |
 |--------|------|------|
-| `_get_amap_poi_types(db_config)` | 从数据库读取高德POI类型列表 | `main.py` 第34行 |
-| `_get_tianditu_poi_types(db_config)` | 从数据库读取天地图POI类型列表 | `main.py` 第114行 |
-| `_save_poi_types_to_db(types_data, provider, db_config, type_table)` | 将POI类型数据入库 | `main.py` 第194行 |
-| `_print_poi_types(types_data, provider)` | 打印POI类型列表到控制台 | `main.py` 第294行 |
+| `get_poi_types(db_config, api_key)` | 获取高德 POI 类型列表 | `DATA/DATAGAODE/poi_types.py` |
+| `get_poi_types(db_config)` | 获取天地图 POI 类型列表 | `DATA/DATATIANDI/poi_types.py` |
+| `_save_poi_types_to_db(types_data, provider, db_config, type_table)` | 将 POI 类型数据入库 | 各项目 `poi_types.py` |
+| `_print_poi_types(types_data, provider)` | 将 POI 类型列表写入日志 | 各项目 `poi_types.py` |
 
 **数据库表结构**（`gis_poiType_gd` / `gis_poiType_td`）：
 
@@ -174,18 +171,18 @@ Action: Get POI Types
 **调用方式**：
 ```bash
 # 搜索郑州市指定矩形范围内的医院
-python main.py --category poi --provider amap --action poidata \
+python DATA/DATAGAODE/main.py --action poidata \
   --lat-min 34.65 --lat-max 34.80 --lng-min 113.55 --lng-max 113.75 --keywords "医院"
 
 # 获取矩形范围内所有POI类型
-python main.py --category poi --provider amap --action poidata \
+python DATA/DATAGAODE/main.py --action poidata \
   --lat-min 34.65 --lat-max 34.80 --lng-min 113.55 --lng-max 113.75 --keywords "全部"
 ```
 
 ##### 天地图矩形范围示例
 ```bash
 # 天地图矩形范围搜索 郑州市指定区域内的公园
-python main.py --category poi --provider tianditu --action poidata --lat-min 34.65 --lat-max 34.80 --lng-min 113.55 --lng-max 113.75 --keywords "公园"
+python DATA/DATATIANDI/main.py --action poidata --lat-min 34.65 --lat-max 34.80 --lng-min 113.55 --lng-max 113.75 --keywords "公园"
 ```
 
 > 注意：天地图支持 `all` / `全部` 全类型模式，但会按类型表中的每个分类名称循环搜索，效率较低。推荐直接使用具体关键词，例如 `学校`、`医院`、`公园`。
@@ -196,7 +193,7 @@ python main.py --category poi --provider tianditu --action poidata --lat-min 34.
 
 ```bash
 # 示例：爬取郑州高新区范围内所有POI（近似边界）
-python main.py --category poi --provider amap --action poidata --lat-min 34.70 --lat-max 34.78 --lng-min 113.56 --lng-max 113.66 --keywords "全部"
+python DATA/DATAGAODE/main.py --action poidata --lat-min 34.70 --lat-max 34.78 --lng-min 113.56 --lng-max 113.66 --keywords "全部"
 ```
 
 > 说明：上述坐标为近似值，若需精确行政边界建议从 `jc_shi`/`jc_xian` 等矢量表或在线地图工具获取多边形边界。
@@ -205,8 +202,6 @@ python main.py --category poi --provider amap --action poidata --lat-min 34.70 -
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `--category` | string | 是 | 固定值 `poi` |
-| `--provider` | string | 是 | `amap` 或 `tianditu` |
 | `--action` | string | 是 | 固定值 `poidata` |
 | `--lat-min` | float | 是 | 最小纬度（矩形左下角） |
 | `--lat-max` | float | 是 | 最大纬度（矩形右上角） |
@@ -259,21 +254,19 @@ POI 数据默认直接入库：
 **调用方式**：
 ```bash
 # 搜索郑州市范围内的学校（网格大小50000米=50公里）
-python main.py --category poi --provider amap --action poidata --region "郑州市" --grid-size 50000 --keywords "学校"
+python DATA/DATAGAODE/main.py --action poidata --region "郑州市" --grid-size 50000 --keywords "学校"
 
 # 搜索聊城市东昌府区范围内的学校（网格大小50000米=50公里，需 jc_xian 中有该区边界）
-python main.py --category poi --provider amap --action poidata --region "东昌府区" --grid-size 50000 --keywords "学校"
+python DATA/DATAGAODE/main.py --action poidata --region "东昌府区" --grid-size 50000 --keywords "学校"
 
 # 获取河南省范围内所有POI类型（网格大小200000米=200公里）
-python main.py --category poi --provider amap --action poidata --region "河南省" --grid-size 200000 --keywords "all"
+python DATA/DATAGAODE/main.py --action poidata --region "河南省" --grid-size 200000 --keywords "all"
 ```
 
 **参数说明**：
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `--category` | string | 是 | 固定值 `poi` |
-| `--provider` | string | 是 | `amap` 或 `tianditu` |
 | `--action` | string | 是 | 固定值 `poidata` |
 | `--region` | string | 是 | **中文区域名称**（如"河南省"、"郑州市"；高德还支持完整区县名，如"东昌府区"） |
 | `--grid-size` | int | 否 | 网格大小（**米**），默认根据区域级别自动设置 |

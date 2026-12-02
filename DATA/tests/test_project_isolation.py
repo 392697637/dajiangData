@@ -172,24 +172,5 @@ class ProjectCommandTests(unittest.TestCase):
                 ])
                 conn.close.assert_called_once()
 
-    def test_old_entry_dispatches_only_selected_project(self):
-        import main as legacy
-
-        cases = [
-            (['--category', 'dji', '--action', 'dji', '--region', '河南省'],
-             'DATA.DATADAJIANG.cli', ['--region', '河南省']),
-            (['--category', 'poi', '--provider', 'amap', '--action', 'poidata', '--region', '东昌府区'],
-             'DATA.DATAGAODE.cli', ['--action', 'poidata', '--region', '东昌府区']),
-            (['--category', 'poi', '--provider', 'tianditu', '--action', 'poitype'],
-             'DATA.DATATIANDI.cli', ['--action', 'poitype']),
-        ]
-        for args, project, remaining in cases:
-            with self.subTest(project=project), patch.object(legacy.importlib, 'import_module') as load:
-                load.return_value.main.return_value = 0
-                self.assertEqual(legacy.main(args), 0)
-                load.assert_called_once_with(project)
-                load.return_value.main.assert_called_once_with(remaining)
-
-
 if __name__ == '__main__':
     unittest.main()

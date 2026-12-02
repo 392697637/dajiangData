@@ -4,10 +4,15 @@
 import argparse
 import logging
 import os
+import sys
 from datetime import datetime
+from pathlib import Path
 from time import perf_counter
 
-from datasettings import (
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from DATA.datasettings import (
     PG_DUMP_BIN,
     PG_DUMP_EXTRA_ARGS,
     PSQL_BIN,
@@ -29,9 +34,10 @@ from DATA.src.dbsync import (
 
 
 def setup_logging():
-    os.makedirs("logs", exist_ok=True)
+    log_dir = Path(__file__).resolve().parent / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
     log_file = os.path.join(
-        "logs", "dbsync_{}.log".format(datetime.now().strftime("%Y%m%d"))
+        log_dir, "dbsync_{}.log".format(datetime.now().strftime("%Y%m%d"))
     )
     logger = logging.getLogger("dbsync")
     logger.setLevel(logging.INFO)

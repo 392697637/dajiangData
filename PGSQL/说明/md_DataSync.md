@@ -1,6 +1,6 @@
 # 数据库同步说明
 
-本文档说明 `maindata.py`、`datasettings.py`、`DATA/src/dbsync.py` 的用途和配置方式。
+本文档说明 `DATA/maindata.py`、`DATA/datasettings.py`、`DATA/src/dbsync.py` 的用途和配置方式。
 
 ## 功能概览
 
@@ -28,15 +28,15 @@
 
 | 文件 | 说明 |
 |------|------|
-| `datasettings.py` | 数据库连接、同步表、函数、视图配置 |
-| `maindata.py` | 数据同步命令行入口 |
+| `DATA/datasettings.py` | 数据库连接、同步表、函数、视图配置 |
+| `DATA/maindata.py` | 数据同步命令行入口 |
 | `DATA/src/dbsync.py` | 同步逻辑实现 |
 
 ## 配置说明
 
 ### 数据库连接
 
-在 `datasettings.py` 中配置源库和目标库：
+在 `DATA/datasettings.py` 中配置源库和目标库：
 
 ```python
 SOURCE_DB = {
@@ -159,16 +159,16 @@ CREATE VIEW ...
 表 -> 函数 -> 视图
 ```
 
-`maindata.py --only all` 会按这个顺序执行。
+`DATA/maindata.py --only all` 会按这个顺序执行。
 
 ## 命令示例
 
 ## 传输日志
 
-每次执行 `maindata.py` 都会写入传输日志：
+每次执行 `DATA/maindata.py` 都会写入传输日志：
 
 ```text
-logs/dbsync_YYYYMMDD.log
+DATA/logs/dbsync_YYYYMMDD.log
 ```
 
 日志会记录：
@@ -188,51 +188,51 @@ logs/dbsync_YYYYMMDD.log
 ### 查看同步对象
 
 ```powershell
-.\.venv\Scripts\python.exe maindata.py --list-tables
-.\.venv\Scripts\python.exe maindata.py --list-functions
-.\.venv\Scripts\python.exe maindata.py --list-views
+python DATA/maindata.py --list-tables
+python DATA/maindata.py --list-functions
+python DATA/maindata.py --list-views
 ```
 
 ### 同步全部对象
 
 ```powershell
-.\.venv\Scripts\python.exe maindata.py --only all
+python DATA/maindata.py --only all
 ```
 
 ### 只同步表
 
 ```powershell
-.\.venv\Scripts\python.exe maindata.py --only tables
+python DATA/maindata.py --only tables
 ```
 
 ### 只同步函数
 
 ```powershell
-.\.venv\Scripts\python.exe maindata.py --only functions
+python DATA/maindata.py --only functions
 ```
 
 ### 只同步视图
 
 ```powershell
-.\.venv\Scripts\python.exe maindata.py --only views
+python DATA/maindata.py --only views
 ```
 
 ### 临时指定表
 
 ```powershell
-.\.venv\Scripts\python.exe maindata.py --only tables --tables public.jc_sheng public.jc_shi
+python DATA/maindata.py --only tables --tables public.jc_sheng public.jc_shi
 ```
 
 ### 临时指定函数
 
 ```powershell
-.\.venv\Scripts\python.exe maindata.py --only functions --functions public.fn_name
+python DATA/maindata.py --only functions --functions public.fn_name
 ```
 
 ### 临时指定视图
 
 ```powershell
-.\.venv\Scripts\python.exe maindata.py --only views --views public.vw_name
+python DATA/maindata.py --only views --views public.vw_name
 ```
 
 ## 依赖工具
@@ -242,7 +242,7 @@ logs/dbsync_YYYYMMDD.log
 - `pg_dump`
 - `psql`
 
-如果系统 PATH 中没有这两个命令，可以在 `datasettings.py` 中指定完整路径：
+如果系统 PATH 中没有这两个命令，可以在 `DATA/datasettings.py` 中指定完整路径：
 
 ```python
 PG_DUMP_BIN = r"C:\Program Files\PostgreSQL\17\bin\pg_dump.exe"
@@ -263,13 +263,13 @@ PSQL_BIN = r"C:\Program Files\PostgreSQL\17\bin\psql.exe"
 整体执行入口是：
 
 ```powershell
-.\.venv\Scripts\python.exe maindata.py
+python DATA/maindata.py
 ```
 
 核心配置文件是：
 
 ```text
-datasettings.py
+DATA/datasettings.py
 ```
 
 核心同步逻辑文件是：
@@ -281,7 +281,7 @@ DATA/src/dbsync.py
 执行顺序如下：
 
 ```text
-读取 datasettings.py 配置
+读取 DATA/datasettings.py 配置
     ↓
 连接源库 192.168.110.6
     ↓
@@ -291,12 +291,12 @@ DATA/src/dbsync.py
     ↓
 按顺序同步：表 -> 函数 -> 视图
     ↓
-写入 logs/dbsync_YYYYMMDD.log 传输日志
+写入 DATA/logs/dbsync_YYYYMMDD.log 传输日志
 ```
 
 ### 1. 配置解析原理
 
-`datasettings.py` 中有三类同步配置：
+`DATA/datasettings.py` 中有三类同步配置：
 
 ```python
 SYNC_TABLES = []
@@ -406,7 +406,7 @@ Target table does not exist, skip drop: public.bo_electric_fence
 如果不希望删除目标表，可以加：
 
 ```powershell
-.\.venv\Scripts\python.exe maindata.py --only tables --no-clean
+python DATA/maindata.py --only tables --no-clean
 ```
 
 注意：`--no-clean` 不删除目标表。如果目标表已经存在且结构冲突，导入可能失败。
@@ -507,9 +507,9 @@ CREATE VIEW "schema"."view" AS
 以下命令只查看对象清单，不会同步：
 
 ```powershell
-.\.venv\Scripts\python.exe maindata.py --list-tables
-.\.venv\Scripts\python.exe maindata.py --list-functions
-.\.venv\Scripts\python.exe maindata.py --list-views
+python DATA/maindata.py --list-tables
+python DATA/maindata.py --list-functions
+python DATA/maindata.py --list-views
 ```
 
 只要命令中带了 `--list-tables`、`--list-functions` 或 `--list-views`，程序就会在打印清单后退出。
@@ -526,15 +526,15 @@ Database sync list command finished without transfer
 真正同步表时不要加 `--list-tables`，应执行：
 
 ```powershell
-.\.venv\Scripts\python.exe maindata.py --only tables
+python DATA/maindata.py --only tables
 ```
 
 ### 7. 传输日志原理
 
-每次执行 `maindata.py` 都会创建或追加当天日志：
+每次执行 `DATA/maindata.py` 都会创建或追加当天日志：
 
 ```text
-logs/dbsync_YYYYMMDD.log
+DATA/logs/dbsync_YYYYMMDD.log
 ```
 
 日志记录内容包括：
@@ -591,13 +591,13 @@ List mode only: no objects will be synced to target database.
 正确同步表命令：
 
 ```powershell
-.\.venv\Scripts\python.exe maindata.py --only tables
+python DATA/maindata.py --only tables
 ```
 
 正确同步全部对象命令：
 
 ```powershell
-.\.venv\Scripts\python.exe maindata.py --only all
+python DATA/maindata.py --only all
 ```
 
 如果同步 PostGIS 空间表，目标库需要先安装 PostGIS 扩展：
