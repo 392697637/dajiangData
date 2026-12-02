@@ -275,7 +275,7 @@ datasettings.py
 核心同步逻辑文件是：
 
 ```text
-src/dbsync.py
+DATA/src/dbsync.py
 ```
 
 执行顺序如下：
