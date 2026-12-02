@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from ..processing.layers import GEOMETRIES, LAYERS
+from ..storage.osm import GEOMETRIES, LAYERS
 
 
 @dataclass(frozen=True)

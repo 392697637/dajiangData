@@ -6,10 +6,10 @@ import requests
 
 from ..config import load_settings
 from ..processing.admin import ADMIN_LEVEL_OPTIONS
-from ..processing.layers import GEOMETRIES, LAYERS
 from ..processing.levels import load_level_map
 from ..sources.catalog import load_sources, region_key
 from ..sources.osm import Region, download_extract, read_catalog
+from ..storage.osm import GEOMETRIES, LAYERS
 
 
 _COMMAND_ERRORS = (OSError, ValueError, RuntimeError, ImportError, KeyError)

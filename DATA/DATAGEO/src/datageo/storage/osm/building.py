@@ -1,3 +1,8 @@
-"""建筑物节点和轮廓的存储定义。"""
+"""建筑节点、建筑轮廓的几何类型和 OSM 标签规则。"""
 
-GEOMETRY_TYPES = ("point", "polygon")
+TAG_KEYS = {"point": ("building",), "polygon": ("building",)}
+
+
+def matches(tags, _geometry):
+    """识别有建筑标记的节点或面积。"""
+    return tags.get("building") not in (None, "", "no")

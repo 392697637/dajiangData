@@ -8,7 +8,7 @@ from shapely.errors import GEOSException
 from shapely.geometry import mapping
 
 from ..core.coordinates import osm_polygon
-from .layers import layer_keys, matching_layers
+from ..storage.osm import TAG_RULES_BY_LAYER
 from .levels import LEVEL_NAMES, PLACE_LEVELS, boundary_level, find_country, raw_level
 
 
@@ -51,6 +51,30 @@ def _area_geometries(factory, obj):
     )
 
 
+# 为选中的点、线、面图层收集 Osmium 预筛选标签。
+def _layer_keys(layers, categories):
+    keys = set()
+    area_keys = set()
+    for layer in layers:
+        rules = TAG_RULES_BY_LAYER.get(layer)
+        if rules is None:
+            continue
+        for category in categories:
+            target = area_keys if category == "polygon" else keys
+            target.update(rules.TAG_KEYS.get(category, ()))
+    return keys | area_keys, area_keys
+
+
+# 闭合道路按线处理，area 标签决定线或面的使用范围。
+def _matching_layers(tags, geometry, layers):
+    area = tags.get("area")
+    if (geometry == "line" and area == "yes") or (geometry == "polygon" and area == "no"):
+        return
+    for layer, rules in TAG_RULES_BY_LAYER.items():
+        if layer in layers and geometry in rules.TAG_KEYS and rules.matches(tags, geometry):
+            yield layer
+
+
 # 识别非行政图层，保留坐标、来源编号和 OSM 原始标签。
 def _write_common_layers(obj, factory, writer, layers, categories):
     if obj.is_area():
@@ -67,7 +91,7 @@ def _write_common_layers(obj, factory, writer, layers, categories):
     if category not in categories:
         return
     tags = obj.tags
-    matches = tuple(matching_layers(tags, category, layers))
+    matches = tuple(_matching_layers(tags, category, layers))
     if not matches:
         return
 
@@ -95,7 +119,7 @@ def _write_common_layers(obj, factory, writer, layers, categories):
 
 # 按所选图层筛选 OSM 对象，并为有面数据的图层组装关系和闭合路径。
 def _make_processor(path, location_index, layers, categories):
-    keys, area_keys = layer_keys(layers, categories)
+    keys, area_keys = _layer_keys(layers, categories)
     if not keys and "admin" not in layers:
         return ()
 

@@ -3,11 +3,16 @@
 from . import building, landuse, railway, road, water
 
 
-GEOMETRY_TYPES_BY_LAYER = {
-    "admin": ("point", "line", "polygon"),
-    "building": building.GEOMETRY_TYPES,
-    "road": road.GEOMETRY_TYPES,
-    "railway": railway.GEOMETRY_TYPES,
-    "water": water.GEOMETRY_TYPES,
-    "landuse": landuse.GEOMETRY_TYPES,
+GEOMETRIES = ("point", "line", "polygon")
+TAG_RULES_BY_LAYER = {
+    "building": building,
+    "road": road,
+    "railway": railway,
+    "water": water,
+    "landuse": landuse,
 }
+GEOMETRY_TYPES_BY_LAYER = {
+    "admin": GEOMETRIES,
+    **{layer: tuple(rules.TAG_KEYS) for layer, rules in TAG_RULES_BY_LAYER.items()},
+}
+LAYERS = tuple(GEOMETRY_TYPES_BY_LAYER)

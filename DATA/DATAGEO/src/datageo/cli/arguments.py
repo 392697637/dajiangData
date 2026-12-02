@@ -4,8 +4,8 @@ import argparse
 import re
 from pathlib import Path
 
-from ..processing.layers import GEOMETRIES, LAYERS
 from ..processing.levels import LEVEL_NAMES
+from ..storage.osm import GEOMETRIES, LAYERS
 
 
 # 同时接受语义级别、原始数字和输出目录中使用的级别名。

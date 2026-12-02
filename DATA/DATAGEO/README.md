@@ -92,21 +92,20 @@ DATAGEO/
 │       │   ├── __init__.py        # 数据处理子包标记
 │       │   ├── admin.py           # 筛选省、市、县边界，统一编码并去重
 │       │   ├── geojson_features.py # 统一 GeoJSON 要素的编号、属性和几何类型
-│       │   ├── layers.py          # 定义建筑、道路、水系等图层的匹配规则
 │       │   ├── levels.py          # 识别行政级别并应用国家映射
 │       │   └── osm_features.py    # 从 OSM 对象提取点、线、面
 │       └── storage/               # 按图层管理 PostGIS 存储规则
 │           ├── __init__.py        # 存储子包标记
 │           ├── storage.py         # 通用要素与行政区划入库总入口
 │           ├── features.py        # 通用 features 表和批量写入规则
-│           └── osm/               # 图层几何规则和行政区划表定义
-│               ├── __init__.py    # 汇总六个图层支持的几何类型
+│           └── osm/               # 按图层存放 OSM 标签、几何规则和行政区划表定义
+│               ├── __init__.py    # 汇总图层及其支持的几何类型
 │               ├── admin.py       # 省、市、县三张表的字段定义、映射和入库
-│               ├── building.py    # 建筑节点和轮廓，支持点、面
-│               ├── road.py        # 道路、步道和环岛，支持线
-│               ├── railway.py     # 铁路、地铁、轻轨和有轨电车，支持线
-│               ├── water.py       # 河流中心线与水面，支持线、面
-│               └── landuse.py     # 居住、工业、商业和农业用地，支持面
+│               ├── building.py    # 建筑节点与轮廓的点、面标签规则
+│               ├── road.py        # 道路、步道和环岛的线标签规则
+│               ├── railway.py     # 铁路、地铁、轻轨和有轨电车的线标签规则
+│               ├── water.py       # 河流中心线与水面的线、面标签规则
+│               └── landuse.py     # 居住、工业、商业和农业用地的面标签规则
 ├── data/                           # 本地样例和下载数据
 │   ├── cache/                      # 在线采集时创建的原始数据缓存
 │   ├── output/                     # 自动创建的分层 GeoJSON 成果目录
@@ -117,7 +116,7 @@ DATAGEO/
     └── test_workflow.py            # 图层转换、行政级别和下载缓存测试
 ```
 
-`main.py` 启动命令行，`cli/` 管理参数和命令执行。`sources/` 获取原始数据，`processing/` 把 OSM 或 GeoJSON 转为统一的点、线、面。`core/workflow.py` 调度转换与输出，由 `core/geojson.py` 写文件，或由 `storage/storage.py` 按清单选表入库。`storage/osm/` 管理图层规则，省、市、县基础表统一定义在 `storage/osm/admin.py`。
+`main.py` 启动命令行，`cli/` 管理参数和命令执行。`sources/` 获取原始数据，`processing/` 把 OSM 或 GeoJSON 转为统一的点、线、面。`core/workflow.py` 调度转换与输出，由 `core/geojson.py` 写文件，或由 `storage/storage.py` 按清单选表入库。`storage/osm/` 中每类数据对应一个文件，采集筛选和入库共用各类型的几何定义。省、市、县基础表统一定义在 `storage/osm/admin.py`。
 
 `fetch` 和 `convert` 导出的 GeoJSON 保存在 `data/output/<地区>/<批次>/` 的 `point/`、`line/`、`polygon/` 目录下。行政区划文件按级别命名，如 `polygon/county.geojson`。其他文件按图层命名，如 `polygon/building.geojson`、`line/road.geojson`。`manifest.json` 记录所选图层、输出文件及要素条数。批次目录在处理成功后发布。
 
