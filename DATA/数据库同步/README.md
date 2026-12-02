@@ -26,9 +26,16 @@ PSQL_BIN = r"C:\Program Files\PostgreSQL\17\bin\psql.exe"
 以下 PowerShell 命令从仓库根目录执行。
 
 ```powershell
+# 进入数据库同步项目目录
 cd DATA/数据库同步
+
+# 在项目目录下创建独立的 Python 虚拟环境
 python -m venv .venv
+
+# 在当前 PowerShell 会话中启用虚拟环境
 .\.venv\Scripts\Activate.ps1
+
+# 以可编辑模式安装项目及其依赖，并注册 dbsync 命令
 python -m pip install -e .
 ```
 

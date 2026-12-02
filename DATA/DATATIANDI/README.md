@@ -17,9 +17,16 @@
 以下 PowerShell 命令从仓库根目录执行。
 
 ```powershell
+# 进入天地图项目目录
 cd DATA/DATATIANDI
+
+# 在项目目录下创建独立的 Python 虚拟环境
 python -m venv .venv
+
+# 在当前 PowerShell 会话中启用虚拟环境
 .\.venv\Scripts\Activate.ps1
+
+# 以可编辑模式安装项目及其依赖，并注册 datatiandi 命令
 python -m pip install -e .
 ```
 
