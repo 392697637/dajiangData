@@ -71,6 +71,10 @@ def export_features(path, output, region, country_hint, levels, layers, categori
 def run_configured_source(session, settings, source, output, *, refresh=False):
     from ..storage import GEOMETRY_TYPES_BY_LAYER
 
+    geometries = tuple(category for category in source.geometries if category in GEOMETRY_TYPES_BY_LAYER[source.layer])
+    if not geometries:
+        raise ValueError(f"{source.id} 的 {source.layer} 图层与所选几何类型没有交集")
+
     path = source.path
     source_url = None
     if source.url:
@@ -84,9 +88,6 @@ def run_configured_source(session, settings, source, output, *, refresh=False):
     if not path.is_file():
         raise FileNotFoundError(f"找不到数据源文件：{path}")
 
-    geometries = tuple(category for category in source.geometries if category in GEOMETRY_TYPES_BY_LAYER[source.layer])
-    if not geometries:
-        raise ValueError(f"{source.id} 的 {source.layer} 图层与所选几何类型没有交集")
     dataset = {
         "source_id": source.id, "source_format": source.format, "source_url": source_url, "layer": source.layer,
         "attribution": source.attribution, "license": source.license,

@@ -66,7 +66,6 @@ DATAGEO/
 ├── README.md                      # 项目说明
 ├── pyproject.toml                 # 包配置、依赖声明与命令行入口
 ├── requirements.txt               # 运行依赖安装清单
-├── sources.example.json           # Geofabrik 建筑和 Natural Earth 水系的多源清单样例
 ├── src/                           # Python 源码目录
 │   └── datageo/                   # 地理数据采集源码包
 │       ├── __init__.py            # Python 包标记
@@ -128,11 +127,11 @@ GeoJSON 模式在 `output/<地区>/<批次>/` 的 `point/`、`line/`、`polygon/
 
 `run --save-to-db` 默认以图层名为表名，也可按点、线、面指定不同表。每张表保存 `source_id`、`feature_id`、`region`、`geometry_type`、`layer`、`geom` 和 `properties` 等字段。首次写入时自动建表和空间索引。重复运行会更新同一来源、地区、几何类别、图层和编号的记录。同一来源的各目标表使用一个事务。原 `fetch` 和 `convert` 命令的 `--save-to-db` 写入 `datageo.features`。
 
-`run` 导出的目录为 `output/<来源>/<地区>/<批次>/<几何类型>/`，每批的 `manifest.json` 记录来源和各文件条数。GeoJSON 适配器按实际几何区分点、线、面，拆分混合几何集合，统一为二维 WGS 84，经度在前。来源署名和许可可填写在清单里。
+`run` 导出的目录为 `output/<来源>/<地区>/<批次>/<几何类型>/`，每批的 `manifest.json` 记录来源和各文件条数。GeoJSON 适配器按实际几何区分点、线、面，拆分混合几何集合，统一为二维 WGS 84，经度在前。来源署名和许可可填写在清单里。某个来源失败时，命令继续处理其余来源，并在结束时返回退出码 `1`。
 
 ### 多源采集清单
 
-每个来源使用独立 ID。同一网站上不同图层分别写成独立条目。[清单样例](sources.example.json)
+运行 `datageo run` 时，用 `--config` 指定自己的 JSON 清单。清单顶层为对象，`sources` 字段为来源数组。每个来源使用独立 ID，同一网站上的不同图层分别填写。
 
 | 字段 | 用途 |
 |---|---|
@@ -181,14 +180,14 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 省略 `--layer` 时采集行政区划。可重复传入 `--layer` 选择多个图层，或用 `--layer all` 处理全部图层。`--geometry` 筛选点、线、面，`--level` 筛选行政区划级别。
 
 ```powershell
-# 按清单采集多个网站，默认导出 GeoJSON
-datageo run --config sources.example.json
+# 将路径替换为自己的数据源清单，默认导出 GeoJSON
+datageo run --config .\sources.json
 
 # 使用清单中每个来源配置的目标表入库
-datageo run --config sources.example.json --save-to-db
+datageo run --config .\sources.json --save-to-db
 
-# 只刷新指定来源
-datageo run --config sources.example.json --source natural-earth-rivers --refresh
+# 将 water 替换为清单中的来源 ID，只刷新该来源
+datageo run --config .\sources.json --source water --refresh
 
 # 查看地区 ID
 datageo regions --parent asia

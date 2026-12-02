@@ -74,6 +74,17 @@ def test_run_source_catalog(tmp_path, monkeypatch):
     assert manifest["source_id"] == "water"
     assert manifest["files"] == {"line/water.geojson": 1, "polygon/water.geojson": 1}
 
+    def with_failed_website(url, **kwargs):
+        if url == next(iter(urls)):
+            raise OSError("网站连接超时")
+        return response_for(url, **kwargs)
+
+    session.get.side_effect = with_failed_website
+    retry_output = tmp_path / "retry"
+    assert main(["run", "--config", str(catalog), "--output", str(retry_output), "--refresh"]) == 1
+    assert list((retry_output / "water/test").glob("*/manifest.json"))
+    assert not (retry_output / "buildings").exists()
+
 
 # 检查数据库配置只在入库时生效，系统变量可以覆盖项目 .env。
 def test_database_settings(tmp_path, monkeypatch):

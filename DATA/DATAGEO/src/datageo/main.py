@@ -16,6 +16,9 @@ from .sources.catalog import GEOMETRIES, load_sources
 from .sources.osm import Region, download_extract, read_catalog, region_key
 
 
+_COMMAND_ERRORS = (OSError, ValueError, RuntimeError, ImportError, KeyError)
+
+
 # 同时接受语义级别、原始数字和输出目录中使用的级别名。
 def level_filter(value):
     if value in LEVEL_NAMES or value == "unclassified":
@@ -129,12 +132,19 @@ def _run_command(args, logger):
 
                 output = (args.output or settings.output_dir).resolve()
                 sources = load_sources(args.config, args.source or ())
+                failed = False
                 for source in sources:
                     logger.info("开始采集 %s", source.id)
-                    result = run_configured_source(session, settings, source, output, refresh=args.refresh)
+                    try:
+                        result = run_configured_source(session, settings, source, output, refresh=args.refresh)
+                    except _COMMAND_ERRORS as exc:
+                        failed = True
+                        logger.error("%s 采集失败：%s", source.id, exc)
+                        print(f"{source.id} 采集失败：{exc}", file=sys.stderr)
+                        continue
                     logger.info("完成采集 %s %s", source.id, result)
                     print(result, flush=True)
-                return 0
+                return int(failed)
 
             if args.command == "regions":
                 for region in sorted(read_catalog(session, settings).values(), key=lambda item: item.id):
@@ -160,7 +170,7 @@ def _run_command(args, logger):
                 logger.info("采集完成 %s", result)
                 print(result, flush=True)
         return 0
-    except (OSError, ValueError, RuntimeError, ImportError, KeyError, requests.RequestException) as exc:
+    except _COMMAND_ERRORS as exc:
         logger.error("采集失败：%s", exc)
         print(f"采集失败：{exc}", file=sys.stderr)
         return 1
