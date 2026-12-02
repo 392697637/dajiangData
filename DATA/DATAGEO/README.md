@@ -87,13 +87,26 @@ DATAGEO/
 │       │   ├── extract.py         # 读取 OSM 对象并生成点、线、面
 │       │   ├── layers.py          # 定义建筑、道路、水系等图层的匹配规则
 │       │   └── levels.py          # 识别行政级别并应用国家映射
-│       └── storage/               # 按 PostGIS 表管理字段和入库规则
-│           ├── __init__.py        # 表存储子包标记
-│           ├── storage.py         # 选择目标表、读取上级区划并统一提交入库
-│           ├── features.py        # 通用 features 表的建表和写入规则
-│           ├── jc_sheng.py        # jc_sheng 省表字段和记录映射
-│           ├── jc_shi.py          # jc_shi 市表字段和所属省信息
-│           └── jc_xian.py         # jc_xian 县表字段和所属省、市信息
+│       └── storage/               # 按图层管理 PostGIS 存储规则
+│           ├── __init__.py        # 存储子包标记
+│           ├── storage.py         # 通用要素与行政区划入库总入口
+│           ├── features.py        # 通用 features 表和批量写入规则
+│           ├── admin/             # 行政区划与地名点，支持点、线、面
+│           │   ├── __init__.py    # 行政图层的几何类型
+│           │   ├── tables.py      # 查询上级区划，统一提交三张基础表
+│           │   ├── jc_sheng.py    # 省表字段与记录映射
+│           │   ├── jc_shi.py      # 市表字段与所属省映射
+│           │   └── jc_xian.py     # 县表字段与所属省、市映射
+│           ├── building/          # 建筑节点和轮廓，支持点、面
+│           │   └── __init__.py    # 建筑图层的几何类型
+│           ├── road/              # 道路、步道和环岛，支持线
+│           │   └── __init__.py    # 道路图层的几何类型
+│           ├── railway/           # 铁路、地铁、轻轨和有轨电车，支持线
+│           │   └── __init__.py    # 铁路图层的几何类型
+│           ├── water/             # 河流中心线与水面，支持线、面
+│           │   └── __init__.py    # 水系图层的几何类型
+│           └── landuse/           # 居住、工业、商业和农业用地，支持面
+│               └── __init__.py    # 土地利用图层的几何类型
 ├── data/                           # 本地样例和下载数据
 │   ├── sample.osm                  # 包含行政区划和常用地理图层的合成样例
 │   └── cache/                      # 在线采集时创建的 PBF 缓存
@@ -103,13 +116,13 @@ DATAGEO/
     └── test_workflow.py            # 图层转换、行政级别和下载缓存测试
 ```
 
-`main.py` 接收命令和配置。在线采集先通过 `sources/osm.py` 获取原始数据，在线采集和离线转换都由 `core/workflow.py` 调用 `processing/` 生成地理要素。`core/geojson.py` 负责写文件，`storage/storage.py` 负责组织 PostGIS 入库。修改省、市、县或通用要素表的字段时，直接查看 `storage/` 下的同名文件。
+`main.py` 接收命令和配置。在线采集先通过 `sources/osm.py` 获取原始数据，在线采集和离线转换都由 `core/workflow.py` 调用 `processing/` 生成地理要素。`core/geojson.py` 负责写文件，`storage/storage.py` 提供 PostGIS 入库入口。六个图层目录定义各自支持的几何类型。省、市、县的基础表定义集中在 `storage/admin/`。
 
 GeoJSON 模式在 `output/<地区>/<批次>/` 的 `point/`、`line/`、`polygon/` 目录下保存对应几何。行政区划文件按级别命名，如 `polygon/county.geojson`。其他文件按图层命名，如 `polygon/building.geojson`、`line/road.geojson`。`manifest.json` 记录所选图层、输出文件及要素条数。批次目录在处理成功后发布。
 
 命令进度、成果位置或入库条数、失败原因写入 `logs/datageo_YYYYMMDD.log`。坐标模块支持用 PostGIS 按目标 SRID 重投影。当前采集成果使用 WGS 84（EPSG:4326）。[PostGIS ST_Transform 文档](https://postgis.net/docs/ST_Transform.html)
 
-入库模式写入 `datageo.features`。`region` 保存地区，`geometry_type` 保存点、线、面类别，`layer` 保存区划级别或普通图层名，`osm_id` 保存带对象类型的 OSM 编号，`properties` 保存 JSONB 属性。`geom` 使用 SRID 4326，首次建表时创建 GiST 空间索引。再次采集会更新同一地区、几何、图层和 OSM 编号的记录，并保留本次未采集的记录。
+通用入库模式 `--save-to-db` 将六类地理要素写入 `datageo.features`。`region` 保存地区，`geometry_type` 保存点、线、面类别，`layer` 保存区划级别或普通图层名，`osm_id` 保存带对象类型的 OSM 编号，`properties` 保存 JSONB 属性。`geom` 使用 SRID 4326，首次建表时创建 GiST 空间索引。再次采集会更新同一地区、几何、图层和 OSM 编号的记录，并保留本次未采集的记录。
 
 ### 省、市、县行政区划基础表
 
