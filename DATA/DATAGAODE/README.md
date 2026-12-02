@@ -107,7 +107,8 @@ POI 默认入库，保存名称、分类、地址、经纬度、空间点位（`
 | [core/crawler.py](src/datagaode/core/crawler.py) | 读取区域边界、请求高德接口、筛选和入库 |
 | [core/base.py](src/datagaode/core/base.py) | HTTP 请求、数据库连接和 POI 表写入 |
 | [core/geo.py](src/datagaode/core/geo.py) | 划分网格和生成搜索范围 |
-| [pyproject.toml](pyproject.toml) | Python 依赖 |
+| [requirements.txt](requirements.txt) | 运行依赖安装清单，可用 `python -m pip install -r requirements.txt` 单独安装 |
+| [pyproject.toml](pyproject.toml) | 项目定义、打包规范和启动入口 |
 
 ## 测试
 

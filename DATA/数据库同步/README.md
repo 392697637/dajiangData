@@ -13,6 +13,8 @@
 | [config.py](src/dbsync/config.py) | 配置数据库连接和同步对象 |
 | [main.py](src/dbsync/main.py) | 数据库同步的命令行入口 |
 | [core/dbsync.py](src/dbsync/core/dbsync.py) | 表、函数和视图的同步逻辑 |
+| [requirements.txt](requirements.txt) | 运行依赖安装清单，可用 `python -m pip install -r requirements.txt` 单独安装 |
+| [pyproject.toml](pyproject.toml) | 项目定义、打包规范和启动入口 |
 
 ## 配置说明
 

@@ -22,7 +22,8 @@
 ```text
 DATAGAODE/
 ├── .gitignore              # 忽略本机配置、虚拟环境、日志和构建产物
-├── pyproject.toml          # 项目信息、依赖和启动入口
+├── requirements.txt        # 运行依赖安装清单
+├── pyproject.toml          # 项目定义、打包规范和启动入口
 ├── README.md               # 安装、配置和使用说明
 ├── .env                    # 本机数据库连接和 API Key
 ├── src/
@@ -38,6 +39,7 @@ DATAGAODE/
 
 ### 运行关系
 
+- `requirements.txt` 可用于单独安装运行依赖，清单与 `pyproject.toml` 中声明的运行依赖一致。
 - `pyproject.toml` 将启动命令绑定到对应包的 `main:main`。高德的入口是 `datagaode.main:main`。
 - `config.py` 按系统环境变量、项目根目录的 `.env`、代码默认值的顺序取值。各项目分别维护数据库连接，POI 项目还各自维护 API Key。
 - `main.py` 按参数调用 `core/` 中的业务代码。采集项目查询地图接口并将处理后的结果写入配置的目标表。同步项目按选定范围将数据库对象从源库同步到目标库。

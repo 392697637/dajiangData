@@ -50,7 +50,8 @@ datadajiang --region "河南省" --grid-size 200
 | [main.py](src/datadajiang/main.py) | 解析参数并启动采集 |
 | [config.py](src/datadajiang/config.py) | 加载配置 |
 | [core/crawler.py](src/datadajiang/core/crawler.py) | 查询、去重与入库 |
-| [pyproject.toml](pyproject.toml) | 项目信息、依赖和命令行入口 |
+| [requirements.txt](requirements.txt) | 运行依赖安装清单，可用 `python -m pip install -r requirements.txt` 单独安装 |
+| [pyproject.toml](pyproject.toml) | 项目定义、打包规范和启动入口 |
 
 ## 测试
 
