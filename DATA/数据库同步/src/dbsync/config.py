@@ -5,19 +5,23 @@ from pathlib import Path
 from dotenv import dotenv_values
 
 
+# 源码运行时从项目根目录读取配置。目录中没有 pyproject.toml 时使用当前工作目录。
 ROOT_DIR = Path(__file__).resolve().parents[2]
 if not (ROOT_DIR / "pyproject.toml").is_file():
     ROOT_DIR = Path.cwd()
 
 LOG_DIR = ROOT_DIR / "logs"
+# 读取本项目的 .env，关闭变量插值以保留密码中的 ${...} 字样。
 _local_settings = dotenv_values(ROOT_DIR / ".env", encoding="utf-8-sig", interpolate=False)
 
 
 def _setting(name: str, default: str = "") -> str:
+    # 优先使用系统环境变量，其次使用 .env，最后使用代码中的默认值。
     local_value = _local_settings.get(name)
     return os.getenv(name, default if local_value is None else local_value)
 
 
+# 源库连接由 .env 中的 SYNC_SOURCE_* 字段提供。
 SOURCE_DB = {
     "host": _setting("SYNC_SOURCE_HOST", "127.0.0.1"),
     "port": int(_setting("SYNC_SOURCE_PORT", "5432")),
@@ -26,6 +30,7 @@ SOURCE_DB = {
     "password": _setting("SYNC_SOURCE_PASSWORD", ""),
 }
 
+# 目标库连接由 .env 中的 SYNC_TARGET_* 字段提供。
 TARGET_DB = {
     "host": _setting("SYNC_TARGET_HOST", "127.0.0.1"),
     "port": int(_setting("SYNC_TARGET_PORT", "5432")),
@@ -34,7 +39,7 @@ TARGET_DB = {
     "password": _setting("SYNC_TARGET_PASSWORD", ""),
 }
 
-# Schemas used when SYNC_TABLES is empty.
+# 未指定某类同步对象的名称时，在这些 Schema 中查找对应对象。
 SYNC_SCHEMAS = [
     "public",
 ]
@@ -66,11 +71,11 @@ SYNC_FUNCTIONS = []
 # 留空时同步 SYNC_SCHEMAS 下全部普通视图。
 SYNC_VIEWS = []
 
-# pg_dump/psql executable names or absolute paths.
+# 在系统环境变量或此处指定 PostgreSQL 客户端工具的名称或绝对路径。
 PG_DUMP_BIN = os.getenv("PG_DUMP_BIN", "pg_dump")
 PSQL_BIN = os.getenv("PSQL_BIN", "psql")
 
-# Extra pg_dump options. Keep this list small and explicit.
+# 表导出时追加的 pg_dump 参数。
 PG_DUMP_EXTRA_ARGS = [
     "--no-owner",
     "--no-privileges",
