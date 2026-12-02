@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="DATAADMIN synthetic sample">
+  <node id="1" lat="30.0" lon="110.0"/>
+  <node id="2" lat="30.0" lon="111.0"/>
+  <node id="3" lat="31.0" lon="111.0"/>
+  <node id="4" lat="31.0" lon="110.0"/>
+  <node id="5" lat="30.3" lon="110.3"/>
+  <node id="6" lat="30.3" lon="110.7"/>
+  <node id="7" lat="30.7" lon="110.7"/>
+  <node id="8" lat="30.7" lon="110.3"/>
+  <node id="9" lat="30.1" lon="110.1">
+    <tag k="name" v="样例村"/>
+    <tag k="place" v="village"/>
+  </node>
+  <way id="10">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/>
+  </way>
+  <way id="11">
+    <nd ref="5"/><nd ref="6"/><nd ref="7"/><nd ref="8"/><nd ref="5"/>
+  </way>
+  <way id="12">
+    <nd ref="1"/><nd ref="5"/>
+    <tag k="boundary" v="administrative"/>
+    <tag k="admin_level" v="8"/>
+    <tag k="name" v="样例乡边界线"/>
+  </way>
+  <relation id="20">
+    <member type="way" ref="10" role="outer"/>
+    <member type="way" ref="11" role="inner"/>
+    <tag k="type" v="boundary"/>
+    <tag k="boundary" v="administrative"/>
+    <tag k="admin_level" v="6"/>
+    <tag k="ISO3166-2" v="CN-HB"/>
+    <tag k="name" v="样例县"/>
+  </relation>
+  <relation id="21">
+    <member type="way" ref="99" role="outer"/>
+    <tag k="type" v="boundary"/>
+    <tag k="boundary" v="administrative"/>
+    <tag k="admin_level" v="6"/>
+    <tag k="name" v="缺少边界成员的样例县"/>
+  </relation>
+</osm>

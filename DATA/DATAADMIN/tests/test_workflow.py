@@ -1,0 +1,85 @@
+"""检查实际 OSM 解析、分层输出、地区目录和下载缓存。"""
+
+import json
+from pathlib import Path
+from unittest.mock import MagicMock, Mock
+
+import pytest
+from shapely.geometry import shape
+
+from dataadmin.config import Settings
+from dataadmin.core.levels import boundary_level, load_level_map
+from dataadmin.core.source import download_extract, read_catalog
+from dataadmin.main import main
+
+
+SAMPLE = Path(__file__).resolve().parents[1] / "data/sample.osm"
+
+
+# 运行真实转换命令，检查同一县对应的三种几何及源地名点。
+@pytest.mark.parametrize("index_options", [[], ["--disk-index"]])
+def test_convert_sample(tmp_path, index_options):
+    output = tmp_path / "行政区划成果"
+    args = ["convert", "--input", str(SAMPLE), "--region", "sample", "--country-code", "CN",
+            "--output", str(output), *index_options]
+    assert main(args) == 0
+    run, = (output / "sample").iterdir()
+    assert list(output.glob(".node-index-*")) == []
+    layers = ["point/county.geojson", "line/county.geojson", "polygon/county.geojson",
+              "point/village.geojson", "line/township.geojson"]
+    features = [json.loads((run / layer).read_text(encoding="utf-8"))["features"][0] for layer in layers]
+    assert [feature["id"] for feature in features] == ["relation/20"] * 3 + ["node/9", "way/12"]
+    county = shape(features[2]["geometry"])
+    assert county.covers(shape(features[0]["geometry"]))
+    assert county.boundary.equals(shape(features[1]["geometry"]))
+    polygon = county if county.geom_type == "Polygon" else county.geoms[0]
+    assert len(polygon.interiors) == 1
+    assert features[3]["properties"]["level_source"] == "place"
+    manifest = json.loads((run / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["files"] == {layer: 1 for layer in layers}
+    assert manifest["relations_without_area"] == 1
+    assert "OpenStreetMap" in manifest["attribution"]
+
+
+# 行政级别保留原始数字，并允许按国家补充名称。
+def test_levels_keep_native_codes_and_allow_country_mappings(tmp_path):
+    file = tmp_path / "level-map.json"
+    file.write_text('{"DE":{"4":"province"}}', encoding="utf-8")
+    levels = load_level_map(file)
+    assert boundary_level(10, "CN", levels) == ("village", "country_map")
+    assert boundary_level(4, "DE", levels) == ("province", "country_map")
+    assert boundary_level(8, "FR", levels) == ("admin_level_08", "admin_level")
+
+
+# 模拟 Geofabrik 的目录响应，并通过真实 PBF 头验证缓存及失败回滚。
+def test_catalog_and_download_keep_complete_cache(tmp_path):
+    import osmium
+
+    source_file = tmp_path / "source.osm.pbf"
+    with osmium.SimpleWriter(source_file) as writer:
+        for element in osmium.FileProcessor(SAMPLE):
+            writer.add(element)
+    source = source_file.read_bytes()
+    settings = Settings(tmp_path / "cache", tmp_path / "output", "https://example.com/index.json",
+                        "https://example.com/world.osm.pbf", (5, 10))
+    response = Mock()
+    response.json.return_value = {
+        "features": [{"properties": {"id": "sample", "name": "样例", "parent": "asia",
+                      "iso3166-1:alpha2": ["CN"], "urls": {"pbf": "https://example.com/sample.osm.pbf"}}}]
+    }
+    response.iter_content.return_value = iter([source])
+    response.headers = {"Content-Length": str(len(source))}
+    session = MagicMock()
+    session.get.return_value.__enter__.return_value = response
+    catalog = read_catalog(session, settings)
+    region = catalog["sample"]
+    assert (region.parent, region.country_code, catalog["world"].url) == ("asia", "CN", settings.planet_url)
+    saved = download_extract(session, settings, region)
+    assert saved.read_bytes() == source
+    assert download_extract(session, settings, region) == saved
+    assert session.get.call_count == 2
+    response.iter_content.return_value = iter([source[:128]])
+    with pytest.raises(OSError, match="字节数"):
+        download_extract(session, settings, region, refresh=True)
+    assert saved.read_bytes() == source
+    assert list(settings.cache_dir.iterdir()) == [saved]

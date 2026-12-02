@@ -1,0 +1,141 @@
+"""提供区域目录查询、在线采集与离线转换入口。"""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import requests
+
+from .config import load_settings
+from .core.levels import LEVEL_NAMES, load_level_map, region_key
+from .core.source import Region, download_extract, read_catalog
+
+
+GEOMETRIES = ("point", "line", "polygon")
+
+
+# 同时接受语义级别、原始数字和输出目录中使用的级别名。
+def level_filter(value):
+    if value in LEVEL_NAMES or value == "unclassified":
+        return value
+    if re.fullmatch(r"[0-9]{1,2}", value):
+        return int(value)
+    if re.fullmatch(r"admin_level_[0-9]{2}", value):
+        return value
+    raise argparse.ArgumentTypeError("级别应为 country/province/city/county/township/village 或原始 admin_level")
+
+
+# 国家代码是区划级别映射提示，优先保留要素本身的 ISO 标签。
+def country_code(value):
+    if not re.fullmatch(r"[A-Za-z]{2}", value):
+        raise argparse.ArgumentTypeError("国家代码应为两位 ISO 字母，如 CN")
+    return value.upper()
+
+
+# 为在线和离线转换声明一组共同的输出选项。
+def add_export_options(parser):
+    parser.add_argument("--geometry", action="append", choices=GEOMETRIES, help="输出的几何类型，可重复，默认全部")
+    parser.add_argument("--level", action="append", type=level_filter, help="筛选行政级别，可重复")
+    parser.add_argument("--country-code", type=country_code, help="缺少国家标签时使用的 ISO 代码")
+    parser.add_argument("--level-map", type=Path, help="自定义国家行政级别映射 JSON")
+    parser.add_argument("--output", type=Path, help="输出目录，默认使用项目配置")
+    parser.add_argument("--disk-index", action="store_true", help="使用磁盘节点索引，大文件和全球提取包自动启用")
+
+
+# 区域必须显式指定，避免把全球下载当成默认操作。
+def build_parser():
+    parser = argparse.ArgumentParser(description="从 OpenStreetMap 采集行政区划和地名点 GeoJSON")
+    commands = parser.add_subparsers(dest="command", required=True)
+    catalog = commands.add_parser("regions", help="查看 Geofabrik 下载区域 ID")
+    catalog.add_argument("--parent", help="只显示指定父区域的直接下级")
+
+    fetch = commands.add_parser("fetch", help="下载 PBF 并导出 GeoJSON")
+    fetch.add_argument("--region", action="append", required=True, help="Geofabrik 区域 ID 或 world，可重复")
+    fetch.add_argument("--refresh", action="store_true", help="重新下载源文件")
+    add_export_options(fetch)
+
+    convert = commands.add_parser("convert", help="将已有 OSM XML 或 PBF 转成 GeoJSON")
+    convert.add_argument("--input", required=True, type=Path, help="本地 .osm 或 .osm.pbf 文件")
+    convert.add_argument("--region", required=True, help="输出区域名称，如 china 或 world")
+    add_export_options(convert)
+    return parser
+
+
+# 每次转换使用独立的节点索引和导出目录。
+def convert_extract(args, settings, path, region, source_url=None, country_hint=None):
+    from .core.extract import export_boundaries
+
+    if not path.is_file():
+        raise FileNotFoundError(f"找不到 OSM 文件：{path}")
+    output = (args.output or settings.output_dir).resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    job = {
+        "path": str(path.resolve()),
+        "output": str(output),
+        "region": region,
+        "country_hint": args.country_code or country_hint,
+        "levels": load_level_map(args.level_map),
+        "categories": sorted(set(args.geometry or GEOMETRIES)),
+        "wanted_levels": args.level or [],
+        "source_url": source_url,
+    }
+    use_disk = args.disk_index or region == "world" or path.stat().st_size >= 256 * 1024 * 1024
+    print(f"开始转换 {path}", file=sys.stderr, flush=True)
+    if not use_disk:
+        return export_boundaries(**job, location_index="flex_mem")
+
+    # 磁盘索引放在子进程中，并用相对文件名兼容 Windows 下含中文的目录。
+    with TemporaryDirectory(prefix=".node-index-", dir=output) as folder:
+        index_type = "dense_file_array" if region == "world" else "sparse_file_array"
+        job["location_index"] = f"{index_type},nodes.idx"
+        completed = subprocess.run(
+            [sys.executable, "-X", "utf8", "-m", "dataadmin.core.extract"],
+            input=json.dumps(job),
+            capture_output=True,
+            encoding="utf-8",
+            cwd=folder,
+        )
+        if completed.returncode:
+            raise RuntimeError(completed.stderr.strip() or f"转换进程退出码：{completed.returncode}")
+        return Path(completed.stdout.strip())
+
+
+# 命令执行失败时退出非零并保留其它已完成区域的输出。
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    try:
+        settings = load_settings()
+        if args.command == "convert":
+            print(convert_extract(args, settings, args.input, region_key(args.region)))
+            return 0
+
+        with requests.Session() as session:
+            if args.command == "regions":
+                for region in sorted(read_catalog(session, settings).values(), key=lambda item: item.id):
+                    if args.parent is None or region.parent == args.parent:
+                        print(f"{region.id}\t{region.name}\t{region.country_code or ''}")
+                return 0
+
+            requested = list(dict.fromkeys(map(region_key, args.region)))
+            regions = read_catalog(session, settings) if any(key != "world" for key in requested) else {}
+            regions["world"] = Region("world", "OSM Planet", settings.planet_url)
+            missing = [key for key in requested if key not in regions]
+            if missing:
+                raise ValueError("找不到下载区域，请先运行 dataadmin regions：" + ", ".join(missing))
+            for key in requested:
+                region = regions[key]
+                print(f"准备 {region.id} 的 OSM 数据", file=sys.stderr, flush=True)
+                path = download_extract(session, settings, region, args.refresh)
+                print(convert_extract(args, settings, path, key, region.url, region.country_code), flush=True)
+        return 0
+    except (OSError, ValueError, RuntimeError, ImportError, KeyError, requests.RequestException) as exc:
+        print(f"采集失败：{exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -4,7 +4,7 @@
 
 ## 总结
 
-`DATA` 包含三个数据采集项目和一个数据库同步工具。大疆采集无人机飞行限制区域，高德和天地图采集学校、医院、公园等地图兴趣点（POI）。三个采集项目可分别安装、配置和运行，采集结果写入各自配置的 PostgreSQL/PostGIS 数据库。数据库同步工具负责在源库和目标库之间传输已有的表、函数和视图。
+`DATA` 包含四个数据采集项目和一个数据库同步工具。大疆采集无人机飞行限制区域，高德和天地图采集学校、医院、公园等地图兴趣点（POI），DATAADMIN 采集全球行政区划和地名数据。各项目可独立安装、配置和运行，按项目需求写入 PostgreSQL/PostGIS 或导出 GeoJSON。数据库同步工具负责在源库和目标库之间传输已有的表、函数和视图。
 
 ## 项目架构
 
@@ -13,11 +13,12 @@
 | `DATADAJIANG/` | [src/datadajiang/](DATADAJIANG/src/datadajiang/) | `datadajiang` |
 | `DATAGAODE/` | [src/datagaode/](DATAGAODE/src/datagaode/) | `datagaode` |
 | `DATATIANDI/` | [src/datatiandi/](DATATIANDI/src/datatiandi/) | `datatiandi` |
+| `DATAADMIN/` | [src/dataadmin/](DATAADMIN/src/dataadmin/) | `dataadmin` |
 | `数据库同步/` | [src/dbsync/](数据库同步/src/dbsync/) | `dbsync` |
 
 ### 目录结构
 
-四个项目采用相同的目录布局。以高德为例，`DATAGAODE/` 是项目根目录，`src/` 收纳源码，`src/datagaode/` 是 Python 实际导入的包。
+各项目采用相同的源码目录布局。以高德为例，`DATAGAODE/` 是项目根目录，`src/` 收纳源码，`src/datagaode/` 是 Python 实际导入的包。
 
 ```text
 DATAGAODE/                  # 高德 POI 采集项目根目录
@@ -41,8 +42,8 @@ DATAGAODE/                  # 高德 POI 采集项目根目录
 
 - `requirements.txt` 可用于单独安装运行依赖，清单与 `pyproject.toml` 中声明的运行依赖一致。
 - `pyproject.toml` 将启动命令绑定到对应包的 `main:main`。高德的入口是 `datagaode.main:main`。
-- `config.py` 按系统环境变量、项目根目录的 `.env`、代码默认值的顺序取值。各项目分别维护数据库连接，POI 项目还各自维护 API Key。
-- `main.py` 按参数调用 `core/` 中的业务代码。采集项目查询地图接口并将处理后的结果写入配置的目标表。同步项目按选定范围将数据库对象从源库同步到目标库。
+- `config.py` 按系统环境变量、项目根目录的 `.env`、代码默认值的顺序取值。各项目分别维护自己的数据库连接、API Key 或数据源地址。
+- `main.py` 按参数调用 `core/` 中的业务代码。采集项目将处理后的结果写入项目配置的目标表或结果目录。同步项目按选定范围将数据库对象从源库同步到目标库。
 
 ## 各项目介绍与使用
 
@@ -95,6 +96,20 @@ DATAGAODE/                  # 高德 POI 采集项目根目录
 #### 成果
 
 采集结果默认写入 `gis_poi_td`，包含名称、分类、地址、经纬度和空间点位。不同区域和关键词共用这张表，每次入库会重建目标表。选择保存分类清单时，默认写入 `gis_poi_type_td`。终端可查看采集进度和入库条数，运行日志保存在 `DATA/DATATIANDI/logs/`。
+
+### DATAADMIN · 世界行政区划
+
+#### 介绍
+
+从 OpenStreetMap 的地区提取包或全球 Planet 中提取行政边界和地名节点。完整行政面可生成同一要素的面、边界线和代表点。
+
+#### 使用
+
+安装依赖后，用区域 ID 下载源文件，或指定本地 OSM/PBF 文件进行转换。可选择几何类型、行政级别及国家级别映射。[行政区划项目 README](DATAADMIN/README.md)
+
+#### 成果
+
+以点、线、面分目录，每种几何再按国家、省、市、县、乡镇、村或原始 OSM 数字级别写出 GeoJSON。每次运行生成独立成果目录和统计清单。
 
 ### 数据库同步
 
