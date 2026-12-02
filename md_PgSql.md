@@ -1,85 +1,224 @@
-# PGSQL / PostGIS 使用说明
+# PGSQL 内容介绍
 
-`PGSQL/` 包含电子围栏、三维网格、航线规划、空域校验、DEM、POI 查询和数据迁移脚本。完整的文件与函数清单见 [目录与函数索引](PGSQL/目录与函数索引.md)。
+`PGSQL/` 管理 PostgreSQL/PostGIS 的初始化、GIS 业务函数、接口示例、数据迁移与项目数据。查找具体函数、重载和 SQL 定义位置可打开 [函数目录.md]。
 
-## 按任务查入口
+## PGSQL 根目录
 
-| 任务 | 主要入口 | 文件 |
-| --- | --- | --- |
-| 基础表、GeoJSON 和维护 | `gis_error_log`、`gis_drop_function`、`gis_geojson_to_geom`、`gis_refresh_all_tables` | [基础模块](PGSQL/函数/1base/) |
-| 项目围栏创建和查询 | `gis_electric_fence_project`、`gis_get_electric_fence_project` | [围栏创建](PGSQL/函数/2电子围栏/2.1电子围栏创建-函数.sql) |
-| 围栏冲突、点线与缓冲区校验 | `gis_check_electric_fence`、`gis_electric_fence_check_*`、`gis_electric_fence_buffer` | [围栏校验](PGSQL/函数/2电子围栏/2.2电子围栏校验-函数..sql) |
-| 三维网格生成和围栏障碍标记 | `gis_generate_3d_grid`、`gis_mark_electric_fence`、`gis_refresh_electric_fence*` | [粗网格](PGSQL/函数/2电子围栏/3.1粗三维网格生成.sql)、[围栏标记](PGSQL/函数/2电子围栏/3.2电子围栏打标记.sql) |
-| 单段和多航点规划 | `gis_astar_3d_flight_plan`、`gis_flight_paths_plan` | [三维规划](PGSQL/函数/2电子围栏/3.3电子围栏线路自动规划.sql) |
-| 建筑障碍和走廊内精细规划 | `gis_generate_building_3d`、`gis_mark_buildings`、`gis_astar_3d_flight_plan_build` | [建筑模块](PGSQL/函数/4建筑/) |
-| POI 查询 | `gis_query_poi`，数据源 `gd` 为高德、`td` 为天地图 | [POI 查询](PGSQL/函数/5poi/5.1POI查询.sql) |
-| DEM 检查、补高程和地形分析 | `gis_dem_validate`、`gis_dem_elevation_base`、`gis_dem_profile_by_line`、`gis_dem_generate_contour_table` | [DEM 模块](PGSQL/函数/6DEM/) |
-| 聊城飞行审核、计划时段和实时偏航 | `gis_flight_task_airspace`、`gis_flight_airspace_check`、`gis_uav_flight_deviation_check` | [聊城模块](PGSQL/函数/聊城/) |
-| 机库起降航线和一键起飞冲突 | `gis_uav_flight_deviation_line`、`gis_uav_flight_takeoff_check` | [航线构造](PGSQL/函数/校验/无人机航线生成.sql)、[一键起飞](PGSQL/函数/业务/灵犀一键起飞.sql) |
-| 反制设备规则维护和校验 | `gis_counter_device`、`gis_counter_device_check` | [反制设备](PGSQL/其他/7.反制设备.sql) |
-| 迁移后校验和项目数据初始化 | `gis_validate_table`、`gis_project_data`、`gis_project_data_batch` | [数据迁移](PGSQL/数据迁移/) |
-
-## 部署与联调
-
-1. 在目标数据库启用 `postgis`。DEM 导入和栅格分析还需要 `postgis_raster`。使用 SFCGAL、Topology 或 TimescaleDB 的初始化脚本时，先确认对应扩展已安装。可对照 [建库脚本](PGSQL/数据迁移/1.建库.sql) 和 [汇总初始化脚本](PGSQL/部署/postgresql-init.sql)。
-2. 根据目标模块准备业务表、日志表和模板表。汇总初始化、表模板和日志表脚本均含删表语句，已有数据库应先核对执行范围。参见 [表结构](PGSQL/函数/1base/1.表信息.sql) 和 [日志表脚本](PGSQL/函数/1base/1baseTable/gis_error_log.sql)。
-3. 先加载 `gis_drop_function.sql`，再加载业务所需的 `gis_geojson_to_geom.sql`。需要统一日志或机库起降航线时，在业务脚本前加载 `无人机航线生成.sql`。参见 [基础函数说明](PGSQL/函数/1base/1baseFunction/README.md)。
-4. 围栏模块先加载围栏创建与校验，再加载粗网格、围栏打标和规划函数。使用建筑精细规划时，再加载建筑生成、障碍打标与精细规划。DEM 先加载 `6.1DEM.sql`，再加载 `6.2DEM分析函数.sql`。
-5. 部署后核对函数参数、动态项目表、`geom` 的 SRID 和 Z 高度基准，以及 `fence_type`、`use_enabled`、`block_mask`、`is_flyable` 等字段。围栏重建、打标或批量补高程的调用会写库。参见 [对接示例](PGSQL/对接/)。
-
-可在目标数据库查询扩展和已加载的函数签名。
-
-```sql
-SELECT extname, extversion
-FROM pg_extension
-WHERE extname IN ('postgis', 'postgis_raster');
-
-SELECT n.nspname AS schema_name,
-       p.proname AS function_name,
-       pg_get_function_identity_arguments(p.oid) AS arguments
-FROM pg_proc AS p
-JOIN pg_namespace AS n ON n.oid = p.pronamespace
-WHERE n.nspname = 'public'
-  AND p.proname IN ('gis_check_electric_fence', 'gis_astar_3d_flight_plan', 'gis_dem_validate')
-ORDER BY p.proname, arguments;
-```
-
-## 电子围栏与三维规划
-
-`gis_check_electric_fence` 用于新增或编辑校验。几何和参数有效后，类型 `1` 禁飞区无需做类型冲突检查，类型 `2` 管控区检查与禁飞区的冲突，类型 `3` 试飞区检查与禁飞区或管控区的冲突。调用方以返回的 `code`、`msg` 和冲突字段为准。
-
-原始点线校验检查启用的禁飞区和管控区，筛选条件为 `status='1'`、`del_flag=false` 和 `use_enabled=true`。缓冲函数的半径单位为米。`p_return_geojson` 默认 `false`，此时几何列仍返回，GeoJSON 列为 `NULL`。缓冲生成与缓冲航线检测均有公共表版和项目版重载，应核对参数签名。
-
-| 返回项 | 含义 |
+| 文件 | 用途 |
 | --- | --- |
-| `code`、`msg` | 执行状态和详细说明 |
-| `ischeck` | 点线校验中表示是否命中围栏。缓冲生成函数中表示是否生成有效缓冲区 |
-| `check_type` | 点常见 `p_inner`、`p_outer`，线常见 `ln_within`、`ln_outside`、`ln_crosses`、`ln_enters`、`ln_overlaps`。成功生成缓冲区为 `b_generated` |
-| 围栏几何字段 | 命中结果可含原始围栏几何。缓冲结果可含缓冲面与立体几何 |
+| [函数目录.md] | 按业务和函数名查找 SQL 定义、调用关系与源码位置。 |
+| [账号密码.txt] | 数据库连接与账号记录。 |
 
-三维规划读取项目网格 `gis_grid_nodes_{project_id}` 或公共网格 `gis_grid_nodes`，用 `is_flyable` 选择可飞节点。先生成网格和更新障碍标记，再使用单段或多航点入口。核心 `gis_astar_3d_flight` 在缺少可用网格、寻路失败或异常时返回失败码和空航线。长距离规划另有围栏检查通过后的直达分支。联调时同时检查 `code`、`msg` 和实际返回的航线字段。
+## `部署/`
 
-## 飞行校验与高度基准
+| 文件 | 用途 |
+| --- | --- |
+| [postgresql-init.sql] | 初始化扩展、业务表、数据和函数。含删表语句，执行前核对目标库。 |
 
-`gis_uav_flight_deviation_line` 以输入航点 Z 为相对机库高度，根据机库参数生成起飞、规划、返航和降落航段。`p_is_altitude` 控制输出基准，输出海拔时以机库起飞点海拔统一换算。调用前要统一输入航线的高度基准。参见 [高度概念说明](PGSQL/说明/飞行模式说明.md)。
+## `函数/`
 
-`gis_uav_flight_takeoff_check` 比较计划航线之间、计划航线与在飞航线之间的三维空间距离。中心线距离小于安全间距时判定冲突，函数返回 `plan_conflicts` 和 `realtime_conflicts`。空域启用和用空时段由聊城空域校验模块处理。
+保存通用 GIS 函数和项目业务实现。
 
-## DEM 导入与等高线
+### `1base/` · 基础工具与表结构
 
-Windows 批处理首先查找 `E:\DEM\HENAN_4326.tif`，再查找按当天日期命名的 TIF，最后查找今天修改的最新 TIF。需预先把 `raster2pgsql` 和 `psql` 加入 PATH，确认数据库连接和目标库的 `postgis_raster` 扩展。参见 [导入脚本](PGSQL/函数/6DEM/import_today_dem.bat)。
+| 文件 | 用途 |
+| --- | --- |
+| [0日常.sql] | 汇总业务表备份、空间字段修正和元数据刷新操作。 |
+| [1.表信息.sql] | 记录网格、围栏、建筑、地形和航线等表的结构及模板。 |
+| [gis_error_log.sql] | 创建相关序列，并重建 GIS 错误日志表。 |
+| [gis_drop_function.sql] | 按名称删除数据库函数及其同名重载。 |
+| [gis_geojson_to_geom.sql] | 将 GeoJSON 转为 geometry，并补齐多边形环的闭合点。 |
+| [gis_refresh_all_tables.sql] | 对用户表执行 ANALYZE，刷新查询规划所用的统计信息。 |
+| [README.md] | 说明基础函数的加载顺序、依赖和复用规则。 |
 
-脚本按 SRID 4326 和 `256×256` 像素分块，生成 `E:\DEM\gis_dem_henan.sql`，随后导入 `public.gis_dem_henan` 并查询瓦片数。`raster2pgsql -s 4326` 设置入库 SRID，输入栅格需事先具有对应坐标系。脚本会重写同名 SQL 文件，目标表已存在时需另行确定追加或重建方式。
+### `2电子围栏/` · 电子围栏、网格和航线规划
 
-高程函数可按 `jc_sheng.gis_dem_table` 选择省级 DEM 表。导入后检查瓦片行数和实际 SRID，再调用 `gis_dem_validate()` 核验省级配置。按 100、50、10 米固定等高距生成时会重建目标等高线表。需要可传参的入口时使用 `gis_dem_generate_contour_table`。参见 [等高线脚本](<PGSQL/函数/6DEM/6.3 dem等高线.sql>) 和 [DEM 说明](PGSQL/函数/6DEM/6.DEM.md)。
+| 文件 | 用途 |
+| --- | --- |
+| [2.1电子围栏创建-函数.sql] | 创建项目围栏表并提供项目围栏查询。 |
+| [2.2电子围栏校验-函数..sql] | 检查围栏冲突以及点、航线与原始围栏或缓冲区的关系。 |
+| [3.1粗三维网格生成.sql] | 根据项目范围、高度区间和分辨率生成三维网格节点。 |
+| [3.2电子围栏打标记.sql] | 将围栏占用范围标记到网格，支持增删改后的局部刷新。 |
+| [3.3电子围栏线路自动规划.sql] | 在可飞网格内进行三维 A* 寻路，提供单段和多航点规划入口。 |
 
-## 数据库同步与采集
+### `4建筑/` · 建筑与精细避障
 
-数据库同步工具位于 `DATA/数据库同步/`，从仓库根目录使用模块入口。运行前在 `datasettings.py` 中核对源库、目标库与同步对象。表同步默认可删除目标同名表，`--no-clean` 可跳过删除步骤。
+| 文件 | 用途 |
+| --- | --- |
+| [4.1建筑自动生成.sql] | 由二维建筑面和高度生成三维建筑体，并提供 3D Tiles 生成入口。 |
+| [4.2建筑标记.sql] | 在三维网格中标记被建筑占用的节点。 |
+| [4.3建筑线路规划精细.sql] | 沿粗规划航线生成精细网格，标记建筑和围栏后再次寻路。 |
 
-```powershell
-python -m pip install -r DATA/数据库同步/requirements.txt
-python -m DATA.数据库同步.maindata --help
-```
+### `5poi/` · POI 查询
 
-同步配置与流程见 [数据库同步说明](DATA/数据库同步/md_DataSync.md)，启动命令以上面的当前路径为准。高德、天地图 POI 和大疆禁飞区的采集入口见 [DATA 说明](DATA/README.md)。
+| 文件 | 用途 |
+| --- | --- |
+| [5.1POI查询.sql] | 按项目、名称或指定区域查询高德和天地图的 POI。 |
+
+### `6DEM/` · DEM 导入、高程与地形分析
+
+| 文件 | 用途 |
+| --- | --- |
+| [6.1SQL.TXT] | 记录 PostGIS Raster 扩展、栅格导入和处理命令。 |
+| [6.1DEM.sql] | 检查 DEM 表，为几何坐标补高程，并提供批量写入和重置 Z 的函数。 |
+| [6.2DEM分析函数.sql] | 计算高程统计、剖面、坡度和净空，并提供等高线生成函数。 |
+| [6.3 dem等高线.sql] | 从河南 DEM 栅格重建 100、50、10 米等高距的等高线表。 |
+| [import_today_dem.bat] | 在 Windows 上查找 GeoTIFF 并导入 PostGIS 的 gis_dem_henan 表。 |
+| [6.DEM.md] | 介绍 GeoTIFF 导入、栅格配置、高程查询与地形分析。 |
+
+### `业务/` · 业务入口
+
+| 文件 | 用途 |
+| --- | --- |
+| [灵犀一键起飞.sql] | 检查计划航线之间以及计划航线与在飞航线之间的三维冲突。 |
+
+### `校验/` · 通用校验
+
+| 文件 | 用途 |
+| --- | --- |
+| [9.1校验.sql] | 判断点是否位于指定面内并满足高度范围。 |
+| [无人机航线生成.sql] | 构造含起飞、规划、返航与降落的三维航线，并提供日志写入函数。 |
+
+### `聊城/` · 聊城空域和飞行审核
+
+| 文件 | 用途 |
+| --- | --- |
+| [1.飞行审核.sql] | 校验航线与禁飞区、管控区、计划区域及高度偏差的关系。 |
+| [2.空域区块.sql] | 创建空域区块、几何更新触发器和用空计划管理函数。 |
+| [3.空域区块校验.sql] | 校验任务的空域、时段、限高、实时偏航和航线冲突。 |
+| [4.聊城行政区划数据.sql] | 保存聊城市行政边界并提供空域几何更新语句。 |
+| [builddem.sql] | 从 DEM 为建筑补地面高程，计算面积并清理异常记录。 |
+| [空域接口-废弃.sql] | 留存旧版空域区块与用空计划查询接口示例。 |
+
+### 函数目录下的运维脚本
+
+| 文件 | 用途 |
+| --- | --- |
+| [9.2其他.sql] | 汇总网格、数据库连接、表日志模式和空间字段的维护操作。 |
+| [9.3清空表日志.sql] | 按保留天数清理航线、错误日志及设备告警历史数据。 |
+
+## `对接/`
+
+保存接口联调 SQL。
+
+| 文件 | 用途 |
+| --- | --- |
+| [1.已对接接口.sql] | 示例覆盖项目围栏、网格、围栏校验和航线规划。 |
+| [2.在对接接口.sql] | 示例覆盖 DEM 配置校验、几何及文本补高程和批量更新。 |
+| [3.待对接接口.sql] | 示例覆盖围栏缓冲生成、航点检查和航线检查。 |
+
+## `数据迁移/`
+
+| 文件 | 用途 |
+| --- | --- |
+| [1.建库.sql] | 创建业务数据库并配置相关扩展和基础依赖。 |
+| [2建表.sql] | 重建电子围栏、地面建筑等迁移目标表。 |
+| [数据迁移20260608.sql] | 统一公共字段与空间列，并更新、清理迁移数据。 |
+| [11校验空间数据.sql] | 检查空间字段、GeoJSON 和几何有效性，记录校验错误。 |
+| [gis_project_data.sql] | 逐项目生成网格、初始化围栏并打标，支持分片处理。 |
+
+## `说明/`
+
+| 文件 | 用途 |
+| --- | --- |
+| [飞行模式说明.md] | 介绍海拔、相对起飞点高度、离地高度和气压高度。 |
+| [点线面说明.sql] | 提供点、线、面及其多几何类型的三维 GeoJSON 样例。 |
+
+## `其他/`
+
+| 文件 | 用途 |
+| --- | --- |
+| [禁飞区.sql] | 创建禁飞区表并写入圆形禁飞区样例。 |
+| [7.反制设备.sql] | 保存反制设备规则并校验实时点位是否命中设备范围。 |
+| [7.反制设备.md] | 记录反制设备的数据表、接口设计与使用示例。 |
+
+## `bo_project/`
+
+保存项目表的不同来源、迁移版本和空间样例。
+
+| 文件 | 用途 |
+| --- | --- |
+| [1.1_bo_project.sql] | MySQL 的 bo_project 表结构和项目数据。 |
+| [1.1_bo_project-ga.sql] | ga 版本的 MySQL 项目表导出。 |
+| [1.1_bo_project_test.sql] | 测试来源的 MySQL 项目表导出。 |
+| [1.1_bo_project_test-pg.sql] | 测试项目表的 PostgreSQL 转换版本。 |
+| [1.2_bo_project_pg.sql] | 含空间字段的 PostgreSQL/PostGIS 项目表和导入数据。 |
+| [1.2_bo_project-ga.sql] | ga 版本的 PostgreSQL/PostGIS 项目表。 |
+| [1.c.sql] | ktd_sl 来源的 MySQL 项目表导出。 |
+| [1.c-pg.sql] | 1.c.sql 对应的 PostgreSQL 转换版本。 |
+| [youtian.sql] | 油田项目的 MySQL 表结构和数据导出。 |
+| [youtian-p.sql] | 油田项目表的 PostgreSQL 转换版本。 |
+| [youtian-p-y.sql] | 油田项目表的 INSERT 数据脚本。 |
+| [kml.kml] | 聊热线路的 KML 空间数据样例。 |
+| [shp.sql] | 以 .sql 为扩展名保存的聊热线路 GeoJSON 样例。 |
+
+## 总结
+
+- **准备数据库时**，新库从 `部署/` 入手，历史库按需使用 `数据迁移/` 的脚本。需要导入项目表时，到 `bo_project/` 选取与数据来源及数据库类型匹配的版本。迁移完成后先检查空间字段，再按需初始化项目网格和围栏。空间校验入口见 [11校验空间数据.sql]。
+- **处理空间业务时**，围栏规划先准备项目围栏，再生成网格并标记障碍，最后在可飞节点之间寻路。建筑精细规划沿粗规划航线细化网格。DEM 入库后可用于补高程、剖面分析和等高线生成。POI 查询、聊城空域校验、起飞冲突检查和反制设备校验各有独立入口。函数定义见 [函数目录.md]。
+- **联调接口时**，从 `对接/` 找调用示例，再核对实际函数签名和返回值。涉及飞行高度时先统一高度基准，涉及几何入参时查看点、线、面样例。参见 [飞行模式说明.md] 和 [点线面说明.sql]。
+
+<!-- 文件链接地址 -->
+
+[函数目录.md]: PGSQL/函数目录.md
+[账号密码.txt]: PGSQL/账号密码.txt
+[postgresql-init.sql]: PGSQL/部署/postgresql-init.sql
+[0日常.sql]: PGSQL/函数/1base/0日常.sql
+[1.表信息.sql]: PGSQL/函数/1base/1.表信息.sql
+[gis_error_log.sql]: PGSQL/函数/1base/1baseTable/gis_error_log.sql
+[gis_drop_function.sql]: PGSQL/函数/1base/1baseFunction/gis_drop_function.sql
+[gis_geojson_to_geom.sql]: PGSQL/函数/1base/1baseFunction/gis_geojson_to_geom.sql
+[gis_refresh_all_tables.sql]: PGSQL/函数/1base/1baseFunction/gis_refresh_all_tables.sql
+[README.md]: PGSQL/函数/1base/1baseFunction/README.md
+[2.1电子围栏创建-函数.sql]: PGSQL/函数/2电子围栏/2.1电子围栏创建-函数.sql
+[2.2电子围栏校验-函数..sql]: PGSQL/函数/2电子围栏/2.2电子围栏校验-函数..sql
+[3.1粗三维网格生成.sql]: PGSQL/函数/2电子围栏/3.1粗三维网格生成.sql
+[3.2电子围栏打标记.sql]: PGSQL/函数/2电子围栏/3.2电子围栏打标记.sql
+[3.3电子围栏线路自动规划.sql]: PGSQL/函数/2电子围栏/3.3电子围栏线路自动规划.sql
+[4.1建筑自动生成.sql]: PGSQL/函数/4建筑/4.1建筑自动生成.sql
+[4.2建筑标记.sql]: PGSQL/函数/4建筑/4.2建筑标记.sql
+[4.3建筑线路规划精细.sql]: PGSQL/函数/4建筑/4.3建筑线路规划精细.sql
+[5.1POI查询.sql]: PGSQL/函数/5poi/5.1POI查询.sql
+[6.1SQL.TXT]: PGSQL/函数/6DEM/6.1SQL.TXT
+[6.1DEM.sql]: PGSQL/函数/6DEM/6.1DEM.sql
+[6.2DEM分析函数.sql]: PGSQL/函数/6DEM/6.2DEM分析函数.sql
+[6.3 dem等高线.sql]: <PGSQL/函数/6DEM/6.3 dem等高线.sql>
+[import_today_dem.bat]: PGSQL/函数/6DEM/import_today_dem.bat
+[6.DEM.md]: PGSQL/函数/6DEM/6.DEM.md
+[灵犀一键起飞.sql]: PGSQL/函数/业务/灵犀一键起飞.sql
+[9.1校验.sql]: PGSQL/函数/校验/9.1校验.sql
+[无人机航线生成.sql]: PGSQL/函数/校验/无人机航线生成.sql
+[1.飞行审核.sql]: PGSQL/函数/聊城/1.飞行审核.sql
+[2.空域区块.sql]: PGSQL/函数/聊城/2.空域区块.sql
+[3.空域区块校验.sql]: PGSQL/函数/聊城/3.空域区块校验.sql
+[4.聊城行政区划数据.sql]: PGSQL/函数/聊城/4.聊城行政区划数据.sql
+[builddem.sql]: PGSQL/函数/聊城/builddem.sql
+[空域接口-废弃.sql]: PGSQL/函数/聊城/空域接口-废弃.sql
+[9.2其他.sql]: PGSQL/函数/9.2其他.sql
+[9.3清空表日志.sql]: PGSQL/函数/9.3清空表日志.sql
+[1.已对接接口.sql]: PGSQL/对接/1.已对接接口.sql
+[2.在对接接口.sql]: PGSQL/对接/2.在对接接口.sql
+[3.待对接接口.sql]: PGSQL/对接/3.待对接接口.sql
+[1.建库.sql]: PGSQL/数据迁移/1.建库.sql
+[2建表.sql]: PGSQL/数据迁移/2建表.sql
+[数据迁移20260608.sql]: PGSQL/数据迁移/数据迁移20260608.sql
+[11校验空间数据.sql]: PGSQL/数据迁移/11校验空间数据.sql
+[gis_project_data.sql]: PGSQL/数据迁移/gis_project_data.sql
+[飞行模式说明.md]: PGSQL/说明/飞行模式说明.md
+[点线面说明.sql]: PGSQL/说明/点线面说明.sql
+[禁飞区.sql]: PGSQL/其他/禁飞区.sql
+[7.反制设备.sql]: PGSQL/其他/7.反制设备.sql
+[7.反制设备.md]: PGSQL/其他/7.反制设备.md
+[1.1_bo_project.sql]: PGSQL/bo_project/1.1_bo_project.sql
+[1.1_bo_project-ga.sql]: PGSQL/bo_project/1.1_bo_project-ga.sql
+[1.1_bo_project_test.sql]: PGSQL/bo_project/1.1_bo_project_test.sql
+[1.1_bo_project_test-pg.sql]: PGSQL/bo_project/1.1_bo_project_test-pg.sql
+[1.2_bo_project_pg.sql]: PGSQL/bo_project/1.2_bo_project_pg.sql
+[1.2_bo_project-ga.sql]: PGSQL/bo_project/1.2_bo_project-ga.sql
+[1.c.sql]: PGSQL/bo_project/1.c.sql
+[1.c-pg.sql]: PGSQL/bo_project/1.c-pg.sql
+[youtian.sql]: PGSQL/bo_project/youtian.sql
+[youtian-p.sql]: PGSQL/bo_project/youtian-p.sql
+[youtian-p-y.sql]: PGSQL/bo_project/youtian-p-y.sql
+[kml.kml]: PGSQL/bo_project/kml.kml
+[shp.sql]: PGSQL/bo_project/shp.sql
