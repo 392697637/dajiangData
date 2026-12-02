@@ -11,7 +11,7 @@ from datageo import config
 from datageo.config import Settings
 from datageo.main import main
 from datageo.processing.levels import boundary_level, load_level_map
-from datageo.sources.osm import download_extract, read_catalog
+from datageo.sources.geofabrik.client import download_extract, read_catalog
 
 
 SAMPLE = Path(__file__).resolve().parents[1] / "data/samples/sample.osm"
@@ -41,7 +41,7 @@ def test_run_source_catalog(tmp_path, monkeypatch):
     catalog.write_text(json.dumps({"sources": [
         {"id": "buildings", "region": "test", "layer": "building", "format": "osm-pbf", "url": next(iter(urls))},
         {"id": "water", "region": "test", "layer": "water", "format": "geojson", "url": list(urls)[1],
-         "attribution": "Water provider", "tables": {"line": "rivers", "polygon": "lakes"}},
+         "attribution": "Water provider", "provider": "poi86"},
     ]}), encoding="utf-8")
     session = MagicMock()
 
@@ -139,13 +139,13 @@ def test_convert_all_layers(tmp_path):
     assert main(args) == 0
     run, = (tmp_path / "sample").iterdir()
     manifest = json.loads((run / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["requested_layers"] == ["admin", "building", "road", "railway", "water", "landuse"]
+    assert manifest["requested_layers"] == ["admin", "building", "road", "railway", "water", "landuse", "place", "poi"]
     assert manifest["files"] == {
         "point/county.geojson": 1, "line/county.geojson": 1, "polygon/county.geojson": 1,
         "point/village.geojson": 1, "line/township.geojson": 1,
         "point/building.geojson": 1, "polygon/building.geojson": 2, "line/road.geojson": 1,
         "line/railway.geojson": 1, "line/water.geojson": 1, "polygon/water.geojson": 1,
-        "polygon/landuse.geojson": 1,
+        "polygon/landuse.geojson": 1, "point/place.geojson": 1,
     }
     assert manifest["geometry_errors"] == 0
     buildings = json.loads((run / "polygon/building.geojson").read_text(encoding="utf-8"))["features"]

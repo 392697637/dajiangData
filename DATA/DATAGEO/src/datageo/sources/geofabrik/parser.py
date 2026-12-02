@@ -7,38 +7,13 @@ import osmium
 from shapely.errors import GEOSException
 from shapely.geometry import mapping
 
-from ..core.coordinates import osm_polygon
-from ..storage.osm import TAG_RULES_BY_LAYER
-from .levels import LEVEL_NAMES, PLACE_LEVELS, boundary_level, find_country, raw_level
+from ...core.coordinates import osm_polygon
+from ...processing.levels import PLACE_LEVELS, boundary_level
+from .admin import admin_feature, find_country, raw_level
+from .mapping import TAG_RULES_BY_LAYER
 
 
 GEOMETRY_ERRORS = (RuntimeError, ValueError, GEOSException, osmium.InvalidLocationError)
-
-
-# 以带对象类型前缀的 OSM ID 关联同一行政区导出的点、线和面。
-def _feature(tags, osm_type, osm_id, geometry, representation, original, level, level_source, country):
-    code, code_source = country
-    return {
-        "type": "Feature",
-        "id": f"{osm_type}/{osm_id}",
-        "geometry": geometry,
-        "properties": {
-            "name": tags.get("name"),
-            "name_zh": tags.get("name:zh"),
-            "name_en": tags.get("name:en"),
-            "osm_id": osm_id,
-            "osm_type": osm_type,
-            "country_code": code,
-            "country_code_source": code_source,
-            "admin_level": original,
-            "level": level,
-            "level_name": LEVEL_NAMES.get(level),
-            "level_source": level_source,
-            "place": tags.get("place"),
-            "admin_code_cn": tags.get("ref:admin:CN") or tags.get("ref:admin:CN:mca"),
-            "representation": representation,
-        },
-    }
 
 
 # 对应于同一个行政面的三类几何共用 OSM ID。
@@ -193,7 +168,7 @@ def extract_features(path, writer, country_hint, levels, layers, categories, wan
 
         for category, representation, geometry in geometries:
             if category in categories:
-                writer.add(category, level, _feature(
+                writer.add(category, level, admin_feature(
                     tags, osm_type, osm_id, geometry, representation, original, level, level_source, country
                 ))
 

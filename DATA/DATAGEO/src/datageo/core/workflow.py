@@ -3,16 +3,20 @@
 import json
 import subprocess
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from ..processing.admin import ADMIN_LEVELS
 from ..processing.geojson_features import collect_features
+from ..processing.layers import JC_TABLES, LAYER_GEOMETRIES
 from ..processing.levels import load_level_map
-from ..processing.osm_features import extract_features
 from ..sources.download import download_source
+from ..sources.geofabrik.client import validate_pbf
+from ..sources.geofabrik.parser import extract_features
 from ..sources.geojson import read_geojson
-from ..sources.osm import validate_pbf
+from ..sources.poi86 import client as poi86_client
+from ..sources.poi86.mapping import map_layer as map_poi86_layer
 from .geojson import ATTRIBUTION, LICENSE_URL, export_run
 
 
@@ -21,9 +25,11 @@ def _write_collection(output, region, collect, metadata, database, dataset=None)
     if database is not None:
         from ..storage import storage
 
-        if dataset is not None:
-            return storage.save_source_to_database(database, region, dataset, collect)
-        return storage.save_to_database(database, region, collect)
+        source = dataset if dataset is not None else {
+            "provider": "osm", "source_id": "osm", "source_url": metadata.get("source_url"),
+            "attribution": ATTRIBUTION, "license": LICENSE_URL,
+        }
+        return storage.save_source_to_database(database, region, source, collect)
     if dataset is not None:
         output /= dataset["source_id"]
     return export_run(output, region, collect, metadata)
@@ -53,12 +59,13 @@ def export_features(path, output, region, country_hint, levels, layers, categori
         collect,
         {
             "source_file": path,
+            "provider": "osm",
             "source_url": source_url,
             "country_code_hint": country_hint,
             "requested_layers": layers,
             "requested_geometries": categories,
             "requested_levels": sorted(set(map(str, wanted_levels))),
-            **({key: dataset[key] for key in ("source_id", "source_format", "attribution", "license")}
+            **({key: dataset[key] for key in ("source_id", "source_format", "attribution", "license", "target_table")}
                if dataset is not None else {}),
         },
         database,
@@ -68,15 +75,15 @@ def export_features(path, output, region, country_hint, levels, layers, categori
 
 # 下载清单中的一个来源，并沿用对应格式的解析和成果输出流程。
 def run_configured_source(session, settings, source, output, *, refresh=False):
-    from ..storage import GEOMETRY_TYPES_BY_LAYER
-
-    geometries = tuple(category for category in source.geometries if category in GEOMETRY_TYPES_BY_LAYER[source.layer])
+    geometries = tuple(category for category in source.geometries if category in LAYER_GEOMETRIES[source.layer])
     if not geometries:
         raise ValueError(f"{source.id} 的 {source.layer} 图层与所选几何类型没有交集")
 
     path = source.path
     source_url = None
-    if source.url:
+    if source.provider == "poi86":
+        path, source_url = poi86_client.fetch_file(session, settings, source, refresh=refresh)
+    elif source.url:
         suffix = ".osm.pbf" if source.format == "osm-pbf" else ".geojson"
         validate = validate_pbf if source.format == "osm-pbf" else read_geojson
         path, source_url = download_source(session, settings, source, suffix, validate, refresh=refresh)
@@ -84,9 +91,9 @@ def run_configured_source(session, settings, source, output, *, refresh=False):
         raise FileNotFoundError(f"找不到数据源文件：{path}")
 
     dataset = {
-        "source_id": source.id, "source_format": source.format, "source_url": source_url, "layer": source.layer,
+        "source_id": source.id, "provider": source.provider, "source_format": source.format,
+        "source_url": source_url, "layer": source.layer, "target_table": JC_TABLES[source.layer],
         "attribution": source.attribution, "license": source.license,
-        "tables": {category: source.tables[category] for category in geometries},
     }
     admin_tables = source.admin_tables and settings.database is not None
     if source.format == "osm-pbf":
@@ -99,15 +106,33 @@ def run_configured_source(session, settings, source, output, *, refresh=False):
             "database": settings.database, "admin_tables": admin_tables, "dataset": dataset,
         })
 
-    header, features = read_geojson(path)
+    if source.provider == "poi86":
+        dataset_context = poi86_client.open_dataset(path, source)
+    else:
+        header, features = read_geojson(path)
+        dataset_context = nullcontext((header, features, "EPSG:4326"))
+    with dataset_context as (header, features, crs):
+        return _write_geojson_source(settings, source, output, path, dataset, geometries, admin_tables,
+                                     header, features, crs)
+
+
+def _write_geojson_source(settings, source, output, path, dataset, geometries, admin_tables,
+                          header, features, crs):
+    """使用统一的几何流程处理已打开的 GeoJSON、CSV 或 Shapefile。"""
     for key in ("attribution", "license"):
         if dataset[key] is None and isinstance(header.get(key), str):
             dataset[key] = header[key]
     fields = {name: getattr(source, name) for name in ("layer", "id_field", "level_field", "code_field", "country_code")}
+    transformer = _projection(crs)
 
-    # 保存行政基础表时仅提取边界面，其他输出沿用清单的几何选择。
+    def map_properties(properties):
+        return map_poi86_layer(source.layer, properties)
+
     def collect(writer):
-        return collect_features(features, writer, fields, ("polygon",) if admin_tables else geometries)
+        return collect_features(
+            features, writer, fields, ("polygon",) if admin_tables else geometries,
+            transformer=transformer, map_properties=map_properties if source.provider == "poi86" else None,
+        )
 
     if admin_tables:
         from ..storage.storage import save_admin_to_database
@@ -115,11 +140,26 @@ def run_configured_source(session, settings, source, output, *, refresh=False):
         return save_admin_to_database(settings.database, source.region, [], collect)
 
     metadata = {
-        "source_file": str(path), "source_url": source_url, "source_id": source.id, "source_format": source.format,
+        "source_file": str(path), "source_url": dataset["source_url"], "source_id": source.id,
+        "provider": source.provider, "source_format": source.format, "original_crs": crs,
+        "target_table": dataset["target_table"],
         "requested_layers": [source.layer], "requested_geometries": geometries,
         "attribution": dataset["attribution"], "license": dataset["license"],
     }
     return _write_collection(output, source.region, collect, metadata, settings.database, dataset)
+
+
+def _projection(crs):
+    """根据已知原始坐标系转换到 WGS84。"""
+    if str(crs).upper() in {"EPSG:4326", "WGS84", "OGC:CRS84", "URN:OGC:DEF:CRS:EPSG::4326"}:
+        return None
+    from pyproj import CRS, Transformer
+    from pyproj.exceptions import CRSError
+
+    try:
+        return Transformer.from_crs(CRS.from_user_input(crs), "EPSG:4326", always_xy=True)
+    except CRSError as exc:
+        raise ValueError("无法变换原始坐标系。请配置标准 CRS，或使用 WGS84 版本数据") from exc
 
 
 # 根据文件体积和任务范围选择节点索引，大文件在独立子进程中转换。

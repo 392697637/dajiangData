@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass
 
-from .catalog import region_key
-from .download import download_file
+from ..catalog import region_key
+from ..download import download_file
 
 
 @dataclass(frozen=True)

@@ -1,102 +1,112 @@
-"""定义通用 features 表及其批量写入规则。"""
+"""定义统一的 jc_ 图层表和批量写入规则。"""
 
 from psycopg2 import sql
 from psycopg2.extras import Json, execute_values
 
 from ..core.coordinates import WGS84_SRID, postgis_geometry
-from ..core.database import BATCH_SIZE, get_postgis_schema, lock_storage
-from . import GEOMETRY_TYPES_BY_LAYER
+from ..core.database import BATCH_SIZE, lock_storage
+from ..processing.attributes import NUMBER_FIELDS, TEXT_FIELDS, normalized_fields
+from ..processing.layers import JC_TABLES, LAYER_GEOMETRIES
+
+
+_KEYS = ("provider", "source_id", "region", "geometry_type", "layer", "feature_id")
+_METADATA = ("source_url", "attribution", "license")
+
+
+def prepare_schema(cursor, schema):
+    """创建配置所指定的成果 schema，并串行处理同一 schema 的建表。"""
+    lock_storage(cursor, f"datageo:jc:{schema}")
+    cursor.execute("SELECT pg_catalog.to_regnamespace(%s)", (sql.Identifier(schema).as_string(cursor),))
+    if cursor.fetchone()[0] is None:
+        cursor.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+
+
+def prepare_table(cursor, schema, postgis_schema, layer):
+    """为图层创建对应的表和空间索引。"""
+    table = sql.Identifier(schema, JC_TABLES[layer])
+    cursor.execute("SELECT pg_catalog.to_regclass(%s)", (table.as_string(cursor),))
+    if cursor.fetchone()[0] is not None:
+        return table
+    fields = [
+        *(sql.SQL("{} text").format(sql.Identifier(name)) for name in TEXT_FIELDS[layer]),
+        *(sql.SQL("{} double precision").format(sql.Identifier(name)) for name in NUMBER_FIELDS.get(layer, {})),
+    ]
+    cursor.execute(sql.SQL("""
+        CREATE TABLE {table} (
+            provider text NOT NULL,
+            source_id text NOT NULL,
+            region text NOT NULL,
+            geometry_type text NOT NULL CHECK (geometry_type IN ({categories})),
+            layer text NOT NULL,
+            feature_id text NOT NULL,
+            name text,
+            source_url text,
+            attribution text,
+            license text,
+            geom {geometry}(Geometry, {srid}) NOT NULL,
+            properties jsonb NOT NULL,
+            updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY ({keys})
+            {fields}
+        )
+    """).format(
+        table=table,
+        categories=sql.SQL(", ").join(map(sql.Literal, LAYER_GEOMETRIES[layer])),
+        geometry=sql.Identifier(postgis_schema, "geometry"), srid=sql.Literal(WGS84_SRID),
+        keys=sql.SQL(", ").join(map(sql.Identifier, _KEYS)),
+        fields=sql.SQL(", ") + sql.SQL(", ").join(fields) if fields else sql.SQL(""),
+    ))
+    cursor.execute(sql.SQL("CREATE INDEX ON {} USING gist (geom)").format(table))
+    return table
 
 
 class PostGISWriter:
-    """以有界缓冲区批量写入同一地区的要素。"""
+    """按来源、地区、几何类别和要素编号写入一个图层表。"""
 
-    # 为本次入库准备限定了 schema 的 SQL 语句。
-    def __init__(self, cursor, table, postgis_schema, region, source=None):
+    def __init__(self, cursor, table, postgis_schema, region, layer, source):
         self.cursor = cursor
         self.region = region
+        self.layer = layer
+        self.source = source
         self.pending = {}
         self.count = 0
-        geometry = postgis_geometry(postgis_schema)
-        self.source_layer = source["layer"] if source is not None else None
-        self.source_values = ()
-        keys = sql.SQL("region, geometry_type, layer, osm_id")
-        extra_columns = extra_updates = sql.SQL("")
-        template = sql.SQL("(%s, %s, %s, %s, {}, %s)").format(geometry)
-        if source is not None:
-            self.source_values = (source["source_id"], source["source_url"], source["attribution"], source["license"])
-            keys = sql.SQL("region, geometry_type, layer, feature_id, source_id")
-            extra_columns = sql.SQL(", source_url, attribution, license")
-            extra_updates = sql.SQL("""
-                , source_url = EXCLUDED.source_url, attribution = EXCLUDED.attribution, license = EXCLUDED.license
-            """)
-            template = sql.SQL("(%s, %s, %s, %s, %s, %s, %s, %s, {}, %s)").format(geometry)
+        self.field_names = ("name", *TEXT_FIELDS[layer], *NUMBER_FIELDS.get(layer, {}))
+        values = (*_KEYS, *_METADATA, *self.field_names, "properties", "geom")
+        updates = values[len(_KEYS):]
         self.upsert = sql.SQL("""
-            INSERT INTO {table} ({keys}{extra}, geom, properties)
-            VALUES %s
-            ON CONFLICT ({keys}) DO UPDATE
-            SET geom = EXCLUDED.geom, properties = EXCLUDED.properties, updated_at = CURRENT_TIMESTAMP{updates}
-        """).format(table=table, keys=keys, extra=extra_columns, updates=extra_updates)
-        self.template = template.as_string(cursor)
+            INSERT INTO {table} ({columns}) VALUES %s
+            ON CONFLICT ({keys}) DO UPDATE SET {updates}, updated_at = CURRENT_TIMESTAMP
+        """).format(
+            table=table, columns=sql.SQL(", ").join(map(sql.Identifier, values)),
+            keys=sql.SQL(", ").join(map(sql.Identifier, _KEYS)),
+            updates=sql.SQL(", ").join(
+                sql.SQL("{} = {}").format(sql.Identifier(name), sql.Identifier("excluded", name))
+                for name in updates
+            ),
+        )
+        self.template = sql.SQL("({}, {})").format(
+            sql.SQL(", ").join([sql.Placeholder()] * (len(values) - 1)), postgis_geometry(postgis_schema),
+        ).as_string(cursor)
 
-    # 同批内按要素键保留最后一条，避免一次 INSERT 重复更新同一行。
     def add(self, category, layer, feature):
+        """缓存一个要素，按目标主键覆盖同一批次的重复输入。"""
+        if category not in LAYER_GEOMETRIES[self.layer]:
+            raise ValueError(f"{self.layer} 图层不支持 {category} 几何类型")
         properties = feature["properties"]
-        # 行政区划使用级别作为入库图层名，仍按 admin 的几何规则处理。
-        family = self.source_layer or properties.get("layer", "admin")
-        if category not in GEOMETRY_TYPES_BY_LAYER.get(family, ()):
-            raise ValueError(f"{family} 图层不支持 {category} 几何类型")
+        fields = normalized_fields(self.layer, properties)
         key = (category, layer, feature["id"])
-        self.pending[key] = (self.region, *key, *self.source_values, Json(feature["geometry"]), Json(properties))
+        self.pending[key] = (
+            self.source["provider"], self.source["source_id"], self.region, *key,
+            *(self.source.get(key) for key in _METADATA),
+            *(fields[name] for name in self.field_names), Json(properties), Json(feature["geometry"]),
+        )
         if len(self.pending) >= BATCH_SIZE:
             self.flush()
 
-    # 将当前缓冲区写入同一事务，并记录写入或更新的条数。
     def flush(self):
+        """批量插入或更新本事务的要素。"""
         if self.pending:
             execute_values(self.cursor, self.upsert, list(self.pending.values()),
                            template=self.template, page_size=BATCH_SIZE)
             self.count += len(self.pending)
             self.pending.clear()
-
-
-# 在首次入库时建立成果表和空间索引。
-def prepare_table(cursor, schema, table, *, source_aware=False):
-    postgis_schema = get_postgis_schema(cursor)
-    # 同一成果表的初始化与写入串行执行，避免并发首次建表或交叉更新。
-    lock_storage(cursor, f"datageo:features:{schema}")
-    cursor.execute("SELECT pg_catalog.to_regclass(%s)", (table.as_string(cursor),))
-    if cursor.fetchone()[0] is None:
-        schema_identifier = sql.Identifier(schema)
-        cursor.execute("SELECT pg_catalog.to_regnamespace(%s)", (schema_identifier.as_string(cursor),))
-        if cursor.fetchone()[0] is None:
-            cursor.execute(sql.SQL("CREATE SCHEMA {}").format(schema_identifier))
-        source_fields = sql.SQL("osm_id text NOT NULL,")
-        key_fields = sql.SQL("osm_id")
-        if source_aware:
-            source_fields = sql.SQL("""
-                feature_id text NOT NULL,
-                source_id text NOT NULL,
-                source_url text,
-                attribution text,
-                license text,
-            """)
-            key_fields = sql.SQL("feature_id, source_id")
-        cursor.execute(sql.SQL("""
-            CREATE TABLE {table} (
-                region text NOT NULL,
-                geometry_type text NOT NULL,
-                layer text NOT NULL,
-                {source_fields}
-                geom {geometry}(Geometry, {srid}) NOT NULL,
-                properties jsonb NOT NULL,
-                updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY (region, geometry_type, layer, {key_fields})
-            )
-        """).format(table=table, source_fields=source_fields, geometry=sql.Identifier(postgis_schema, "geometry"),
-                    srid=sql.Literal(WGS84_SRID), key_fields=key_fields))
-        index = sql.SQL("CREATE INDEX ON {} USING gist (geom)") if source_aware else sql.SQL(
-            "CREATE INDEX datageo_features_geom_gix ON {} USING gist (geom)",
-        )
-        cursor.execute(index.format(table))
-    return postgis_schema

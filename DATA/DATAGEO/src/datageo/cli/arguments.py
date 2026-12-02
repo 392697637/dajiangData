@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from ..processing.levels import LEVEL_NAMES
-from ..storage.osm import GEOMETRIES, LAYERS
+from ..processing.layers import GEOMETRIES, LAYERS
 
 
 # 同时接受语义级别、原始数字和输出目录中使用的级别名。
@@ -44,6 +44,7 @@ def add_export_options(parser):
 def build_parser():
     parser = argparse.ArgumentParser(description="从多个数据源采集公开地理数据，导出 GeoJSON 或写入 PostGIS")
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("init-db", help="创建全部 jc_ 图层表和省、市、县基础表")
     catalog = commands.add_parser("regions", help="查看 Geofabrik 下载区域 ID")
     catalog.add_argument("--parent", help="只显示指定父区域的直接下级")
 

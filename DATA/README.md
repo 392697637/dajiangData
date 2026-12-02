@@ -102,15 +102,15 @@ DATAGAODE/                  # 高德 POI 采集项目根目录
 
 #### 介绍
 
-按来源清单从多个网站下载 OSM PBF 或 GeoJSON，提取行政区划、地名点、建筑、道路、铁路、水系和土地利用。完整 OSM 行政面可生成对应的范围面、边界线和代表点。GeoJSON 按实际几何分配点、线、面。
+从 OSM（Geofabrik 或 Planet）和 POI86 获取行政区划、建筑、道路、铁路、水系、土地利用、地名和兴趣点。代码先按网站组织，再在网站目录内按数据类型处理字段和几何。完整 OSM 行政面可生成范围面、边界线和代表点。
 
 #### 使用
 
-安装依赖后，用区域 ID 下载源文件，或指定本地 OSM/PBF 文件进行转换。可按需选择图层和几何类型，采集行政区划时还可指定级别及国家级别映射。[DATAGEO 安装、参数与运行说明](DATAGEO/README.md)
+安装依赖后，把需要处理的地区、网站、数据类型和文件地址写入采集清单。OSM 支持按区域下载提取包，POI86 支持文件直链和本地 GeoJSON、经纬度 CSV、Shapefile。选用数据库输出时，在项目 `.env` 中填写 PostGIS 连接。[DATAGEO 安装、配置与运行](DATAGEO/README.md)
 
 #### 成果
 
-默认导出 GeoJSON 到 `DATAGEO/data/output/`，按来源、地区和几何类型存放。使用 `run --save-to-db` 时，按清单写入该图层或几何类型对应的 PostGIS 表。数据库连接从项目 `.env` 读取。
+默认在 `DATAGEO/data/output/` 按来源、地区和点线面导出 GeoJSON。入库时，两个网站的同类数据写入同一张 `jc_` 表，并保留来源信息。运行 `init-db` 可一次建立八张图层表及三张省市县业务表。[DATAGEO 图层与表名](DATAGEO/README.md#1-项目简介)
 
 ### 数据库同步
 

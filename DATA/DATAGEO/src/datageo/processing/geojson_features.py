@@ -7,6 +7,7 @@ import re
 from shapely import force_2d, get_coordinates, make_valid
 from shapely.errors import GEOSException
 from shapely.geometry import mapping, shape
+from shapely.ops import transform
 
 from .levels import CHINA_LEVELS, LEVEL_NAMES
 
@@ -42,7 +43,7 @@ def _admin_fields(properties, source):
 
 
 # 统一要素 ID 和几何类型，原有属性随成果写出。
-def collect_features(features, writer, source, geometries):
+def collect_features(features, writer, source, geometries, *, transformer=None, map_properties=None):
     geometry_errors = 0
     for feature in features:
         if not isinstance(feature, dict) or feature.get("type") != "Feature" or not feature.get("geometry"):
@@ -53,6 +54,8 @@ def collect_features(features, writer, source, geometries):
             geometry_errors += 1
             continue
         properties = dict(raw_properties or {})
+        if map_properties:
+            properties.update(map_properties(properties))
         feature_id = properties.get(source["id_field"]) if source["id_field"] else None
         if feature_id is None:
             feature_id = feature.get("id")
@@ -65,6 +68,8 @@ def collect_features(features, writer, source, geometries):
             layer = _admin_fields(properties, source)
         try:
             geometry = force_2d(shape(feature["geometry"]))
+            if transformer is not None:
+                geometry = transform(transformer.transform, geometry)
             coordinates = get_coordinates(geometry)
             if not all(-180 <= x <= 180 and -90 <= y <= 90 for x, y in coordinates):
                 raise ValueError("经纬度超出 WGS 84 范围")

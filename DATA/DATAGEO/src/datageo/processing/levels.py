@@ -23,24 +23,6 @@ PLACE_LEVELS = {
 }
 
 
-# 行政边界数字级别来自 OSM 原始标签。
-def raw_level(tags):
-    value = tags.get("admin_level", "")
-    return int(value) if re.fullmatch(r"[0-9]{1,2}", value) else None
-
-
-# 优先用要素自身的 ISO 标签，并记录使用提取包级别的国家提示。
-def find_country(tags, fallback=None):
-    value = tags.get("ISO3166-1:alpha2") or tags.get("ISO3166-1")
-    if not value:
-        value = (tags.get("ISO3166-2") or "").split("-", 1)[0] or tags.get("addr:country")
-    if value and re.fullmatch(r"[A-Za-z]{2}", value):
-        return value.upper(), "osm_tag"
-    if any(tags.get(key) for key in ("ref:admin:CN", "ref:admin:CN:mca", "ref:admin:CN:nbs")):
-        return "CN", "osm_tag"
-    return (fallback, "extract") if fallback else (None, None)
-
-
 # 用用户提供的 JSON 增补国家映射，已内置的规则也可逐级覆盖。
 def load_level_map(path=None):
     levels = {code: dict(rules) for code, rules in _BUILTIN_LEVELS.items()}

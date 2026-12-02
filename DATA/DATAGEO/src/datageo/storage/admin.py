@@ -4,7 +4,7 @@ import psycopg2
 from psycopg2 import sql
 from psycopg2.extras import Json
 
-from ...core.database import (
+from ..core.database import (
     CodedSpatialTable,
     database_transaction,
     get_postgis_schema,
@@ -12,7 +12,7 @@ from ...core.database import (
     prepare_coded_table,
     write_coded_rows,
 )
-from ...processing.admin import ADMIN_LEVELS, AdminAreas, admin_name
+from ..processing.admin import ADMIN_LEVELS, AdminAreas, admin_name
 
 
 PROVINCE_NAME_FIELD = "shengname"
@@ -110,6 +110,13 @@ def _parent_names(cursor, areas):
     return names
 
 
+def prepare_admin_tables(cursor, postgis_schema):
+    """创建现有业务使用的三张中国行政区划基础表。"""
+    lock_storage(cursor, "datageo:public:admin")
+    for definition in ADMIN_TABLES.values():
+        prepare_coded_table(cursor, postgis_schema, definition)
+
+
 # 完成采集后一次性提交建表和各级数据，失败时回滚数据库变更。
 def save_admin_to_database(database, region, wanted_levels, collect):
     collected = AdminAreas()
@@ -124,9 +131,7 @@ def save_admin_to_database(database, region, wanted_levels, collect):
     try:
         with database_transaction(database) as cursor:
             postgis_schema = get_postgis_schema(cursor)
-            lock_storage(cursor, "datageo:public:admin")
-            for definition in ADMIN_TABLES.values():
-                prepare_coded_table(cursor, postgis_schema, definition)
+            prepare_admin_tables(cursor, postgis_schema)
             names = _parent_names(cursor, collected.areas)
             for level in selected:
                 if not counts[level]:

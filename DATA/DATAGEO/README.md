@@ -4,18 +4,20 @@
 
 ## 1. 项目简介
 
-DATAGEO 按数据源清单采集行政区划、建筑、道路、铁路、水系和土地利用数据。每条配置独立指定网站地址或本地文件、图层和目标表。同一次运行可处理多个来源，按点、线、面写入 PostGIS 或导出 GeoJSON。现有适配器支持 OSM PBF 和 WGS 84 GeoJSON。[Geofabrik 数据下载说明](https://www.geofabrik.de/en/data/download.html) · [GeoJSON 坐标规范](https://www.rfc-editor.org/rfc/rfc7946.html#section-4)
+DATAGEO 从 OSM（Geofabrik 或 Planet）和 POI86 获取公开地理数据。OSM 读取 PBF 或本地 OSM XML，POI86 读取实际数据直链或已取得的 GeoJSON、经纬度 CSV、Shapefile。一次运行可以处理两个网站及多个图层，统一按数据类型写入 PostGIS，或按点、线、面导出 WGS 84 GeoJSON。[Geofabrik 数据下载](https://www.geofabrik.de/en/data/download.html) · [POI86 矢量数据说明](https://www.poi86.com/page/3.html)
 
-| 图层 | 采集内容 | 几何类型 |
-|---|---|---|
-| `admin` | 行政区划边界、代表点和有 `place` 标注的地名点 | 点、线、面 |
-| `building` | 建筑轮廓和标为建筑物的节点，保留类型、楼层和高度等已有标签 | 点、面 |
-| `road` | 道路、步道等标有 `highway` 的线，包括环岛 | 线 |
-| `railway` | 铁路、地铁、轻轨和有轨电车等轨道 | 线 |
-| `water` | 河流、溪流、运河等中心线，以及湖泊、河道和水库等水面 | 线、面 |
-| `landuse` | 居住、工业、商业、农业等土地利用区域 | 面 |
+| 图层 | 统一目标表 | 几何类型 | 采集内容与业务字段 |
+|---|---|---|---|
+| `admin` | `jc_admin` | 点、线、面 | 区划边界和代表点，保存区划编码、级别、上级编码和国家代码 |
+| `building` | `jc_building` | 点、面 | 建筑点与建筑轮廓，保存建筑类型、楼层与高度 |
+| `road` | `jc_road` | 线 | 道路、步道和环岛，保存道路等级与路线编号 |
+| `railway` | `jc_railway` | 线 | 铁路、地铁、轻轨和有轨电车，保存轨道类型与路线编号 |
+| `water` | `jc_water` | 线、面 | 河流、溪流、运河的中心线，以及湖泊、河道和水库的水面，保存水系类型 |
+| `landuse` | `jc_landuse` | 面 | 居住、工业、商业、农业等用地，保存土地利用类型 |
+| `place` | `jc_place` | 点 | 城市、乡镇、村庄等地名点，保存地名类型与别名 |
+| `poi` | `jc_poi` | 点 | 学校、医院、商店等兴趣点，保存分类与地址 |
 
-通用地理要素保留原始 OSM ID、名称和 `properties.tags`，实际覆盖范围与属性完整度取决于源数据。[OSM 数据模型](https://wiki.openstreetmap.org/wiki/Data_model) · [OSM 建筑属性](https://wiki.openstreetmap.org/wiki/Building_attributes)
+两种来源使用同一张类型表，通过 `provider` 和 `source_id` 追溯来源。OSM 标签和 POI86 原始字段随数据保存。每个网站的图层覆盖及属性完整度取决于实际取得的数据。
 
 ### 行政区划分级
 
@@ -37,7 +39,7 @@ DATAGEO 按数据源清单采集行政区划、建筑、道路、铁路、水系
 ## 2. 环境要求
 
 - Python 3.10 或更高版本，以及 pip。
-- 在线采集需要访问 Geofabrik 或 OSM Planet。离线转换使用已有的 OSM XML 或 PBF 文件。
+- 在线采集需要访问 Geofabrik、OSM Planet 或 POI86 的数据地址。离线采集直接读取已有文件。
 - 写入数据库需要可连接的 PostgreSQL 数据库，并在该库启用 PostGIS 扩展。[PostGIS 安装说明](https://postgis.net/documentation/getting_started/)
 - 全球 Planet 和节点索引均占用大量磁盘空间。项目对全球和体积较大的提取包自动启用磁盘索引。[OSM Planet 文件列表](https://planet.openstreetmap.org/pbf/) · [Osmium 索引类型](https://docs.osmcode.org/osmium/latest/osmium-index-types.html)
 
@@ -61,7 +63,7 @@ python -m pip install -e .
 
 ```text
 DATAGEO/
-├── .env.example                  # 本机配置模板
+├── .env                          # 本机环境配置，由使用者填写数据库连接
 ├── .gitignore                     # 忽略本机配置、下载缓存、输出和虚拟环境
 ├── README.md                      # 项目说明
 ├── pyproject.toml                 # 包配置、依赖声明与命令行入口
@@ -73,8 +75,8 @@ DATAGEO/
 │       ├── config.py              # 加载项目 .env 和系统环境变量
 │       ├── cli/                   # 命令行参数与命令执行
 │       │   ├── __init__.py        # 命令行子包标记
-│       │   ├── arguments.py       # 定义 run、regions、fetch、convert 的参数
-│       │   └── commands.py        # 执行区域查询、采集和本地转换命令
+│       │   ├── arguments.py       # 定义 init-db、run、regions、fetch、convert 的参数
+│       │   └── commands.py        # 执行建表、区域查询、采集和本地转换
 │       ├── core/                  # 坐标转换、数据写入、文件导出和日志
 │       │   ├── __init__.py        # 核心模块子包标记
 │       │   ├── coordinates.py     # 转换 OSM 几何，生成 PostGIS 坐标转换表达式
@@ -82,30 +84,48 @@ DATAGEO/
 │       │   ├── geojson.py         # 流式导出 GeoJSON 和 JSON 成果清单
 │       │   ├── logger.py          # 按日期写入命令日志
 │       │   └── workflow.py        # 选择节点索引，并调度解析、导出和入库
-│       ├── sources/               # 查询数据源并下载原始文件
+│       ├── sources/               # 一级按网站，网站内按地理数据类型
 │       │   ├── __init__.py        # 数据源子包标记
 │       │   ├── catalog.py         # 读取并校验多源清单
 │       │   ├── download.py        # 下载并校验原始文件，按来源缓存
 │       │   ├── geojson.py         # 读取并校验 GeoJSON 数据源文件
-│       │   └── osm.py             # 查询 Geofabrik 区域目录并读取 PBF 文件头
+│       │   ├── geofabrik/         # OSM 区域提取包和 Planet 文件
+│       │   │   ├── __init__.py    # Geofabrik 子包标记
+│       │   │   ├── client.py      # 读取区域目录并下载、校验 PBF
+│       │   │   ├── parser.py      # 读取 OSM 节点、路径及关系并生成几何
+│       │   │   ├── mapping.py     # 汇总各类型的 OSM 标签规则
+│       │   │   ├── admin.py       # 行政区划几何与属性
+│       │   │   ├── building.py    # 建筑点及建筑轮廓标签
+│       │   │   ├── road.py        # 道路、步道及环岛标签
+│       │   │   ├── railway.py     # 铁路与城市轨道标签
+│       │   │   ├── water.py       # 水线和水面标签
+│       │   │   ├── landuse.py     # 土地利用标签
+│       │   │   ├── place.py       # 地名点标签
+│       │   │   └── poi.py         # 兴趣点标签
+│       │   └── poi86/             # POI86 数据文件适配
+│       │       ├── __init__.py    # POI86 子包标记
+│       │       ├── client.py      # 下载和读取 GeoJSON、CSV、Shapefile
+│       │       ├── mapping.py     # 按类型应用字段别名和行政级别转换
+│       │       ├── admin.py       # 区划编码、级别和上级字段映射
+│       │       ├── building.py    # 建筑类型、楼层和高度字段映射
+│       │       ├── road.py        # 道路等级和路线编号字段映射
+│       │       ├── railway.py     # 轨道类型和路线编号字段映射
+│       │       ├── water.py       # 水系类型字段映射
+│       │       ├── landuse.py     # 土地利用类型字段映射
+│       │       ├── place.py       # 地名类型和别名字段映射
+│       │       └── poi.py         # 兴趣点分类和地址字段映射
 │       ├── processing/            # 解析要素，筛选图层并生成空间几何
 │       │   ├── __init__.py        # 数据处理子包标记
 │       │   ├── admin.py           # 筛选省、市、县边界，统一编码并去重
+│       │   ├── attributes.py      # 提取各类型的统一业务字段
 │       │   ├── geojson_features.py # 统一 GeoJSON 要素的编号、属性和几何类型
-│       │   ├── levels.py          # 识别行政级别并应用国家映射
-│       │   └── osm_features.py    # 从 OSM 对象提取点、线、面
+│       │   ├── layers.py          # 定义类型、支持的几何和 jc_ 表名
+│       │   └── levels.py          # 识别行政级别并应用国家映射
 │       └── storage/               # 按图层管理 PostGIS 存储规则
 │           ├── __init__.py        # 存储子包标记
-│           ├── storage.py         # 通用要素与行政区划入库总入口
-│           ├── features.py        # 通用 features 表和批量写入规则
-│           └── osm/               # 按图层存放 OSM 标签、几何规则和行政区划表定义
-│               ├── __init__.py    # 汇总图层及其支持的几何类型
-│               ├── admin.py       # 省、市、县三张表的字段定义、映射和入库
-│               ├── building.py    # 建筑节点与轮廓的点、面标签规则
-│               ├── road.py        # 道路、步道和环岛的线标签规则
-│               ├── railway.py     # 铁路、地铁、轻轨和有轨电车的线标签规则
-│               ├── water.py       # 河流中心线与水面的线、面标签规则
-│               └── landuse.py     # 居住、工业、商业和农业用地的面标签规则
+│           ├── admin.py           # 省、市、县三张业务表的字段、映射和入库
+│           ├── features.py        # 八张统一图层表的建表、索引和批量写入
+│           └── storage.py         # 建表及入库入口，负责按类型分发表和事务
 ├── data/                           # 本地样例和下载数据
 │   ├── cache/                      # 在线采集时创建的原始数据缓存
 │   ├── output/                     # 自动创建的分层 GeoJSON 成果目录
@@ -116,31 +136,60 @@ DATAGEO/
     └── test_workflow.py            # 图层转换、行政级别和下载缓存测试
 ```
 
-`main.py` 启动命令行，`cli/` 管理参数和命令执行。`sources/` 获取原始数据，`processing/` 把 OSM 或 GeoJSON 转为统一的点、线、面。`core/workflow.py` 调度转换与输出，由 `core/geojson.py` 写文件，或由 `storage/storage.py` 按清单选表入库。`storage/osm/` 中每类数据对应一个文件，采集筛选和入库共用各类型的几何定义。省、市、县基础表统一定义在 `storage/osm/admin.py`。
+`core/workflow.py` 调用网站适配器和统一输出流程。来源新增后使用 `processing/layers.py` 的图层定义，与已有来源共用目标表和 GeoJSON 输出规则。
 
 `fetch` 和 `convert` 导出的 GeoJSON 保存在 `data/output/<地区>/<批次>/` 的 `point/`、`line/`、`polygon/` 目录下。行政区划文件按级别命名，如 `polygon/county.geojson`。其他文件按图层命名，如 `polygon/building.geojson`、`line/road.geojson`。`manifest.json` 记录所选图层、输出文件及要素条数。批次目录在处理成功后发布。
 
 命令进度、成果位置或入库条数、失败原因写入 `logs/datageo_YYYYMMDD.log`。坐标模块支持用 PostGIS 按目标 SRID 重投影。当前采集成果使用 WGS 84（EPSG:4326）。[PostGIS ST_Transform 文档](https://postgis.net/docs/ST_Transform.html)
 
-`run --save-to-db` 默认以图层名为表名，也可按点、线、面指定不同表。每张表保存 `source_id`、`feature_id`、`region`、`geometry_type`、`layer`、`geom` 和 `properties` 等字段。首次写入时自动建表和空间索引。重复运行会更新同一来源、地区、几何类别、图层和编号的记录。同一来源的各目标表使用一个事务。原 `fetch` 和 `convert` 命令的 `--save-to-db` 写入 `datageo.features`。
+`init-db` 一次建立八张统一图层表和三张省、市、县业务表。`run`、`fetch` 和 `convert` 的 `--save-to-db` 都写入对应的 `jc_` 图层表，首次写入时也会创建缺少的图层表。每张图层表带有空间索引，保存 `provider`、`source_id`、`feature_id`、`region`、`geometry_type`、`layer`、`geom`、`properties` 和业务字段。用同一份清单重复入库时，按网站、清单来源 ID、地区、几何类型、图层和要素编号更新记录。
 
 `run` 导出的目录为 `data/output/<来源>/<地区>/<批次>/<几何类型>/`，每批的 `manifest.json` 记录来源和各文件条数。GeoJSON 适配器按实际几何区分点、线、面，拆分混合几何集合，统一为二维 WGS 84，经度在前。来源署名和许可可填写在清单里。某个来源失败时，命令继续处理其余来源，并在结束时返回退出码 `1`。
 
 ### 多源采集清单
 
-运行 `datageo run` 时，用 `--config` 指定自己的 JSON 清单。清单顶层为对象，`sources` 字段为来源数组。每个来源使用独立 ID，同一网站上的不同图层分别填写。
+运行 `datageo run` 时，用 `--config` 指定自己的 JSON 清单。`sources` 每项填写一个网站、一个数据类型及其文件位置，并使用独立 ID。把需要采集的类型列入同一份清单，运行一次即可逐项入库或逐项导出。
 
 | 字段 | 用途 |
 |---|---|
 | `id`、`region` | 来源 ID 与地区 ID，使用小写字母、数字、连字符或下划线 |
-| `format` | `osm-pbf` 表示 OSM PBF，`geojson` 表示 GeoJSON |
-| `url` 或 `path` | 网站的数据下载地址或本地文件，二选一。相对路径以清单所在目录为基准 |
+| `provider` | `osm` 为 Geofabrik 或 OSM Planet，`poi86` 为 POI86，`geojson` 为通用 GeoJSON。导入本地 POI86 文件时填写 `poi86` |
+| `format` | OSM 使用 `osm-pbf`。POI86 支持 `geojson`、`csv` 和 `shapefile` |
+| `url` 或 `path` | 填写实际数据文件直链或本地文件，两者选择其一。相对路径以清单所在目录为基准。POI86 下载说明页上的文件需先取得，再填写其 `path` 或实际文件 `url` |
 | `layer`、`geometries` | 一个图层，以及需要的点、线、面。省略 `geometries` 时用该图层支持的全部几何类型 |
-| `table`、`tables` | 默认目标表与按 `point`、`line`、`polygon` 覆盖的表名。表位于 `.env` 指定的 schema |
-| `id_field` | GeoJSON 属性中的要素编号。省略时读取要素 `id`，缺失时使用内容哈希 |
+| `id_field` | 属性中的稳定要素编号。省略时读取要素 `id`，缺失时使用内容哈希 |
 | `country_code`、`level_field`、`code_field` | 国家代码提示，以及 GeoJSON 的级别、区划编码字段，后两项默认 `level` 和 `admin_code_cn` |
+| `crs` | POI86 原始坐标系，可填 `EPSG:4326` 等已知坐标系。Shapefile 可从 `.prj` 读取。高德 GCJ-02 数据请选用来源提供的 WGS 84 版本或坐标列 |
+| `longitude_field`、`latitude_field` | POI86 CSV 的经纬度列。程序优先识别明确标为 WGS84 的经纬度列，普通列需填写 `crs` |
+| `encoding` | POI86 CSV 或 Shapefile 的文本编码。Shapefile 可从 `.cpg` 读取 |
 | `admin_tables` | 设为 `true` 并入库时，将中国行政面按级别写入 `public.jc_sheng`、`public.jc_shi`、`public.jc_xian` |
 | `attribution`、`license` | 来源署名和许可 |
+
+旧清单里的自定义 `table` 和 `tables` 可去掉，项目按上表选择目标表。下方两条清单记录分别导入 OSM 与 POI86 水系，填写实际文件路径后可保存为 `sources.json`。其他类型各添加一条配置。
+
+```json
+{
+  "sources": [
+    {
+      "id": "osm-water",
+      "provider": "osm",
+      "format": "osm-pbf",
+      "region": "liaocheng",
+      "layer": "water",
+      "path": "data/inputs/region.osm.pbf"
+    },
+    {
+      "id": "poi86-water",
+      "provider": "poi86",
+      "format": "geojson",
+      "region": "liaocheng",
+      "layer": "water",
+      "path": "data/inputs/poi86-water.geojson",
+      "crs": "EPSG:4326"
+    }
+  ]
+}
+```
 
 ### 省、市、县行政区划基础表
 
@@ -150,11 +199,11 @@ DATAGEO/
 
 ## 5. .env 配置项说明
 
-在项目目录复制 `.env.example` 为 `.env` 后即可调整路径、下载配置和数据库连接。已有 `.env` 可直接追加数据库配置。系统环境变量优先于 `.env`。
+在项目目录的 `.env` 中设置路径、下载参数和数据库连接。首次使用时可按下表创建 `.env`，每行填写一项 `变量名=值`。系统环境变量优先于 `.env`。
 
 | 配置项 | 用途 |
 |---|---|
-| `DATAGEO_CACHE_DIR` | PBF 和 GeoJSON 原始数据缓存目录，默认 `data/cache` |
+| `DATAGEO_CACHE_DIR` | 网上下载的原始数据缓存目录，默认 `data/cache` |
 | `DATAGEO_OUTPUT_DIR` | GeoJSON 输出目录，默认 `data/output` |
 | `DATAGEO_INDEX_URL` | Geofabrik 区域目录地址 |
 | `DATAGEO_PLANET_URL` | 全球 Planet PBF 地址 |
@@ -164,7 +213,7 @@ DATAGEO/
 | `DATAGEO_DB_NAME` | 目标数据库名，入库时必填 |
 | `DATAGEO_DB_USER` | 数据库用户，入库时必填 |
 | `DATAGEO_DB_PASSWORD` | 数据库用户密码，填入本机 `.env` |
-| `DATAGEO_DB_SCHEMA` | `--save-to-db` 成果表的 schema，默认 `datageo` |
+| `DATAGEO_DB_SCHEMA` | 八张统一图层表的 schema，默认 `datageo` |
 
 在目标数据库中启用 PostGIS。首次运行时，入库账号需要有创建目标 schema 和成果表的权限，已有成果表时需要查询、插入和更新权限。[PostGIS 扩展说明](https://postgis.net/documentation/getting_started/)
 
@@ -180,11 +229,14 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 # 将路径替换为自己的数据源清单，默认导出 GeoJSON
 datageo run --config .\sources.json
 
-# 使用清单中每个来源配置的目标表入库
+# 使用 .env 中的连接建立全部 11 张表
+datageo init-db
+
+# 将清单中的所有来源按类型写入统一 jc_ 表
 datageo run --config .\sources.json --save-to-db
 
-# 将 water 替换为清单中的来源 ID，只刷新该来源
-datageo run --config .\sources.json --source water --refresh
+# 只处理清单中的 poi86-water，在线地址会重新下载
+datageo run --config .\sources.json --source poi86-water --refresh
 
 # 查看地区 ID
 datageo regions --parent asia

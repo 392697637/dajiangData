@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from ..storage.osm import GEOMETRIES, LAYERS
+from ..processing.layers import JC_TABLES, LAYER_GEOMETRIES, LAYERS
 
 
 @dataclass(frozen=True)
@@ -14,17 +14,21 @@ class Source:
     """一条采集记录对应一个地址、一个图层和一组目标表。"""
 
     id: str
+    provider: str
     format: str
     region: str
     layer: str
     url: str | None
     path: Path | None
     geometries: tuple[str, ...]
-    tables: dict[str, str]
     country_code: str | None
     id_field: str | None
     level_field: str
     code_field: str
+    crs: str | None
+    longitude_field: str | None
+    latitude_field: str | None
+    encoding: str | None
     admin_tables: bool
     attribution: str | None
     license: str | None
@@ -51,27 +55,35 @@ def _source(row, root):
     region = region_key(_text(row, "region") or "")
     data_format = row.get("format")
     layer = row.get("layer")
-    if data_format not in ("osm-pbf", "geojson") or layer not in LAYERS:
-        raise ValueError("format 须为 osm-pbf 或 geojson，layer 须为已支持的地理图层")
+    if data_format not in ("osm-pbf", "geojson", "csv", "shapefile") or layer not in LAYERS:
+        raise ValueError("format 须为 osm-pbf、geojson、csv 或 shapefile，layer 须为已支持的地理图层")
     url = _text(row, "url")
     source_path = _text(row, "path")
     if bool(url) == bool(source_path):
         raise ValueError("url 和 path 需要填写一项")
-    if url:
-        parts = urlsplit(url)
+    parts = urlsplit(url) if url else None
+    if parts:
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise ValueError("url 须为 HTTP 或 HTTPS 数据地址")
+    host = (parts.hostname or "").lower() if parts else ""
+    default_provider = "osm" if data_format == "osm-pbf" else "geojson"
+    if host == "poi86.com" or host.endswith(".poi86.com"):
+        default_provider = "poi86"
+    provider = _text(row, "provider", default_provider)
+    if provider == "geofabrik":
+        provider = "osm"
+    formats_by_provider = {"osm": ("osm-pbf",), "poi86": ("geojson", "csv", "shapefile"), "geojson": ("geojson",)}
+    if provider not in formats_by_provider or data_format not in formats_by_provider[provider]:
+        raise ValueError("provider 和 format 不匹配，可用来源为 osm、poi86 和 geojson")
 
-    geometries = row.get("geometries", list(GEOMETRIES))
-    if not isinstance(geometries, list) or not geometries or any(item not in GEOMETRIES for item in geometries):
-        raise ValueError("geometries 须列出 point、line 或 polygon")
-    default_table = _text(row, "table", layer)
-    overrides = row.get("tables", {})
-    if not isinstance(overrides, dict) or any(category not in GEOMETRIES for category in overrides):
-        raise ValueError("tables 的键须为 point、line 或 polygon")
-    table_names = [default_table, *overrides.values()]
-    if any(not isinstance(name, str) or not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", name) for name in table_names):
-        raise ValueError("目标表名须为小写字母、数字或下划线，且以字母或下划线开头")
+    supported = LAYER_GEOMETRIES[layer]
+    geometries = row.get("geometries", list(supported))
+    if not isinstance(geometries, list) or not geometries or any(item not in supported for item in geometries):
+        raise ValueError(f"{layer} 的 geometries 须从 {', '.join(supported)} 中选择")
+    if ("table" in row and row["table"] != JC_TABLES[layer]) or "tables" in row:
+        raise ValueError(f"{layer} 的目标表统一为 {JC_TABLES[layer]}，请移除自定义 table 或 tables")
+    if data_format == "csv" and "point" not in geometries:
+        raise ValueError("CSV 只支持包含经纬度的点数据")
 
     country = _text(row, "country_code")
     if country and not re.fullmatch(r"[A-Za-z]{2}", country):
@@ -83,12 +95,13 @@ def _source(row, root):
     )):
         raise ValueError("admin_tables 须为布尔值，启用时需选择中国 admin 图层的面数据")
     return Source(
-        id=source_id, format=data_format, region=region, layer=layer, url=url,
+        id=source_id, provider=provider, format=data_format, region=region, layer=layer, url=url,
         path=(root / source_path).resolve() if source_path else None,
         geometries=tuple(dict.fromkeys(geometries)),
-        tables={category: overrides.get(category, default_table) for category in geometries},
         country_code="CN" if admin_tables else country, id_field=_text(row, "id_field"),
         level_field=_text(row, "level_field", "level"), code_field=_text(row, "code_field", "admin_code_cn"),
+        crs=_text(row, "crs"), longitude_field=_text(row, "longitude_field"), latitude_field=_text(row, "latitude_field"),
+        encoding=_text(row, "encoding"),
         admin_tables=admin_tables, attribution=_text(row, "attribution"), license=_text(row, "license"),
     )
 

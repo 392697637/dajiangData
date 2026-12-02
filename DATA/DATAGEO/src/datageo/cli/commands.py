@@ -8,8 +8,8 @@ from ..config import load_settings
 from ..processing.admin import ADMIN_LEVEL_OPTIONS
 from ..processing.levels import load_level_map
 from ..sources.catalog import load_sources, region_key
-from ..sources.osm import Region, download_extract, read_catalog
-from ..storage.osm import GEOMETRIES, LAYERS
+from ..sources.geofabrik.client import Region, download_extract, read_catalog
+from ..processing.layers import GEOMETRIES, LAYERS
 
 
 _COMMAND_ERRORS = (OSError, ValueError, RuntimeError, ImportError, KeyError)
@@ -54,9 +54,14 @@ def run_command(args, logger):
             if not set(args.level or []).issubset(ADMIN_LEVEL_OPTIONS):
                 raise ValueError("--save-admin-to-db 的 --level 支持 province、city、county 或 4、5、6")
         settings = load_settings(
-            save_to_db=admin_tables or getattr(args, "save_to_db", False),
+            save_to_db=args.command == "init-db" or admin_tables or getattr(args, "save_to_db", False),
             database_schema="public" if admin_tables else None,
         )
+        if args.command == "init-db":
+            from ..storage.storage import initialize_database
+
+            print(initialize_database(settings.database))
+            return 0
         if args.command == "convert":
             result = convert_extract(args, settings, args.input, region_key(args.region))
             logger.info("转换完成 %s", result)

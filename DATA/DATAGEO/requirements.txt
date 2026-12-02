@@ -3,3 +3,5 @@ python-dotenv>=1.0,<2
 osmium>=4.0.2,<5
 shapely>=2.0,<3
 psycopg2-binary>=2.9.9,<3
+pyshp>=2.3,<4
+pyproj>=3.6,<4
