@@ -4,7 +4,7 @@
 
 ## 1. 项目简介
 
-DATAGEO 从 OpenStreetMap 采集行政区划、建筑、道路、铁路、水系和土地利用数据。可以按国家或地区下载 OSM PBF，也可以转换已有的 OSM XML、地区 PBF 或全球 Planet 文件。[Geofabrik 数据下载说明](https://www.geofabrik.de/en/data/download.html) · [OpenStreetMap Planet](https://planet.openstreetmap.org/pbf/)
+DATAGEO 按数据源清单采集行政区划、建筑、道路、铁路、水系和土地利用数据。每条配置独立指定网站地址或本地文件、图层和目标表。同一次运行可处理多个来源，按点、线、面写入 PostGIS 或导出 GeoJSON。现有适配器支持 OSM PBF 和 WGS 84 GeoJSON。[Geofabrik 数据下载说明](https://www.geofabrik.de/en/data/download.html) · [GeoJSON 坐标规范](https://www.rfc-editor.org/rfc/rfc7946.html#section-4)
 
 | 图层 | 采集内容 | 几何类型 |
 |---|---|---|
@@ -66,6 +66,7 @@ DATAGEO/
 ├── README.md                      # 项目说明
 ├── pyproject.toml                 # 包配置、依赖声明与命令行入口
 ├── requirements.txt               # 运行依赖安装清单
+├── sources.example.json           # Geofabrik 建筑和 Natural Earth 水系的多源清单样例
 ├── src/                           # Python 源码目录
 │   └── datageo/                   # 地理数据采集源码包
 │       ├── __init__.py            # Python 包标记
@@ -80,7 +81,10 @@ DATAGEO/
 │       │   └── workflow.py        # 选择节点索引，并调度解析、导出和入库
 │       ├── sources/               # 查询数据源并下载原始文件
 │       │   ├── __init__.py        # 数据源子包标记
-│       │   └── osm.py             # 读取 Geofabrik 目录，下载和缓存 OSM PBF
+│       │   ├── catalog.py         # 读取并校验多源清单
+│       │   ├── download.py        # 下载并校验原始文件，按来源缓存
+│       │   ├── geojson.py         # 解析 GeoJSON，统一要素编号、属性和几何类型
+│       │   └── osm.py             # 查询 Geofabrik 区域目录并读取 PBF 文件头
 │       ├── processing/            # 解析要素，筛选图层并生成空间几何
 │       │   ├── __init__.py        # 数据处理子包标记
 │       │   ├── admin.py           # 筛选省、市、县边界，统一编码并去重
@@ -116,13 +120,31 @@ DATAGEO/
     └── test_workflow.py            # 图层转换、行政级别和下载缓存测试
 ```
 
-`main.py` 接收命令和配置。在线采集先通过 `sources/osm.py` 获取原始数据，在线采集和离线转换都由 `core/workflow.py` 调用 `processing/` 生成地理要素。`core/geojson.py` 负责写文件，`storage/storage.py` 提供 PostGIS 入库入口。六个图层目录定义各自支持的几何类型。省、市、县的基础表定义集中在 `storage/admin/`。
+`main.py` 接收命令和清单，`sources/` 下载并读取原始数据，`core/workflow.py` 调度解析、转换和输出。`core/geojson.py` 按实际几何类型写文件，`storage/storage.py` 按清单选表。省、市、县的基础表定义集中在 `storage/admin/`。
 
 GeoJSON 模式在 `output/<地区>/<批次>/` 的 `point/`、`line/`、`polygon/` 目录下保存对应几何。行政区划文件按级别命名，如 `polygon/county.geojson`。其他文件按图层命名，如 `polygon/building.geojson`、`line/road.geojson`。`manifest.json` 记录所选图层、输出文件及要素条数。批次目录在处理成功后发布。
 
 命令进度、成果位置或入库条数、失败原因写入 `logs/datageo_YYYYMMDD.log`。坐标模块支持用 PostGIS 按目标 SRID 重投影。当前采集成果使用 WGS 84（EPSG:4326）。[PostGIS ST_Transform 文档](https://postgis.net/docs/ST_Transform.html)
 
-通用入库模式 `--save-to-db` 将六类地理要素写入 `datageo.features`。`region` 保存地区，`geometry_type` 保存点、线、面类别，`layer` 保存区划级别或普通图层名，`osm_id` 保存带对象类型的 OSM 编号，`properties` 保存 JSONB 属性。`geom` 使用 SRID 4326，首次建表时创建 GiST 空间索引。再次采集会更新同一地区、几何、图层和 OSM 编号的记录，并保留本次未采集的记录。
+`run --save-to-db` 默认以图层名为表名，也可按点、线、面指定不同表。每张表保存 `source_id`、`feature_id`、`region`、`geometry_type`、`layer`、`geom` 和 `properties` 等字段。首次写入时自动建表和空间索引。重复运行会更新同一来源、地区、几何类别、图层和编号的记录。同一来源的各目标表使用一个事务。原 `fetch` 和 `convert` 命令的 `--save-to-db` 写入 `datageo.features`。
+
+`run` 导出的目录为 `output/<来源>/<地区>/<批次>/<几何类型>/`，每批的 `manifest.json` 记录来源和各文件条数。GeoJSON 适配器按实际几何区分点、线、面，拆分混合几何集合，统一为二维 WGS 84，经度在前。来源署名和许可可填写在清单里。
+
+### 多源采集清单
+
+每个来源使用独立 ID。同一网站上不同图层分别写成独立条目。[清单样例](sources.example.json)
+
+| 字段 | 用途 |
+|---|---|
+| `id`、`region` | 来源 ID 与地区 ID，使用小写字母、数字、连字符或下划线 |
+| `format` | `osm-pbf` 表示 OSM PBF，`geojson` 表示 GeoJSON |
+| `url` 或 `path` | 网站的数据下载地址或本地文件，二选一。相对路径以清单所在目录为基准 |
+| `layer`、`geometries` | 一个图层，以及需要的点、线、面。省略 `geometries` 时用该图层支持的全部几何类型 |
+| `table`、`tables` | 默认目标表与按 `point`、`line`、`polygon` 覆盖的表名。表位于 `.env` 指定的 schema |
+| `id_field` | GeoJSON 属性中的要素编号。省略时读取要素 `id`，缺失时使用内容哈希 |
+| `country_code`、`level_field`、`code_field` | 国家代码提示，以及 GeoJSON 的级别、区划编码字段，后两项默认 `level` 和 `admin_code_cn` |
+| `admin_tables` | 设为 `true` 并入库时，将中国行政面按级别写入 `public.jc_sheng`、`public.jc_shi`、`public.jc_xian` |
+| `attribution`、`license` | 来源署名和许可 |
 
 ### 省、市、县行政区划基础表
 
@@ -136,7 +158,7 @@ GeoJSON 模式在 `output/<地区>/<批次>/` 的 `point/`、`line/`、`polygon/
 
 | 配置项 | 用途 |
 |---|---|
-| `DATAGEO_CACHE_DIR` | PBF 缓存目录，默认 `data/cache` |
+| `DATAGEO_CACHE_DIR` | PBF 和 GeoJSON 原始数据缓存目录，默认 `data/cache` |
 | `DATAGEO_OUTPUT_DIR` | GeoJSON 输出目录，默认 `output` |
 | `DATAGEO_INDEX_URL` | Geofabrik 区域目录地址 |
 | `DATAGEO_PLANET_URL` | 全球 Planet PBF 地址 |
@@ -159,6 +181,15 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 省略 `--layer` 时采集行政区划。可重复传入 `--layer` 选择多个图层，或用 `--layer all` 处理全部图层。`--geometry` 筛选点、线、面，`--level` 筛选行政区划级别。
 
 ```powershell
+# 按清单采集多个网站，默认导出 GeoJSON
+datageo run --config sources.example.json
+
+# 使用清单中每个来源配置的目标表入库
+datageo run --config sources.example.json --save-to-db
+
+# 只刷新指定来源
+datageo run --config sources.example.json --source natural-earth-rivers --refresh
+
 # 查看地区 ID
 datageo regions --parent asia
 

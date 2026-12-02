@@ -17,6 +17,64 @@ from datageo.sources.osm import download_extract, read_catalog
 SAMPLE = Path(__file__).resolve().parents[1] / "data/sample.osm"
 
 
+# 同一清单从两个网站读取不同格式，并按实际几何分别生成成果。
+def test_run_source_catalog(tmp_path, monkeypatch):
+    import osmium
+
+    pbf = tmp_path / "fixture.osm.pbf"
+    with osmium.SimpleWriter(pbf) as writer:
+        for item in osmium.FileProcessor(SAMPLE):
+            writer.add(item)
+
+    water = {"type": "FeatureCollection", "features": [{
+        "type": "Feature", "id": "same-id", "properties": {"name": "水系", "layer": "website-label"},
+        "geometry": {"type": "GeometryCollection", "geometries": [
+            {"type": "LineString", "coordinates": [[110, 30], [111, 30]]},
+            {"type": "Polygon", "coordinates": [[[110, 30], [111, 30], [110, 31], [110, 30]]]},
+        ]},
+    }]}
+    urls = {
+        "https://buildings.example/test.pbf": pbf.read_bytes(),
+        "https://water.example/test.geojson": json.dumps(water).encode("utf-8"),
+    }
+    catalog = tmp_path / "sources.json"
+    catalog.write_text(json.dumps({"sources": [
+        {"id": "buildings", "region": "test", "layer": "building", "format": "osm-pbf", "url": next(iter(urls))},
+        {"id": "water", "region": "test", "layer": "water", "format": "geojson", "url": list(urls)[1],
+         "attribution": "Water provider", "tables": {"line": "rivers", "polygon": "lakes"}},
+    ]}), encoding="utf-8")
+    session = MagicMock()
+
+    def response_for(url, **kwargs):
+        response = MagicMock()
+        response.headers = {"Content-Length": str(len(urls[url]))}
+        response.iter_content.return_value = iter([urls[url]])
+        request = MagicMock()
+        request.__enter__.return_value = response
+        return request
+
+    session.get.side_effect = response_for
+    monkeypatch.setenv("DATAGEO_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setattr("datageo.main.requests.Session", lambda: session)
+    session.__enter__.return_value = session
+    output = tmp_path / "output"
+    assert main(["run", "--config", str(catalog), "--output", str(output)]) == 0
+    assert session.get.call_count == 2
+
+    building_run, = (output / "buildings/test").iterdir()
+    assert (building_run / "point/building.geojson").is_file()
+    assert (building_run / "polygon/building.geojson").is_file()
+    water_run, = (output / "water/test").iterdir()
+    for category, suffix in [("line", "0"), ("polygon", "1")]:
+        layer = json.loads((water_run / category / "water.geojson").read_text(encoding="utf-8"))
+        assert layer["attribution"] == "Water provider"
+        assert layer["features"][0]["properties"]["layer"] == "website-label"
+        assert layer["features"][0]["id"] == f"same-id/{suffix}"
+    manifest = json.loads((water_run / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["source_id"] == "water"
+    assert manifest["files"] == {"line/water.geojson": 1, "polygon/water.geojson": 1}
+
+
 # 检查数据库配置只在入库时生效，系统变量可以覆盖项目 .env。
 def test_database_settings(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)

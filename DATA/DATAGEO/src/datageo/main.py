@@ -12,10 +12,8 @@ from .core.logger import run_logger
 from .processing.admin import ADMIN_LEVEL_OPTIONS
 from .processing.layers import LAYERS
 from .processing.levels import LEVEL_NAMES, load_level_map
+from .sources.catalog import GEOMETRIES, load_sources
 from .sources.osm import Region, download_extract, read_catalog, region_key
-
-
-GEOMETRIES = ("point", "line", "polygon")
 
 
 # 同时接受语义级别、原始数字和输出目录中使用的级别名。
@@ -52,7 +50,7 @@ def add_export_options(parser):
 
 # 区域必须显式指定，避免把全球下载当成默认操作。
 def build_parser():
-    parser = argparse.ArgumentParser(description="从 OpenStreetMap 采集公开地理数据，导出 GeoJSON 或写入 PostGIS")
+    parser = argparse.ArgumentParser(description="从多个数据源采集公开地理数据，导出 GeoJSON 或写入 PostGIS")
     commands = parser.add_subparsers(dest="command", required=True)
     catalog = commands.add_parser("regions", help="查看 Geofabrik 下载区域 ID")
     catalog.add_argument("--parent", help="只显示指定父区域的直接下级")
@@ -66,6 +64,14 @@ def build_parser():
     convert.add_argument("--input", required=True, type=Path, help="本地 .osm 或 .osm.pbf 文件")
     convert.add_argument("--region", required=True, help="输出区域名称，如 china 或 world")
     add_export_options(convert)
+
+    run = commands.add_parser("run", help="按清单采集多个网站或转换本地数据")
+    run.add_argument("--config", type=Path, required=True, help="数据源清单 JSON")
+    run.add_argument("--source", action="append", help="只运行指定数据源 ID，可重复")
+    run.add_argument("--refresh", action="store_true", help="重新从网站下载")
+    target = run.add_mutually_exclusive_group()
+    target.add_argument("--output", type=Path, help="GeoJSON 输出目录")
+    target.add_argument("--save-to-db", action="store_true", help="按清单写入对应 PostGIS 表")
     return parser
 
 
@@ -118,6 +124,18 @@ def _run_command(args, logger):
             return 0
 
         with requests.Session() as session:
+            if args.command == "run":
+                from .core.workflow import run_configured_source
+
+                output = (args.output or settings.output_dir).resolve()
+                sources = load_sources(args.config, args.source or ())
+                for source in sources:
+                    logger.info("开始采集 %s", source.id)
+                    result = run_configured_source(session, settings, source, output, refresh=args.refresh)
+                    logger.info("完成采集 %s %s", source.id, result)
+                    print(result, flush=True)
+                return 0
+
             if args.command == "regions":
                 for region in sorted(read_catalog(session, settings).values(), key=lambda item: item.id):
                     if args.parent is None or region.parent == args.parent:

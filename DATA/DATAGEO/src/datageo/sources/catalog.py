@@ -1,0 +1,114 @@
+"""读取并验证一次采集任务所用的数据源和目标表。"""
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from ..processing.layers import LAYERS
+from .osm import region_key
+
+
+GEOMETRIES = ("point", "line", "polygon")
+
+
+@dataclass(frozen=True)
+class Source:
+    """一条采集记录对应一个地址、一个图层和一组目标表。"""
+
+    id: str
+    format: str
+    region: str
+    layer: str
+    url: str | None
+    path: Path | None
+    geometries: tuple[str, ...]
+    tables: dict[str, str]
+    country_code: str | None
+    id_field: str | None
+    level_field: str
+    code_field: str
+    admin_tables: bool
+    attribution: str | None
+    license: str | None
+
+
+# 可选文本配置按字段提示错误。
+def _text(row, field, default=None):
+    value = row.get(field, default)
+    if value is not None and (not isinstance(value, str) or not value.strip()):
+        raise ValueError(f"{field} 必须是非空字符串")
+    return value
+
+
+# 根据数据源配置文件所在的目录定位本地原始数据。
+def _source(row, root):
+    source_id = region_key(_text(row, "id") or "")
+    region = region_key(_text(row, "region") or "")
+    data_format = row.get("format")
+    layer = row.get("layer")
+    if data_format not in ("osm-pbf", "geojson") or layer not in LAYERS:
+        raise ValueError("format 须为 osm-pbf 或 geojson，layer 须为已支持的地理图层")
+    url = _text(row, "url")
+    source_path = _text(row, "path")
+    if bool(url) == bool(source_path):
+        raise ValueError("url 和 path 需要填写一项")
+    if url:
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise ValueError("url 须为 HTTP 或 HTTPS 数据地址")
+
+    geometries = row.get("geometries", list(GEOMETRIES))
+    if not isinstance(geometries, list) or not geometries or any(item not in GEOMETRIES for item in geometries):
+        raise ValueError("geometries 须列出 point、line 或 polygon")
+    default_table = _text(row, "table", layer)
+    overrides = row.get("tables", {})
+    if not isinstance(overrides, dict) or any(category not in GEOMETRIES for category in overrides):
+        raise ValueError("tables 的键须为 point、line 或 polygon")
+    table_names = [default_table, *overrides.values()]
+    if any(not isinstance(name, str) or not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", name) for name in table_names):
+        raise ValueError("目标表名须为小写字母、数字或下划线，且以字母或下划线开头")
+
+    country = _text(row, "country_code")
+    if country and not re.fullmatch(r"[A-Za-z]{2}", country):
+        raise ValueError("country_code 须为两位 ISO 国家代码")
+    country = country.upper() if country else None
+    admin_tables = row.get("admin_tables", False)
+    if not isinstance(admin_tables, bool) or (admin_tables and (
+        layer != "admin" or country not in (None, "CN") or "polygon" not in geometries
+    )):
+        raise ValueError("admin_tables 须为布尔值，启用时需选择中国 admin 图层的面数据")
+    return Source(
+        id=source_id, format=data_format, region=region, layer=layer, url=url,
+        path=(root / source_path).resolve() if source_path else None,
+        geometries=tuple(dict.fromkeys(geometries)),
+        tables={category: overrides.get(category, default_table) for category in geometries},
+        country_code="CN" if admin_tables else country, id_field=_text(row, "id_field"),
+        level_field=_text(row, "level_field", "level"), code_field=_text(row, "code_field", "admin_code_cn"),
+        admin_tables=admin_tables, attribution=_text(row, "attribution"), license=_text(row, "license"),
+    )
+
+
+# 先验证完整清单，再筛选当次运行的来源。
+def load_sources(path, selected=()):
+    path = path.resolve()
+    payload = json.loads(path.read_text(encoding="utf-8-sig"))
+    rows = payload.get("sources") if isinstance(payload, dict) else None
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("数据源清单须包含非空的 sources 列表")
+    sources = {}
+    for number, row in enumerate(rows, start=1):
+        if not isinstance(row, dict):
+            raise ValueError(f"第 {number} 条数据源配置须为对象")
+        try:
+            source = _source(row, path.parent)
+        except ValueError as exc:
+            raise ValueError(f"第 {number} 条数据源配置有误：{exc}") from exc
+        if source.id in sources:
+            raise ValueError(f"数据源 ID 重复：{source.id}")
+        sources[source.id] = source
+    unknown = set(selected) - sources.keys()
+    if unknown:
+        raise ValueError(f"未找到数据源：{', '.join(sorted(unknown))}")
+    return [source for source in sources.values() if not selected or source.id in selected]

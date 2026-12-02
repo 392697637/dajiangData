@@ -44,5 +44,5 @@ class AdminAreas:
             self.missing_codes[level] += 1
             return
         existing = self.areas[level].get(code)
-        if existing is None or (existing["properties"]["osm_type"] == "way" and properties["osm_type"] == "relation"):
+        if existing is None or (existing["properties"].get("osm_type") == "way" and properties.get("osm_type") == "relation"):
             self.areas[level][code] = feature
