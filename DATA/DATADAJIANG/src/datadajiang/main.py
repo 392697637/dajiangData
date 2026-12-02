@@ -23,7 +23,7 @@ def setup_logging():
     return logger
 
 
-# 定义单点查询、区域分块、无人机型号与入库开关的命令行参数。
+# 定义单点查询、区域分块、无人机型号与结果保存方式的命令行参数。
 def build_parser():
     parser = argparse.ArgumentParser(description='大疆禁飞区数据采集')
     parser.add_argument('--region', help='区域名称，如河南省、郑州市、中国')
@@ -32,11 +32,26 @@ def build_parser():
     parser.add_argument('--lng', type=float, help='单点中心经度')
     parser.add_argument('--radius', type=float, help='单点搜索半径，单位米')
     parser.add_argument('--drone', help='无人机型号 slug')
-    parser.add_argument(
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument(
         '--save-dji-to-db',
-        action=argparse.BooleanOptionalAction,
-        default=None,
-        help='区域采集的入库开关，默认读取项目配置',
+        action='store_true',
+        help='将区域采集结果写入数据库',
+    )
+    output.add_argument(
+        '--output-geojson',
+        nargs='?',
+        const='',
+        metavar='FILE',
+        help='将结果保存为 GeoJSON，省略文件名时在项目 output 目录自动命名',
+    )
+    # 旧命令同样走 GeoJSON 导出流程。
+    output.add_argument(
+        '--no-save-dji-to-db',
+        dest='output_geojson',
+        action='store_const',
+        const='',
+        help=argparse.SUPPRESS,
     )
     return parser
 
@@ -51,18 +66,28 @@ def main(argv=None):
     if not args.region and args.save_dji_to_db:
         parser.error('启用入库时请指定 --region')
     logger = setup_logging()
-    # 每次调用复制项目配置，命令行开关只影响本次采集。
+    # 每次调用复制项目配置，显式启用入库只影响本次采集。
     config = deepcopy(DJI_CONFIG)
-    if args.save_dji_to_db is not None:
-        config['save_to_db'] = args.save_dji_to_db
+    if args.save_dji_to_db:
+        config['save_to_db'] = True
     try:
         crawler = DJIFlySafeCrawler(config)
         if args.drone:
             crawler.set_drone_model(args.drone)
         if args.region:
-            crawler.crawl_region(region_name=args.region, grid_size_km=args.grid_size)
+            crawler.crawl_region(
+                region_name=args.region,
+                grid_size_km=args.grid_size,
+                output_file=args.output_geojson,
+            )
         else:
-            crawler.crawl(lat=args.lat, lng=args.lng, radius=args.radius)
+            # 单点查询默认导出，空字符串表示使用自动文件名。
+            crawler.crawl(
+                lat=args.lat,
+                lng=args.lng,
+                radius=args.radius,
+                output_file=args.output_geojson or '',
+            )
         logger.info('大疆采集完成')
         print('SUCCESS!')
         return 0

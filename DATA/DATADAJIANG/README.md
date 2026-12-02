@@ -55,6 +55,7 @@ DATADAJIANG/                        # 大疆禁飞区采集项目根目录
 │   ├── test_datadajiang_cli.py     # 验证帮助输出和行政区参数
 │   └── test_crawler_workflow.py    # 检查单点查询、网格去重和失败处理
 ├── data/                           # 存放静态样例数据，按需使用
+├── output/                         # 保存导出的 GeoJSON，首次写入时创建
 └── logs/                           # 保存大疆采集进度和异常日志
 ```
 
@@ -98,12 +99,14 @@ DAJIANG_DB_PASSWORD="你的数据库密码"
 行政区网格的边长单位为千米，单点查询的半径单位为米。
 
 1. `main.py` 读取参数和项目配置，根据 `--region` 选择行政区批量采集或单点查询。[启动和参数](src/datadajiang/main.py)
-2. **行政区采集**默认从 `jc_sheng`、`jc_shi` 查找省、市边界，再按网格采集和去重。查不到边界时使用 `REGION_CONFIG` 中的区域预设。命令行默认按 1000 千米网格分块，可通过 `--grid-size` 调整。指定 `--no-save-dji-to-db` 时只采集，匹配到区域预设时直接使用预设边界。
-3. **单点查询**用中心坐标和半径换算查询矩形，直接调用大疆接口并报告查询数量。接口返回空列表时，终端会显示 0 条。
+2. **行政区采集**默认从 `jc_sheng`、`jc_shi` 查找省、市边界，再按网格采集和去重。查不到边界时使用 `REGION_CONFIG` 中的区域预设。命令行默认按 1000 千米网格分块，可通过 `--grid-size` 调整。区域采集默认入库，指定 `--output-geojson` 时导出文件，匹配到区域预设时直接使用预设边界。
+3. **单点查询**用中心坐标和半径换算查询矩形，直接调用大疆接口并将结果保存为 GeoJSON。
 
 ### 成果
 
 行政区批量采集的所有网格成功且结果非空时，程序在同一事务中重建目标表并写入结果。记录包含名称、类型、级别、行政区信息和空间范围（`geom`）。默认表名为 `wrj_jfq_dj`，目标库需启用 PostGIS。网格失败时，命令会返回失败状态。建表或写入失败会回滚整次数据库更新。
+
+导出时，默认文件位于项目的 `output/` 目录，文件名带采集类型和时间。可用 `--output-geojson 文件名.geojson` 指定文件名，相对路径以 `output/` 为基准。全部网格成功后才写入区域文件，成功查询得到空结果时会写入空 GeoJSON 要素集合。终端会显示保存路径。
 
 终端显示批量采集的成功与失败网格数、去重前后条数和入库数量。运行日志位于本项目的 `logs/crawler_YYYYMMDD.log`。
 
@@ -116,10 +119,10 @@ datadajiang --help
 # 按行政区分网格采集
 datadajiang --region "河南省" --grid-size 200
 
-# 使用区域预设采集，并关闭入库
-datadajiang --region "中国" --grid-size 1000 --no-save-dji-to-db
+# 使用区域预设采集，并保存到 output/中国禁飞区.geojson
+datadajiang --region "中国" --grid-size 1000 --output-geojson "中国禁飞区.geojson"
 
-# 按中心坐标和半径查询
+# 按中心坐标和半径查询，GeoJSON 文件由程序自动命名
 datadajiang --lat 34.72 --lng 113.62 --radius 5000
 ```
 

@@ -1,7 +1,9 @@
 """调用大疆接口执行单点查询和网格采集，汇总区域结果后按配置入库。"""
 
 from contextlib import closing
+from datetime import datetime
 from math import isfinite
+from pathlib import Path
 
 from ..config import DEFAULT_LAT, DEFAULT_LNG, DEFAULT_RADIUS
 from .base import BaseCrawler
@@ -69,7 +71,7 @@ class DJIFlySafeCrawler(BaseCrawler):
         self.drone_model = drone_slug
         print(f"已设置无人机型号：{drone_slug}")
 
-    # 按中心坐标和半径查询，返回 GeoJSON FeatureCollection。
+    # 按中心坐标和半径查询。传入 output_file 时导出结果，空字符串表示自动命名。
     def crawl(self, lat=None, lng=None, radius=None, output_file=None):
         lat = DEFAULT_LAT if lat is None else lat
         lng = DEFAULT_LNG if lng is None else lng
@@ -93,10 +95,20 @@ class DJIFlySafeCrawler(BaseCrawler):
         response = self._make_request(self.api_url, params=params)
         features = parse_dji_response(response.json())
         result = _feature_collection(features)
-        if output_file:
-            self._save_json(result, output_file)
+        if output_file is not None:
+            self._save_geojson(result, "point", output_file)
         print(f"查询完成，获取 {len(features)} 个飞行限制区")
         return result
+
+    # 保存完整的 GeoJSON 要素集合，并在终端显示文件路径。
+    def _save_geojson(self, result, mode, filename):
+        if not filename:
+            filename = f"dji_{mode}_{datetime.now():%Y%m%d_%H%M%S_%f}.geojson"
+        path = Path(filename)
+        if path.suffix.lower() != ".geojson":
+            path = path.with_name(path.name + ".geojson")
+        saved_path = self._save_json(result, path)
+        print(f"GeoJSON 已保存到 {saved_path}")
 
     # 用一次数据库连接查找省市边界，查询完成后关闭连接。
     def _get_region_bounds_from_db(self, region_name):
@@ -104,7 +116,7 @@ class DJIFlySafeCrawler(BaseCrawler):
             return find_region(connection, region_name)
 
     # 根据区域名称和入库设置确定采集边界，找不到范围时报错。
-    def _get_region(self, region_name):
+    def _get_region(self, region_name, save_to_db):
         # 预设区域支持配置键和显示名称，例如 china 与中国。
         preset = self.region_config.get(region_name)
         if preset is None:
@@ -113,8 +125,8 @@ class DJIFlySafeCrawler(BaseCrawler):
                 None,
             )
 
-        # 只采集且命中预设时可直接查询接口。其他情况先查询数据库边界。
-        if preset is not None and not self.save_to_db:
+        # 导出文件且命中预设时可直接查询接口。其他情况先查询数据库边界。
+        if preset is not None and not save_to_db:
             return preset
 
         region = self._get_region_bounds_from_db(region_name)
@@ -137,12 +149,13 @@ class DJIFlySafeCrawler(BaseCrawler):
         print(f"成功入库 {count} 条禁飞区数据，目标表：{self.db_table}")
         return count
 
-    # 分网格查询行政区。全部网格成功且结果非空时才更新目标表。
-    def crawl_region(self, region_name="中国", grid_size_km=1000):
+    # 分网格查询行政区。全部网格成功后写入数据库或导出 GeoJSON。
+    def crawl_region(self, region_name="中国", grid_size_km=1000, output_file=None):
         if grid_size_km is not None and (not isfinite(grid_size_km) or grid_size_km <= 0):
             raise ValueError("网格边长必须是大于 0 的有限值")
 
-        region = self._get_region(region_name)
+        save_to_db = self.save_to_db and output_file is None
+        region = self._get_region(region_name, save_to_db)
         label = region.get("name", region_name)
         if grid_size_km is None:
             grid_size_km = region.get("grid_size_km", 1000)
@@ -176,7 +189,7 @@ class DJIFlySafeCrawler(BaseCrawler):
 
         success_count = len(points) - fail_count
         print(f"网格汇总：成功 {success_count}，失败 {fail_count}，共获取 {len(unique_features)} 个禁飞区")
-        # 汇总所有网格后再判断本批次是否完整，只有完整批次才会进入入库步骤。
+        # 只有完整批次才写入数据库或导出文件。
         if fail_count:
             raise RuntimeError(f"{label} 有 {fail_count} 个网格失败：{last_error}") from last_error
 
@@ -190,5 +203,8 @@ class DJIFlySafeCrawler(BaseCrawler):
             "total_features_before_dedup": total_features,
             "total_features_after_dedup": len(unique_features),
         }
-        self._save_flyzones_to_db(result["features"], region)
+        if save_to_db:
+            self._save_flyzones_to_db(result["features"], region)
+        else:
+            self._save_geojson(result, "region", output_file)
         return result

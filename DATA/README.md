@@ -60,7 +60,7 @@ DATAGAODE/                  # 高德 POI 采集项目根目录
 
 #### 成果
 
-行政区采集的全部网格成功且结果非空时，程序在同一事务中重建目标表 `wrj_jfq_dj` 并入库。目标表保存名称、限制级别、行政区信息和范围面（`geom`）。终端显示网格采集和去重统计，单点查询显示获取的限制区数量。运行日志保存在 `DATA/DATADAJIANG/logs/`。
+行政区采集默认入库，全部网格成功且结果非空时，在同一事务中重建目标表 `wrj_jfq_dj` 并写入结果。单点查询默认导出 GeoJSON，行政区采集也可以通过 `--output-geojson` 导出。导出的文件默认保存在 `DATA/DATADAJIANG/output/`，运行日志保存在 `DATA/DATADAJIANG/logs/`。
 
 ### DATAGAODE · 高德 POI
 

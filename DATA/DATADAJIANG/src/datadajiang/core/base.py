@@ -1,6 +1,8 @@
 """提供采集器共用的 HTTP 请求、JSON 文件输出和 PostgreSQL 连接方法。"""
-import os
 import json
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
 import requests
 try:
     import psycopg2
@@ -117,26 +119,21 @@ class BaseCrawler:
         except requests.exceptions.RequestException as e:
             raise RuntimeError(f"请求失败：{e}") from e
 
-    # 保存JSON数据到文件（私有方法）
-    #
-    # Args:
-    #     data (dict or list): 要保存的JSON数据
-    #     filename (str): 输出文件名（不含路径）
-    #
-    # Returns:
-    #     str: 输出文件的完整路径
+    # 将 JSON 写入目标路径。相对路径以 output_dir 为基准，返回保存后的绝对路径。
     def _save_json(self, data, filename):
-        # 确保输出目录存在
-        os.makedirs(self.output_dir, exist_ok=True)
+        filepath = (Path(self.output_dir) / filename).absolute()
+        filepath.parent.mkdir(parents=True, exist_ok=True)
 
-        # 构建完整文件路径
-        filepath = os.path.join(self.output_dir, filename)
-
-        # 写入JSON文件（使用UTF-8编码，格式化输出）
-        with open(filepath, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-
-        return filepath
+        # 在同一个目录中完成写入，再替换目标文件，读取方可以获得完整结果。
+        stream = NamedTemporaryFile(mode="w", encoding="utf-8", dir=filepath.parent, delete=False)
+        temporary = Path(stream.name)
+        try:
+            with stream:
+                json.dump(data, stream, ensure_ascii=False, indent=2, allow_nan=False)
+            temporary.replace(filepath)
+        finally:
+            temporary.unlink(missing_ok=True)
+        return str(filepath)
 
     # 创建PostgreSQL连接。
     def _get_db_connection(self):
