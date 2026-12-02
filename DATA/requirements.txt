@@ -1,4 +1,0 @@
-# 数据采集与数据库同步的汇总依赖；独立部署可使用各项目自己的 requirements.txt。
--r DATADAJIANG/requirements.txt
--r DATAGAODE/requirements.txt
--r DATATIANDI/requirements.txt

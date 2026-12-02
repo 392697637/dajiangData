@@ -3,16 +3,11 @@
 
 import argparse
 import logging
-import os
-import sys
 from datetime import datetime
 from pathlib import Path
 from time import perf_counter
 
-if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
-from DATA.datasettings import (
+from DATA.数据库同步.datasettings import (
     PG_DUMP_BIN,
     PG_DUMP_EXTRA_ARGS,
     PSQL_BIN,
@@ -23,7 +18,7 @@ from DATA.datasettings import (
     SYNC_VIEWS,
     TARGET_DB,
 )
-from DATA.src.dbsync import (
+from DATA.数据库同步.dbsync import (
     resolve_functions,
     resolve_tables,
     resolve_views,
@@ -36,9 +31,7 @@ from DATA.src.dbsync import (
 def setup_logging():
     log_dir = Path(__file__).resolve().parent / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
-    log_file = os.path.join(
-        log_dir, "dbsync_{}.log".format(datetime.now().strftime("%Y%m%d"))
-    )
+    log_file = log_dir / f"dbsync_{datetime.now():%Y%m%d}.log"
     logger = logging.getLogger("dbsync")
     logger.setLevel(logging.INFO)
     logger.handlers.clear()
@@ -112,7 +105,9 @@ def main():
 
     sync_all = args.only == "all"
     should_handle_tables = sync_all or args.only == "tables" or args.list_tables
-    should_handle_functions = sync_all or args.only == "functions" or args.list_functions
+    should_handle_functions = (
+        sync_all or args.only == "functions" or args.list_functions
+    )
     should_handle_views = sync_all or args.only == "views" or args.list_views
 
     tables = []
@@ -194,7 +189,9 @@ def main():
             synced_tables = 0
 
         if should_handle_functions and functions:
-            synced_functions = sync_functions(SOURCE_DB, TARGET_DB, functions, logger=logger)
+            synced_functions = sync_functions(
+                SOURCE_DB, TARGET_DB, functions, logger=logger
+            )
         else:
             synced_functions = 0
 
