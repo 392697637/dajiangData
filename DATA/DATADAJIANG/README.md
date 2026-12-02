@@ -2,9 +2,27 @@
 
 **整理日期** 2026-12-02
 
+## 1. 项目简介
+
 本项目独立采集大疆地图上的无人机飞行限制区域，支持按行政区分网格批量采集，以及按中心坐标和半径查询周边区域。
 
-## 项目架构
+## 2. 环境要求
+
+- Python 3.10 或更高版本，以及可用的 pip。
+- 用于入库的 PostgreSQL 数据库需启用 PostGIS。
+
+## 3. 安装
+
+以下 PowerShell 命令从仓库根目录执行。
+
+```powershell
+cd DATA/DATADAJIANG
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .
+```
+
+## 4. 目录说明与项目架构
 
 源码包位于 `src/datadajiang/`，安装后的 `datadajiang` 命令由 `pyproject.toml` 指向 `datadajiang.main:main`。
 
@@ -41,7 +59,7 @@ DATADAJIANG/                        # 大疆禁飞区采集项目根目录
 | [requirements.txt](requirements.txt) | 运行依赖安装清单，可用 `python -m pip install -r requirements.txt` 单独安装 |
 | [pyproject.toml](pyproject.toml) | 项目定义、打包规范和启动入口 |
 
-## 数据库配置
+## 5. .env 配置项说明
 
 在项目根目录的 `.env` 中填写下表变量，每行使用 `变量名=值` 格式。Git 忽略该文件。
 
@@ -55,33 +73,49 @@ DATADAJIANG/                        # 大疆禁飞区采集项目根目录
 | `DAJIANG_DB_USER` | 用户名 |
 | `DAJIANG_DB_PASSWORD` | 密码 |
 
-## 安装与运行
-
-```powershell
-cd DATA/DATADAJIANG
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -e .
-datadajiang --region "河南省" --grid-size 200
+```dotenv
+DAJIANG_DB_HOST=127.0.0.1
+DAJIANG_DB_PORT=5432
+DAJIANG_DB_NAME=wrj_ky
+DAJIANG_DB_USER=postgres
+DAJIANG_DB_PASSWORD="你的数据库密码"
 ```
 
-安装后可用 `datadajiang --help` 查看参数。
+## 6. 运行示例
 
-单点可用 `datadajiang --lat 34.72 --lng 113.62 --radius 5000` 查询，半径单位为米。行政区网格的边长单位为千米。
+### 运行流程
 
-## 运行流程
+行政区网格的边长单位为千米，单点查询的半径单位为米。
 
 1. `main.py` 解析命令行参数并使用大疆专用配置。默认启用入库，因此采集前会检查数据库连接。[启动和参数](src/datadajiang/main.py)
 2. 参数决定本次使用哪种采集模式。[采集逻辑](src/datadajiang/core/crawler.py)
    - **行政区采集**用 `jc_sheng`、`jc_shi` 查省、市范围。库中没有匹配记录时使用代码中已有的区域预设。程序划分网格，逐格请求大疆接口，再按飞行限制区编号 `area_id` 去重。
    - **单点查询**把中心坐标和半径换算成经纬度矩形，请求大疆接口后在终端显示获取的限制区数量。
 
-## 成果
+### 成果
 
 行政区批量采集到非空结果后，程序重建目标表并写入名称、类型、级别、行政区信息和空间范围（`geom`）。默认表名为 `wrj_jfq_dj`，目标库需启用 PostGIS。
 
 终端显示批量采集的成功与失败网格数、去重前后条数和入库数量。运行日志位于本项目的 `logs/crawler_YYYYMMDD.log`。
 
-## 测试
+### 调用示例
 
-在项目目录执行 `python -m pip install -e ".[test]"` 安装测试依赖，再运行 `python -m pytest`。
+```powershell
+# 查看参数
+datadajiang --help
+
+# 按行政区分网格采集
+datadajiang --region "河南省" --grid-size 200
+
+# 按中心坐标和半径查询
+datadajiang --lat 34.72 --lng 113.62 --radius 5000
+```
+
+## 7. 测试命令
+
+在项目根目录安装测试依赖并运行 pytest。
+
+```powershell
+python -m pip install -e ".[test]"
+python -m pytest
+```

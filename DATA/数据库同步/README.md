@@ -2,9 +2,37 @@
 
 **整理日期** 2026-12-02
 
+## 1. 项目简介
+
 本工具用于在两个 PostgreSQL 数据库之间同步表、函数和视图，可按 Schema 或对象名称选择同步范围。
 
-## 项目架构
+可按配置在源库与目标库之间同步表结构和数据、函数定义和视图定义。支持按 Schema 或对象名称缩小范围，并在同步前列出对象清单。
+
+## 2. 环境要求
+
+- Python 3.10 或更高版本，以及可用的 pip。
+- 可连接 PostgreSQL 源库和目标库。目标库需要提前创建。
+- 同步表需要 PostgreSQL 客户端工具 `pg_dump` 和 `psql`。同步 PostGIS 表时，目标库需启用 PostGIS。
+
+系统会从 `PATH` 查找客户端工具。也可用系统环境变量 `PG_DUMP_BIN` 和 `PSQL_BIN` 指定路径，或在 `config.py` 中配置。
+
+```python
+PG_DUMP_BIN = r"C:\Program Files\PostgreSQL\17\bin\pg_dump.exe"
+PSQL_BIN = r"C:\Program Files\PostgreSQL\17\bin\psql.exe"
+```
+
+## 3. 安装
+
+以下 PowerShell 命令从仓库根目录执行。
+
+```powershell
+cd DATA/数据库同步
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .
+```
+
+## 4. 目录说明与项目架构
 
 源码包位于 `src/dbsync/`，安装后的 `dbsync` 命令由 `pyproject.toml` 指向 `dbsync.main:main`。
 
@@ -37,229 +65,11 @@
 | [requirements.txt](requirements.txt) | 运行依赖安装清单，可用 `python -m pip install -r requirements.txt` 单独安装 |
 | [pyproject.toml](pyproject.toml) | 项目定义、打包规范和启动入口 |
 
-## 功能概览
-
-可按配置在源库与目标库之间同步表结构和数据、函数定义和视图定义。支持按 Schema 或对象名称缩小范围，并在同步前列出对象清单。
-
-## 配置说明
-
-### 数据库连接
-
-在此项目根目录创建文件 `.env`，每行使用 `变量名=值` 格式。源库使用 SYNC_SOURCE_HOST、SYNC_SOURCE_PORT、SYNC_SOURCE_DB、SYNC_SOURCE_USER 和 SYNC_SOURCE_PASSWORD。目标库使用对应的 SYNC_TARGET_* 变量。系统环境变量优先于文件中的同名值。
-
-### Schema 配置
-
-当表、函数或视图配置为空时，会扫描 `SYNC_SCHEMAS` 下的全部对应对象：
-
-```python
-SYNC_SCHEMAS = [
-    "public",
-]
-```
-
-## 表同步
-
-表配置项：
-
-```python
-SYNC_TABLES = [
-    "public.jc_sheng",
-    "public.jc_shi",
-]
-```
-
-如果 `SYNC_TABLES = []`，则同步 `SYNC_SCHEMAS` 下全部普通表。
-
-表同步使用 `pg_dump --table`，不是手写建表 SQL，因此会保留：
-
-- 主键
-- 唯一约束
-- 外键
-- 普通索引
-- PostGIS 空间索引，例如 `GIST`
-- 字段类型，包括 `geometry`
-- 默认值
-- 触发器
-- 表注释
-- 字段注释
-
-默认同步表时会先判断目标库同名表是否存在。存在时删除，再重建并导入数据；不存在时跳过删除：
-
-```text
-SELECT EXISTS (...)
-DROP TABLE ... CASCADE
-```
-
-如果不想删除目标表，可加 `--no-clean`。
-
-## 函数同步
-
-函数配置项：
-
-```python
-SYNC_FUNCTIONS = [
-    "public.fn_name",
-    "public.fn_name(integer, text)",
-]
-```
-
-说明：
-
-- `public.fn_name` 会同步该函数名下的全部重载函数。
-- `public.fn_name(integer, text)` 只同步指定参数签名的函数。
-- 如果 `SYNC_FUNCTIONS = []`，则同步 `SYNC_SCHEMAS` 下全部普通函数。
-
-函数同步会先判断目标库对应签名函数是否存在。存在时删除，再写入源库函数定义；不存在时直接创建：
-
-```text
-SELECT EXISTS (...)
-DROP FUNCTION ... CASCADE
-CREATE OR REPLACE FUNCTION ...
-```
-
-## 视图同步
-
-视图配置项：
-
-```python
-SYNC_VIEWS = [
-    "public.vw_name",
-]
-```
-
-如果 `SYNC_VIEWS = []`，则同步 `SYNC_SCHEMAS` 下全部普通视图。
-
-视图同步会先判断目标库对应视图是否存在。存在时删除，再按源库定义重建；不存在时直接创建：
-
-```text
-SELECT EXISTS (...)
-DROP VIEW ... CASCADE
-CREATE VIEW ...
-```
-
-注意：视图依赖的表或函数需要先存在。通常建议执行顺序为：
-
-```text
-表 -> 函数 -> 视图
-```
-
-`dbsync --only all` 会按这个顺序执行。
-
-## 传输日志
-
-每次执行 `DATA/数据库同步/src/dbsync/main.py` 都会写入传输日志：
-
-```text
-DATA/数据库同步/logs/dbsync_YYYYMMDD.log
-```
-
-日志会记录：
-
-- 源库和目标库
-- 同步模式
-- 表、函数、视图数量
-- 每个对象的开始同步时间
-- 目标对象是否存在、是否删除
-- 每个对象同步成功或失败
-- 每个对象耗时
-- 总耗时
-- 失败异常信息
-
-控制台会同步输出关键进度，日志文件会保留完整传输记录。
-
-## 命令示例
-
-进入本项目目录，安装项目后使用以下命令。
-
-### 查看同步对象
-
-```powershell
-dbsync --list-tables
-dbsync --list-functions
-dbsync --list-views
-```
-
-### 同步全部对象
-
-```powershell
-dbsync --only all
-```
-
-### 只同步表
-
-```powershell
-dbsync --only tables
-```
-
-### 只同步函数
-
-```powershell
-dbsync --only functions
-```
-
-### 只同步视图
-
-```powershell
-dbsync --only views
-```
-
-### 临时指定表
-
-```powershell
-dbsync --only tables --tables public.jc_sheng public.jc_shi
-```
-
-### 临时指定函数
-
-```powershell
-dbsync --only functions --functions public.fn_name
-```
-
-### 临时指定视图
-
-```powershell
-dbsync --only views --views public.vw_name
-```
-
-## 依赖工具
-
-从仓库根目录进入同步项目，创建虚拟环境并安装。
-
-```powershell
-cd DATA/数据库同步
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -e .
-```
-
-同步表依赖 PostgreSQL 客户端工具：
-
-- `pg_dump`
-- `psql`
-
-如果系统 PATH 中没有这两个命令，可以在 `DATA/数据库同步/src/dbsync/config.py` 中指定完整路径：
-
-```python
-PG_DUMP_BIN = r"C:\Program Files\PostgreSQL\17\bin\pg_dump.exe"
-PSQL_BIN = r"C:\Program Files\PostgreSQL\17\bin\psql.exe"
-```
-
-## 注意事项
-
-- 目标库必须已经存在。
-- 表同步默认会删除目标库同名表，请确认目标库数据可以被覆盖。
-- 视图依赖的表和函数应先同步。
-- 函数同步使用 `CASCADE` 删除旧函数，依赖该函数的视图可能会被删除，因此建议最后再同步视图。
-- 如果同步 PostGIS 表，目标库需要已经安装 PostGIS 扩展。
-## 同步原理
+### 同步原理
 
 本同步工具不是简单地把数据 `SELECT` 出来再 `INSERT` 到目标库，而是按 PostgreSQL 对象类型分开处理。这样可以保证表结构、约束、索引、空间字段、函数定义和视图定义尽量保持和源库一致。
 
-整体执行入口是：
-
-```powershell
-dbsync
-```
+同步入口位于 `src/dbsync/main.py`。
 
 核心配置文件是：
 
@@ -278,9 +88,9 @@ DATA/数据库同步/src/dbsync/core/dbsync.py
 ```text
 读取 DATA/数据库同步/src/dbsync/config.py 配置
     ↓
-连接源库 192.168.110.6
+连接已配置的源库
     ↓
-连接目标库 192.168.110.15
+连接已配置的目标库
     ↓
 解析需要同步的表、函数、视图
     ↓
@@ -289,7 +99,7 @@ DATA/数据库同步/src/dbsync/core/dbsync.py
 写入 DATA/数据库同步/logs/dbsync_YYYYMMDD.log 传输日志
 ```
 
-### 1. 配置解析原理
+#### 1. 配置解析原理
 
 `DATA/数据库同步/src/dbsync/config.py` 中有三类同步配置：
 
@@ -331,7 +141,7 @@ SYNC_SCHEMAS = [
 - `SYNC_FUNCTIONS = []` 表示扫描 schema 下全部普通函数。
 - `SYNC_VIEWS = []` 表示扫描 schema 下全部普通视图。
 
-### 2. 表同步原理
+#### 2. 表同步原理
 
 表同步使用 PostgreSQL 官方工具：
 
@@ -370,7 +180,7 @@ psql 目标库
 
 所以如果源库表里有主键和空间索引，目标库同步后也应该有对应主键和空间索引。
 
-### 3. 表删除和重建原理
+#### 3. 表删除和重建原理
 
 默认情况下，同步表之前会先判断目标库是否已经存在同名表。
 
@@ -398,15 +208,9 @@ Target table does not exist, skip drop: public.bo_electric_fence
 [TABLE] Success: public.bo_electric_fence, elapsed=1.23s
 ```
 
-如果不希望删除目标表，可以加：
-
-```powershell
-dbsync --only tables --no-clean
-```
-
 注意：`--no-clean` 不删除目标表。如果目标表已经存在且结构冲突，导入可能失败。
 
-### 4. 函数同步原理
+#### 4. 函数同步原理
 
 函数同步不走 `pg_dump --table`，而是直接从 PostgreSQL 系统表读取函数定义。
 
@@ -460,7 +264,7 @@ DROP FUNCTION "schema"."function"(args) CASCADE;
 CREATE OR REPLACE FUNCTION ...
 ```
 
-### 5. 视图同步原理
+#### 5. 视图同步原理
 
 视图同步通过 PostgreSQL 视图元数据读取定义。
 
@@ -497,15 +301,7 @@ CREATE VIEW "schema"."view" AS
 表 -> 函数 -> 视图
 ```
 
-### 6. list 模式原理
-
-以下命令只查看对象清单，不会同步：
-
-```powershell
-dbsync --list-tables
-dbsync --list-functions
-dbsync --list-views
-```
+#### 6. list 模式原理
 
 只要命令中带了 `--list-tables`、`--list-functions` 或 `--list-views`，程序就会在打印清单后退出。
 
@@ -516,15 +312,9 @@ List mode only: no objects will be synced to target database.
 Database sync list command finished without transfer
 ```
 
-这表示只是查看，没有向 15 数据库写入任何表、数据、函数或视图。
+这是清单模式的结束日志。
 
-真正同步表时不要加 `--list-tables`，应执行：
-
-```powershell
-dbsync --only tables
-```
-
-### 7. 传输日志原理
+#### 7. 传输日志原理
 
 每次执行 `DATA/数据库同步/src/dbsync/main.py` 都会创建或追加当天日志：
 
@@ -565,9 +355,9 @@ Database sync list command finished without transfer
 
 说明没有同步，只是列出了表。
 
-### 8. 常见情况说明
+#### 8. 常见情况说明
 
-如果 15 数据库中没有表和数据，先检查日志。
+目标库缺少预期的表或数据时，先检查同步日志。
 
 如果日志中出现：
 
@@ -583,17 +373,7 @@ List mode only: no objects will be synced to target database.
 
 说明执行的是查看清单命令，不是同步命令。
 
-正确同步表命令：
-
-```powershell
-dbsync --only tables
-```
-
-正确同步全部对象命令：
-
-```powershell
-dbsync --only all
-```
+根据需要选择同步表或全部对象。[调用示例](#调用示例)
 
 如果同步 PostGIS 空间表，目标库需要先安装 PostGIS 扩展：
 
@@ -603,6 +383,237 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 
 否则空间字段或空间索引恢复时可能失败。
 
-## 测试
+## 5. .env 配置项说明
 
-在项目目录执行 `python -m pip install -e ".[test]"` 安装测试依赖，再运行 `python -m pytest`。
+在项目根目录的 `.env` 中按 `变量名=值` 格式填写两端数据库连接。系统环境变量优先于 `.env`，其后使用代码默认值。Git 忽略 `.env`。
+
+| 源库变量 | 目标库变量 | 用途 |
+|---|---|---|
+| `SYNC_SOURCE_HOST` | `SYNC_TARGET_HOST` | 数据库主机 |
+| `SYNC_SOURCE_PORT` | `SYNC_TARGET_PORT` | 数据库端口 |
+| `SYNC_SOURCE_DB` | `SYNC_TARGET_DB` | 数据库名称 |
+| `SYNC_SOURCE_USER` | `SYNC_TARGET_USER` | 数据库用户名 |
+| `SYNC_SOURCE_PASSWORD` | `SYNC_TARGET_PASSWORD` | 数据库密码 |
+
+```dotenv
+SYNC_SOURCE_HOST=source-db
+SYNC_SOURCE_PORT=5432
+SYNC_SOURCE_DB=source_database
+SYNC_SOURCE_USER=postgres
+SYNC_SOURCE_PASSWORD="源库密码"
+
+SYNC_TARGET_HOST=target-db
+SYNC_TARGET_PORT=5432
+SYNC_TARGET_DB=target_database
+SYNC_TARGET_USER=postgres
+SYNC_TARGET_PASSWORD="目标库密码"
+```
+
+### Schema 配置
+
+当表、函数或视图配置为空时，会扫描 `SYNC_SCHEMAS` 下的全部对应对象：
+
+```python
+SYNC_SCHEMAS = [
+    "public",
+]
+```
+
+### 表同步
+
+表配置项：
+
+```python
+SYNC_TABLES = [
+    "public.jc_sheng",
+    "public.jc_shi",
+]
+```
+
+如果 `SYNC_TABLES = []`，则同步 `SYNC_SCHEMAS` 下全部普通表。
+
+表同步使用 `pg_dump --table`，不是手写建表 SQL，因此会保留：
+
+- 主键
+- 唯一约束
+- 外键
+- 普通索引
+- PostGIS 空间索引，例如 `GIST`
+- 字段类型，包括 `geometry`
+- 默认值
+- 触发器
+- 表注释
+- 字段注释
+
+默认同步表时会先判断目标库同名表是否存在。存在时删除，再重建并导入数据；不存在时跳过删除：
+
+```text
+SELECT EXISTS (...)
+DROP TABLE ... CASCADE
+```
+
+如果不想删除目标表，可加 `--no-clean`。
+
+### 函数同步
+
+函数配置项：
+
+```python
+SYNC_FUNCTIONS = [
+    "public.fn_name",
+    "public.fn_name(integer, text)",
+]
+```
+
+说明：
+
+- `public.fn_name` 会同步该函数名下的全部重载函数。
+- `public.fn_name(integer, text)` 只同步指定参数签名的函数。
+- 如果 `SYNC_FUNCTIONS = []`，则同步 `SYNC_SCHEMAS` 下全部普通函数。
+
+函数同步会先判断目标库对应签名函数是否存在。存在时删除，再写入源库函数定义；不存在时直接创建：
+
+```text
+SELECT EXISTS (...)
+DROP FUNCTION ... CASCADE
+CREATE OR REPLACE FUNCTION ...
+```
+
+### 视图同步
+
+视图配置项：
+
+```python
+SYNC_VIEWS = [
+    "public.vw_name",
+]
+```
+
+如果 `SYNC_VIEWS = []`，则同步 `SYNC_SCHEMAS` 下全部普通视图。
+
+视图同步会先判断目标库对应视图是否存在。存在时删除，再按源库定义重建；不存在时直接创建：
+
+```text
+SELECT EXISTS (...)
+DROP VIEW ... CASCADE
+CREATE VIEW ...
+```
+
+注意：视图依赖的表或函数需要先存在。通常建议执行顺序为：
+
+```text
+表 -> 函数 -> 视图
+```
+
+## 6. 运行示例
+
+### 传输日志
+
+每次执行 `DATA/数据库同步/src/dbsync/main.py` 都会写入传输日志：
+
+```text
+DATA/数据库同步/logs/dbsync_YYYYMMDD.log
+```
+
+日志会记录：
+
+- 源库和目标库
+- 同步模式
+- 表、函数、视图数量
+- 每个对象的开始同步时间
+- 目标对象是否存在、是否删除
+- 每个对象同步成功或失败
+- 每个对象耗时
+- 总耗时
+- 失败异常信息
+
+控制台会同步输出关键进度，日志文件会保留完整传输记录。
+
+### 注意事项
+
+- 目标库必须已经存在。
+- 表同步默认会删除目标库同名表，请确认目标库数据可以被覆盖。
+- 视图依赖的表和函数应先同步。
+- 函数同步使用 `CASCADE` 删除旧函数，依赖该函数的视图可能会被删除，因此建议最后再同步视图。
+- 如果同步 PostGIS 表，目标库需要已经安装 PostGIS 扩展。
+
+### 调用示例
+
+进入本项目目录，安装项目后使用以下命令。
+
+#### 查看参数
+
+```powershell
+dbsync --help
+```
+
+#### 查看同步对象
+
+```powershell
+dbsync --list-tables
+dbsync --list-functions
+dbsync --list-views
+```
+
+#### 同步全部对象
+
+以下两种写法均会同步全部对象，任选一种执行。
+
+```powershell
+dbsync --only all
+```
+
+```powershell
+dbsync
+```
+
+#### 只同步表
+
+```powershell
+dbsync --only tables
+```
+
+#### 同步表时跳过目标表删除
+
+```powershell
+dbsync --only tables --no-clean
+```
+
+#### 只同步函数
+
+```powershell
+dbsync --only functions
+```
+
+#### 只同步视图
+
+```powershell
+dbsync --only views
+```
+
+#### 临时指定表
+
+```powershell
+dbsync --only tables --tables public.jc_sheng public.jc_shi
+```
+
+#### 临时指定函数
+
+```powershell
+dbsync --only functions --functions public.fn_name
+```
+
+#### 临时指定视图
+
+```powershell
+dbsync --only views --views public.vw_name
+```
+
+## 7. 测试命令
+
+在项目根目录安装测试依赖并运行 pytest。
+
+```powershell
+python -m pip install -e ".[test]"
+python -m pytest
+```
