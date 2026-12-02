@@ -1,6 +1,8 @@
 # DATAGAODE · 高德
 
-本目录包含完整代码，可单独复制运行。入口、配置、数据库连接、依赖、日志和输出均位于本目录。
+**整理日期** 2026-12-02
+
+高德 POI 采集项目可独立运行，支持按省、市、区县或经纬度矩形采集学校、医院等兴趣点。
 
 ## 安装与运行
 
@@ -9,26 +11,51 @@ cd DATA/DATAGAODE
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-python main.py --action poidata --region "东昌府区" --grid-size 50000 --keywords "学校"
 ```
 
 在仓库根目录也可执行 `python DATA/DATAGAODE/main.py --help` 或 `python -m DATA.DATAGAODE.main --help`。
 
-类型列表：`python main.py --action poitype`；附加 `--save-poi-to-db` 将类型列表入库。
+## 采集 POI
 
-矩形搜索：`python main.py --action poidata --lat-min 34.65 --lat-max 34.80 --lng-min 113.55 --lng-max 113.75 --keywords "学校"`。
+进入本目录后按需要运行以下命令。区域和矩形参数二选一。
 
-全部类型：将 `--keywords` 改为 `"all"`；高德查询全部类型。
+```powershell
+# 郑州市的学校
+python main.py --action poidata --region "郑州市" --grid-size 50000 --keywords "学校"
 
-网格大小单位：**米**。
+# 聊城市东昌府区的学校
+python main.py --action poidata --region "东昌府区" --grid-size 50000 --keywords "学校"
+
+# 聊城市东昌府区的全部配置类型
+python main.py --action poidata --region "东昌府区" --grid-size 50000 --keywords "all"
+
+# 河南省的全部配置类型
+python main.py --action poidata --region "河南省" --grid-size 200000 --keywords "all"
+
+# 郑州市指定矩形内的医院
+python main.py --action poidata --lat-min 34.65 --lat-max 34.80 --lng-min 113.55 --lng-max 113.75 --keywords "医院"
+
+# 郑州高新区示例矩形内的全部配置类型，经纬度为近似范围
+python main.py --action poidata --lat-min 34.70 --lat-max 34.78 --lng-min 113.56 --lng-max 113.66 --keywords "all"
+```
+
+按区域采集时，程序读取边界范围并分块搜索，再按返回的行政区信息筛选、按高德 POI ID 去重。区县优先用行政代码匹配，返回记录缺少行政代码时用区县名称匹配。省、市、区县默认网格大小分别为 200000、100000、50000 米，可通过 `--grid-size` 调整。用 `all` 或 `全部` 清除关键词条件后，仍按 `AMAP_CONFIG["poi_types"]` 中的分类代码查询。
+
+## 查询和保存 POI 类型
+
+```powershell
+python main.py --action poitype
+python main.py --action poitype --save-poi-to-db
+```
+
+已配置 Key 时，程序优先从接口获取类型，失败后使用本地备用分类。未配置 Key 时，程序先查类型表，查不到时使用本地备用分类。终端显示分类来源和数量，详细的一级、二级分类写入运行日志。项目内使用的分类编码及名称见 [类型实现](poi_types.py)。
 
 ## 独立配置
 
-- `config/settings.py`：本项目接口地址、数据库配置、表名及采集参数。
-- `settings.local.json`：本机数据库连接和 API Key，已从原配置迁入，已加入 Git 忽略规则。
-- 新环境可复制 `settings.local.example.json` 为 `settings.local.json` 后填写连接信息。
+- 接口地址、数据库默认值、表名和采集参数见 [项目配置](config/settings.py)。
+- 复制 [本机配置示例](settings.local.example.json) 为 `settings.local.json` 后，填写本机数据库连接和 `api_key`。本机配置已加入 Git 忽略规则。
 
-配置优先级：本项目环境变量 > `settings.local.json` > `config/settings.py` 默认值。
+数据库连接和 API Key 的优先级从高到低为项目环境变量、`settings.local.json`、`config/settings.py` 默认值。
 
 | 环境变量 | 用途 |
 |---|---|
@@ -45,33 +72,33 @@ $env:GAODE_DB_PORT="5432"
 $env:GAODE_DB_NAME="wrj_ky"
 $env:GAODE_DB_USER="postgres"
 $env:GAODE_DB_PASSWORD="你的密码"
+$env:GAODE_API_KEY="你的高德 Web 服务 Key"
 ```
-
-本项目不读取通用 `DB_*` 变量。日志写入本目录 `logs/`；输出路径为本目录 `output/`，与启动时的工作目录无关。
 
 ## 数据库
 
-目标库需启用 PostGIS。按区域采集使用本项目连接中的 `jc_sheng` / `jc_shi` 边界表。
-高德还支持 `jc_xian` 区县表；东昌府区需有 `xianname="东昌府区"` 的边界记录。
+目标库需启用 PostGIS。程序查找本项目数据库连接中的省级表 `jc_sheng`、市级表 `jc_shi` 和区县表 `jc_xian`，也可使用配置中的预设区域范围。按东昌府区采集时，`jc_xian` 中应有 `xianname = '东昌府区'`、行政代码为 `371502` 的边界记录。
 
-高德按行政代码入库，如学校数据表 `gis_poi_gd_371502_keywords`，全类型表 `gis_poi_gd_371502`。
+| 采集方式 | 目标表 |
+|---|---|
+| 矩形范围 | 配置中的 `db_table`，默认 `gis_poi_gd` |
+| 按行政区采集指定关键词 | `gis_poi_gd_<行政代码>_keywords`，例如 `gis_poi_gd_371502_keywords` |
+| 按行政区采集全部配置类型 | `gis_poi_gd_<行政代码>`，例如 `gis_poi_gd_371502` |
+| 保存类型列表 | 配置中的 `type_table`，默认 `gis_poi_type_gd` |
 
-不同项目可在各自配置中指定不同数据库。初次拆分时沿用原连接值，各项目后续分别修改。
+采集到数据并入库时，程序删除并重建目标表。同一行政区的不同关键词使用同一张 `_keywords` 表。保存类型列表也会重建类型表。
 
-## 文件
+## 日志和限流
 
-```text
-DATAGAODE/
-├── main.py
-├── cli.py
-├── config/
-│   └── settings.py
-├── src/
-│   ├── crawler.py
-│   ├── base.py
-│   └── geo.py
-├── poi_types.py
-├── settings.local.example.json
-├── settings.local.json
-└── requirements.txt
-```
+终端显示各网格采集数量、去重后的总数、耗时和入库表。运行日志写入本项目的 `logs/crawler_YYYYMMDD.log`。默认请求间隔为 0.2 秒，遇到 `CUQPS_HAS_EXCEEDED_THE_LIMIT` 时按递增间隔等待，并记录限流情况。
+
+## 文件入口
+
+| 文件 | 用途 |
+|---|---|
+| [main.py](main.py) | 启动项目 |
+| [cli.py](cli.py) | 解析参数，执行采集或类型查询 |
+| [src/crawler.py](src/crawler.py) | 读取区域边界、请求高德接口、筛选和入库 |
+| [src/base.py](src/base.py) | HTTP 请求、数据库连接和 POI 表写入 |
+| [src/geo.py](src/geo.py) | 划分网格和生成搜索范围 |
+| [requirements.txt](requirements.txt) | Python 依赖 |

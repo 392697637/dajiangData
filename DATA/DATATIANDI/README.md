@@ -1,6 +1,8 @@
 # DATATIANDI · 天地图
 
-本目录包含完整代码，可单独复制运行。入口、配置、数据库连接、依赖、日志和输出均位于本目录。
+**整理日期** 2026-12-02
+
+天地图 POI 采集项目可独立运行，支持按省、市或经纬度矩形搜索公园、学校等兴趣点。
 
 ## 安装与运行
 
@@ -9,26 +11,44 @@ cd DATA/DATATIANDI
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-python main.py --action poidata --region "郑州市" --grid-size 50000 --keywords "公园"
 ```
 
 在仓库根目录也可执行 `python DATA/DATATIANDI/main.py --help` 或 `python -m DATA.DATATIANDI.main --help`。
 
-类型列表：`python main.py --action poitype`；附加 `--save-poi-to-db` 将类型列表入库。
+## 采集 POI
 
-矩形搜索：`python main.py --action poidata --lat-min 34.65 --lat-max 34.80 --lng-min 113.55 --lng-max 113.75 --keywords "学校"`。
+进入本目录后按需要运行以下命令。区域和矩形参数二选一。
 
-全部类型：将 `--keywords` 改为 `"all"`；天地图按类型名称逐个搜索。
+```powershell
+# 郑州市范围内的公园
+python main.py --action poidata --region "郑州市" --grid-size 50000 --keywords "公园"
 
-网格大小单位：**米**。
+# 郑州市指定矩形范围内的公园
+python main.py --action poidata --lat-min 34.65 --lat-max 34.80 --lng-min 113.55 --lng-max 113.75 --keywords "公园"
+
+# 按类型名称搜索郑州市范围
+python main.py --action poidata --region "郑州市" --grid-size 50000 --keywords "all"
+```
+
+按区域采集时，程序优先读取数据库边界范围，再将其划分为矩形网格。省、市默认网格分别为 200000、100000 米，可通过 `--grid-size` 调整。采集范围按矩形网格计算，边缘网格可能覆盖邻近区域。
+
+使用 `all` 或 `全部` 时，程序从类型列表提取一级、二级类型名称，去重后逐个搜索。搜索请求数量随类型数和网格数增加。省略关键词时使用项目默认搜索词 `POI`。每个搜索范围先尝试多边形搜索，无结果时再按矩形视野（`mapBound`）搜索，结果按天地图 POI 标识 `hotPointID` 去重。
+
+## 查询和保存 POI 类型
+
+```powershell
+python main.py --action poitype
+python main.py --action poitype --save-poi-to-db
+```
+
+程序优先读取数据库中的类型表，查不到时使用本地备用分类。终端显示分类来源和数量，详细分类写入运行日志。项目内使用的分类名称见 [类型实现](poi_types.py)。
 
 ## 独立配置
 
-- `config/settings.py`：本项目接口地址、数据库配置、表名及采集参数。
-- `settings.local.json`：本机数据库连接和 API Key，已从原配置迁入，已加入 Git 忽略规则。
-- 新环境可复制 `settings.local.example.json` 为 `settings.local.json` 后填写连接信息。
+- 接口地址、数据库默认值、表名和采集参数见 [项目配置](config/settings.py)。
+- 复制 [本机配置示例](settings.local.example.json) 为 `settings.local.json` 后，填写本机数据库连接和 `api_key`。本机配置已加入 Git 忽略规则。
 
-配置优先级：本项目环境变量 > `settings.local.json` > `config/settings.py` 默认值。
+数据库连接和 API Key 的优先级从高到低为项目环境变量、`settings.local.json`、`config/settings.py` 默认值。
 
 | 环境变量 | 用途 |
 |---|---|
@@ -37,7 +57,7 @@ python main.py --action poidata --region "郑州市" --grid-size 50000 --keyword
 | `TIANDI_DB_NAME` | 数据库名称 |
 | `TIANDI_DB_USER` | 数据库用户名 |
 | `TIANDI_DB_PASSWORD` | 数据库密码 |
-| `TIANDI_API_KEY` | 本项目 API Key |
+| `TIANDI_API_KEY` | 天地图搜索接口 Key |
 
 ```powershell
 $env:TIANDI_DB_HOST="127.0.0.1"
@@ -45,31 +65,33 @@ $env:TIANDI_DB_PORT="5432"
 $env:TIANDI_DB_NAME="wrj_ky"
 $env:TIANDI_DB_USER="postgres"
 $env:TIANDI_DB_PASSWORD="你的密码"
+$env:TIANDI_API_KEY="你的天地图搜索服务 Key"
 ```
 
-本项目不读取通用 `DB_*` 变量。日志写入本目录 `logs/`；输出路径为本目录 `output/`，与启动时的工作目录无关。
+本项目调用天地图 V2.0 搜索接口。遇到 `301012` 或浏览器端权限提示时，检查当前 Key 是否具备搜索服务权限。
 
 ## 数据库
 
-目标库需启用 PostGIS。按区域采集使用本项目连接中的 `jc_sheng` / `jc_shi` 边界表。
-默认数据入库表：`gis_poi_td`。
+目标库需启用 PostGIS。程序查找本项目数据库连接中的省级表 `jc_sheng` 和市级表 `jc_shi`，也可使用配置中的预设区域范围。
 
-不同项目可在各自配置中指定不同数据库。初次拆分时沿用原连接值，各项目后续分别修改。
+| 操作 | 目标表 |
+|---|---|
+| 按行政区或矩形采集 POI | 配置中的 `db_table`，默认 `gis_poi_td` |
+| 保存类型列表 | 配置中的 `type_table`，默认 `gis_poi_type_td` |
 
-## 文件
+采集到数据并入库时，程序删除并重建目标表。不同区域和关键词共用配置中的 POI 目标表。保存类型列表也会重建类型表。
 
-```text
-DATATIANDI/
-├── main.py
-├── cli.py
-├── config/
-│   └── settings.py
-├── src/
-│   ├── crawler.py
-│   ├── base.py
-│   └── geo.py
-├── poi_types.py
-├── settings.local.example.json
-├── settings.local.json
-└── requirements.txt
-```
+## 日志
+
+终端显示采集进度、去重后的总数和入库条数。运行日志写入本项目的 `logs/crawler_YYYYMMDD.log`，默认请求间隔为 0.2 秒。
+
+## 文件入口
+
+| 文件 | 用途 |
+|---|---|
+| [main.py](main.py) | 启动项目 |
+| [cli.py](cli.py) | 解析参数，执行采集或类型查询 |
+| [src/crawler.py](src/crawler.py) | 请求天地图搜索接口、合并结果和入库 |
+| [src/base.py](src/base.py) | HTTP 请求、读取省市边界和 POI 表写入 |
+| [src/geo.py](src/geo.py) | 划分网格和生成搜索范围 |
+| [requirements.txt](requirements.txt) | Python 依赖 |
