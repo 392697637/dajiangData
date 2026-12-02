@@ -1,4 +1,4 @@
-# DATAADMIN · 世界行政区划 GeoJSON 采集
+# DATAGEO · 世界行政区划 GeoJSON 采集
 
 **整理日期** 2026-12-02
 
@@ -31,13 +31,13 @@
 
 ```powershell
 # 从仓库根目录进入项目
-cd DATA/DATAADMIN
+cd DATA/DATAGEO
 
 # 创建并激活本项目的虚拟环境
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
-# 安装运行依赖并注册 dataadmin 命令
+# 安装运行依赖并注册 datageo 命令
 python -m pip install -e .
 ```
 
@@ -46,13 +46,13 @@ python -m pip install -e .
 ## 4. 目录说明与项目架构
 
 ```text
-DATAADMIN/
+DATAGEO/
 ├── .env.example                  # 本机配置模板
 ├── .gitignore                     # 忽略本机配置、下载缓存、输出和虚拟环境
 ├── README.md                      # 项目说明
 ├── pyproject.toml                 # 包配置、依赖声明与命令行入口
 ├── requirements.txt               # 运行依赖安装清单
-├── src/dataadmin/
+├── src/datageo/
 │   ├── __init__.py                 # Python 包入口
 │   ├── main.py                     # 区域列表、在线采集和离线转换命令
 │   ├── config.py                   # 加载项目 .env 和系统环境变量
@@ -78,35 +78,35 @@ DATAADMIN/
 
 | 配置项 | 用途 |
 |---|---|
-| `DATAADMIN_CACHE_DIR` | PBF 缓存目录，默认 `data/cache` |
-| `DATAADMIN_OUTPUT_DIR` | GeoJSON 输出目录，默认 `output` |
-| `DATAADMIN_INDEX_URL` | Geofabrik 区域目录地址 |
-| `DATAADMIN_PLANET_URL` | 全球 Planet PBF 地址 |
-| `DATAADMIN_TIMEOUT` | 连接和读取超时配置 |
+| `DATAGEO_CACHE_DIR` | PBF 缓存目录，默认 `data/cache` |
+| `DATAGEO_OUTPUT_DIR` | GeoJSON 输出目录，默认 `output` |
+| `DATAGEO_INDEX_URL` | Geofabrik 区域目录地址 |
+| `DATAGEO_PLANET_URL` | 全球 Planet PBF 地址 |
+| `DATAGEO_TIMEOUT` | 连接和读取超时配置 |
 
 ## 6. 运行示例
 
 ```powershell
 # 查看地区 ID
-dataadmin regions --parent asia
+datageo regions --parent asia
 
 # 下载中国提取包，输出全部几何类型与级别
-dataadmin fetch --region china --country-code CN
+datageo fetch --region china --country-code CN
 
 # 依次采集多个小地区
-dataadmin fetch --region liechtenstein --region monaco
+datageo fetch --region liechtenstein --region monaco
 
 # 只输出县级和村级的点、面图层
-dataadmin fetch --region china --country-code CN --geometry polygon --geometry point --level county --level village
+datageo fetch --region china --country-code CN --geometry polygon --geometry point --level county --level village
 
 # 使用自带的合成样例进行离线转换
-dataadmin convert --input data/sample.osm --region sample --country-code CN
+datageo convert --input data/sample.osm --region sample --country-code CN
 
 # 转换已有的全球 Planet 文件，输出国家级几何
-dataadmin convert --input D:/osm/planet-latest.osm.pbf --region world --level country
+datageo convert --input D:/osm/planet-latest.osm.pbf --region world --level country
 ```
 
-`dataadmin fetch --region world` 会下载全球 Planet。默认优先复用本地缓存，`--refresh` 会重新下载。单国提取包可通过 `--country-code` 指定级别映射所用的国家提示，优先使用要素自身的 ISO 标签。按 `--level 6` 可直接筛选 OSM 原始级别。
+`datageo fetch --region world` 会下载全球 Planet。默认优先复用本地缓存，`--refresh` 会重新下载。单国提取包可通过 `--country-code` 指定级别映射所用的国家提示，优先使用要素自身的 ISO 标签。按 `--level 6` 可直接筛选 OSM 原始级别。
 
 自定义映射文件用国家代码作为外层键，用 OSM 原始数字作为内层键。例如 `{"DE":{"4":"province"}}`。将文件路径传给 `--level-map` 后即可按规则生成对应图层。
 

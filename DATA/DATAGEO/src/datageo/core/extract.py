@@ -1,4 +1,4 @@
-"""读取行政区划与聚落标签，生成可对应的点、线、面要素。"""
+"""从 OSM 对象提取行政区和其他公开地理要素的点、线、面。"""
 
 import json
 import sys
@@ -11,7 +11,11 @@ from shapely.errors import GEOSException
 from shapely.geometry import mapping, shape
 
 from .export import export_run
+from .layers import layer_keys, matching_layers
 from .levels import LEVEL_NAMES, PLACE_LEVELS, boundary_level, find_country, raw_level
+
+
+GEOMETRY_ERRORS = (RuntimeError, ValueError, GEOSException, osmium.InvalidLocationError)
 
 
 # 以带对象类型前缀的 OSM ID 关联同一行政区导出的点、线和面。
@@ -39,13 +43,19 @@ def _feature(tags, osm_type, osm_id, geometry, representation, original, level, 
     }
 
 
-# 对应于同一个行政面的三类几何共用 OSM ID。
-def _area_geometries(factory, obj):
+# 将 Osmium 组装的面积对象转换为有效的面几何。
+def _polygon(factory, obj):
     area = shape(json.loads(factory.create_multipolygon(obj)))
     if not area.is_valid:
         area = make_valid(area)
     if area.is_empty or area.geom_type not in {"Polygon", "MultiPolygon"}:
-        raise ValueError("行政区对象没有可用的面几何")
+        raise ValueError("OSM 对象没有可用的面几何")
+    return area
+
+
+# 对应于同一个行政面的三类几何共用 OSM ID。
+def _area_geometries(factory, obj):
+    area = _polygon(factory, obj)
     return (
         ("polygon", "area", mapping(area)),
         ("line", "boundary", mapping(area.boundary)),
@@ -53,19 +63,82 @@ def _area_geometries(factory, obj):
     )
 
 
-# 流式处理 OSM 数据，并统计提取包中无法组装成面的边界关系。
-def extract_boundaries(path, writer, country_hint, levels, categories, wanted_levels, location_index):
+# 识别非行政图层，保留坐标、来源编号和 OSM 原始标签。
+def _write_common_layers(obj, factory, writer, layers, categories):
+    if obj.is_area():
+        category = "polygon"
+        osm_type = "way" if obj.from_way() else "relation"
+        osm_id = obj.orig_id()
+    elif obj.is_way():
+        category, osm_type, osm_id = "line", "way", obj.id
+    elif obj.is_node():
+        category, osm_type, osm_id = "point", "node", obj.id
+    else:
+        return
+
+    if category not in categories:
+        return
+    tags = obj.tags
+    matches = tuple(matching_layers(tags, category, layers))
+    if not matches:
+        return
+
+    if category == "polygon":
+        geometry = mapping(_polygon(factory, obj))
+    elif category == "line":
+        geometry = json.loads(factory.create_linestring(obj))
+    else:
+        geometry = json.loads(factory.create_point(obj))
+
+    properties = {
+        "name": tags.get("name"),
+        "osm_id": osm_id,
+        "osm_type": osm_type,
+        "tags": {tag.k: tag.v for tag in tags},
+    }
+    for layer in matches:
+        writer.add(category, layer, {
+            "type": "Feature",
+            "id": f"{osm_type}/{osm_id}",
+            "geometry": geometry,
+            "properties": {**properties, "layer": layer},
+        })
+
+
+# 按所选图层筛选 OSM 对象，并为有面数据的图层组装关系和闭合路径。
+def _make_processor(path, location_index, layers, categories):
     processor = osmium.FileProcessor(path).with_locations(location_index)
-    processor.with_areas(osmium.filter.TagFilter(("boundary", "administrative")))
-    processor.with_filter(osmium.filter.TagFilter(
-        ("boundary", "administrative"), *(("place", place) for place in PLACE_LEVELS)
-    ))
+    keys, area_keys = layer_keys(layers, categories)
+    if "admin" in layers:
+        if not keys:
+            return processor.with_areas(osmium.filter.TagFilter(("boundary", "administrative"))).with_filter(
+                osmium.filter.TagFilter(("boundary", "administrative"), *(("place", place) for place in PLACE_LEVELS))
+            )
+        keys.update(("boundary", "place"))
+        area_keys.add("boundary")
+    if area_keys:
+        processor.with_areas(osmium.filter.KeyFilter(*sorted(area_keys)))
+    return processor.with_filter(osmium.filter.KeyFilter(*sorted(keys)))
+
+
+# 流式输出图层，并统计提取包中无法组装成面的行政边界关系。
+def extract_features(path, writer, country_hint, levels, layers, categories, wanted_levels, location_index):
+    processor = _make_processor(path, location_index, layers, categories)
     factory = osmium.geom.GeoJSONFactory()
     source_relations = set()
     emitted_relations = set()
     skipped = Counter()
+    common_layers = set(layers) - {"admin"}
 
     for obj in processor:
+        if common_layers:
+            try:
+                _write_common_layers(obj, factory, writer, common_layers, categories)
+            except GEOMETRY_ERRORS:
+                skipped["geometry_errors"] += 1
+        if "admin" not in layers:
+            continue
+
         tags = obj.tags
         place = tags.get("place")
         administrative = tags.get("boundary") == "administrative"
@@ -99,7 +172,7 @@ def extract_boundaries(path, writer, country_hint, levels, categories, wanted_le
                 geometries = (("line", "source_way", json.loads(factory.create_linestring(obj))),)
             else:
                 continue
-        except (RuntimeError, ValueError, GEOSException, osmium.InvalidLocationError):
+        except GEOMETRY_ERRORS:
             skipped["geometry_errors"] += 1
             continue
 
@@ -117,18 +190,19 @@ def extract_boundaries(path, writer, country_hint, levels, categories, wanted_le
 
 
 # 将一次 OSM 转换及其元数据发布到新的 GeoJSON 批次目录。
-def export_boundaries(path, output, region, country_hint, levels, categories, wanted_levels,
-                      source_url, location_index):
+def export_features(path, output, region, country_hint, levels, layers, categories, wanted_levels,
+                    source_url, location_index):
     return export_run(
         Path(output),
         region,
-        lambda writer: extract_boundaries(
-            Path(path), writer, country_hint, levels, categories, wanted_levels, location_index
+        lambda writer: extract_features(
+            Path(path), writer, country_hint, levels, layers, categories, wanted_levels, location_index
         ),
         {
             "source_file": path,
             "source_url": source_url,
             "country_code_hint": country_hint,
+            "requested_layers": layers,
             "requested_geometries": categories,
             "requested_levels": sorted(set(map(str, wanted_levels))),
         },
@@ -142,7 +216,7 @@ def _run_worker():
         code: {int(original): value for original, value in mapping.items()}
         for code, mapping in job["levels"].items()
     }
-    print(export_boundaries(**job))
+    print(export_features(**job))
 
 
 if __name__ == "__main__":

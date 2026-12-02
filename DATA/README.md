@@ -4,7 +4,7 @@
 
 ## 总结
 
-`DATA` 包含四个数据采集项目和一个数据库同步工具。大疆采集无人机飞行限制区域，高德和天地图采集学校、医院、公园等地图兴趣点（POI），DATAADMIN 采集全球行政区划和地名数据。各项目可独立安装、配置和运行，按项目需求写入 PostgreSQL/PostGIS 或导出 GeoJSON。数据库同步工具负责在源库和目标库之间传输已有的表、函数和视图。
+`DATA` 包含四个数据采集项目和一个数据库同步工具。大疆采集无人机飞行限制区域，高德和天地图采集学校、医院、公园等地图兴趣点（POI），DATAGEO 采集全球行政区划和地名数据。各项目可独立安装、配置和运行，按项目需求写入 PostgreSQL/PostGIS 或导出 GeoJSON。数据库同步工具负责在源库和目标库之间传输已有的表、函数和视图。
 
 ## 项目架构
 
@@ -13,7 +13,7 @@
 | `DATADAJIANG/` | [src/datadajiang/](DATADAJIANG/src/datadajiang/) | `datadajiang` |
 | `DATAGAODE/` | [src/datagaode/](DATAGAODE/src/datagaode/) | `datagaode` |
 | `DATATIANDI/` | [src/datatiandi/](DATATIANDI/src/datatiandi/) | `datatiandi` |
-| `DATAADMIN/` | [src/dataadmin/](DATAADMIN/src/dataadmin/) | `dataadmin` |
+| `DATAGEO/` | [src/datageo/](DATAGEO/src/datageo/) | `datageo` |
 | `数据库同步/` | [src/dbsync/](数据库同步/src/dbsync/) | `dbsync` |
 
 ### 目录结构
@@ -97,7 +97,7 @@ DATAGAODE/                  # 高德 POI 采集项目根目录
 
 采集结果默认写入 `gis_poi_td`，包含名称、分类、地址、经纬度和空间点位。不同区域和关键词共用这张表，每次入库会重建目标表。选择保存分类清单时，默认写入 `gis_poi_type_td`。终端可查看采集进度和入库条数，运行日志保存在 `DATA/DATATIANDI/logs/`。
 
-### DATAADMIN · 世界行政区划
+### DATAGEO · 世界行政区划
 
 #### 介绍
 
@@ -105,7 +105,7 @@ DATAGAODE/                  # 高德 POI 采集项目根目录
 
 #### 使用
 
-安装依赖后，用区域 ID 下载源文件，或指定本地 OSM/PBF 文件进行转换。可选择几何类型、行政级别及国家级别映射。[行政区划项目 README](DATAADMIN/README.md)
+安装依赖后，用区域 ID 下载源文件，或指定本地 OSM/PBF 文件进行转换。可选择几何类型、行政级别及国家级别映射。[行政区划项目 README](DATAGEO/README.md)
 
 #### 成果
 

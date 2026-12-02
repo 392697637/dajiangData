@@ -7,10 +7,10 @@ from unittest.mock import MagicMock, Mock
 import pytest
 from shapely.geometry import shape
 
-from dataadmin.config import Settings
-from dataadmin.core.levels import boundary_level, load_level_map
-from dataadmin.core.source import download_extract, read_catalog
-from dataadmin.main import main
+from datageo.config import Settings
+from datageo.core.levels import boundary_level, load_level_map
+from datageo.core.source import download_extract, read_catalog
+from datageo.main import main
 
 
 SAMPLE = Path(__file__).resolve().parents[1] / "data/sample.osm"
@@ -39,6 +39,41 @@ def test_convert_sample(tmp_path, index_options):
     assert manifest["files"] == {layer: 1 for layer in layers}
     assert manifest["relations_without_area"] == 1
     assert "OpenStreetMap" in manifest["attribution"]
+
+
+# 从磁盘索引转换全部图层，检查点、闭合道路线、建筑关系和交叉图层。
+def test_convert_all_layers(tmp_path):
+    args = ["convert", "--input", str(SAMPLE), "--region", "sample", "--country-code", "CN",
+            "--layer", "all", "--output", str(tmp_path), "--disk-index"]
+    assert main(args) == 0
+    run, = (tmp_path / "sample").iterdir()
+    manifest = json.loads((run / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["requested_layers"] == ["admin", "building", "road", "railway", "water", "landuse"]
+    assert manifest["files"] == {
+        "point/county.geojson": 1, "line/county.geojson": 1, "polygon/county.geojson": 1,
+        "point/village.geojson": 1, "line/township.geojson": 1,
+        "point/building.geojson": 1, "polygon/building.geojson": 2, "line/road.geojson": 1,
+        "line/railway.geojson": 1, "line/water.geojson": 1, "polygon/water.geojson": 1,
+        "polygon/landuse.geojson": 1,
+    }
+    assert manifest["geometry_errors"] == 0
+    buildings = json.loads((run / "polygon/building.geojson").read_text(encoding="utf-8"))["features"]
+    by_id = {feature["id"]: feature for feature in buildings}
+    assert by_id["way/13"]["properties"]["tags"]["building:levels"] == "3"
+    assert by_id["relation/22"]["geometry"]["type"] in {"Polygon", "MultiPolygon"}
+    roads = json.loads((run / "line/road.geojson").read_text(encoding="utf-8"))["features"]
+    assert shape(roads[0]["geometry"]).is_ring
+
+
+# 图层、几何和行政级别可以组合筛选，行政级别不限制建筑。
+def test_convert_selected_layers(tmp_path):
+    args = ["convert", "--input", str(SAMPLE), "--region", "sample", "--country-code", "CN",
+            "--layer", "admin", "--layer", "building", "--geometry", "polygon", "--level", "county",
+            "--output", str(tmp_path)]
+    assert main(args) == 0
+    run, = (tmp_path / "sample").iterdir()
+    manifest = json.loads((run / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["files"] == {"polygon/county.geojson": 1, "polygon/building.geojson": 2}
 
 
 # 行政级别保留原始数字，并允许按国家补充名称。
