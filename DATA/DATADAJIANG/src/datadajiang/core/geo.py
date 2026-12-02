@@ -71,6 +71,11 @@ def generate_grid_points(lat_min, lat_max, lng_min, lng_max, grid_size_m):
     Returns:
         list: [(lat, lng, index), ...]
     """
+    if not math.isfinite(grid_size_m) or grid_size_m <= 0:
+        raise ValueError("网格边长必须是大于 0 的有限值")
+    if not (-90 <= lat_min <= lat_max <= 90 and -180 <= lng_min <= lng_max <= 180):
+        raise ValueError("区域边界的经纬度无效")
+
     grid_size_km = grid_size_m / 1000.0
     avg_lat = (lat_min + lat_max) / 2
     lat_grid_count = int((lat_max - lat_min) * 111 / grid_size_km) + 1
@@ -88,8 +93,8 @@ def generate_grid_points(lat_min, lat_max, lng_min, lng_max, grid_size_m):
         )
     )
 
-    lat_step = (lat_max - lat_min) / lat_grid_count if lat_grid_count > 1 else 0
-    lng_step = (lng_max - lng_min) / lng_grid_count if lng_grid_count > 1 else 0
+    lat_step = (lat_max - lat_min) / lat_grid_count
+    lng_step = (lng_max - lng_min) / lng_grid_count
 
     points = []
     index = 1
@@ -287,7 +292,7 @@ def create_geometry(item):
             if sub_shape == 1 and sub_points:
                 # 多边形子区域
                 geometries.append({"type": "Polygon", "coordinates": sub_points})
-            elif sub_shape == 2 and sub_lat and sub_lng and sub_radius:
+            elif sub_shape == 2 and sub_lat is not None and sub_lng is not None and sub_radius:
                 # 圆形子区域
                 geometries.append(circle_to_polygon(sub_lat, sub_lng, sub_radius))
 
@@ -307,10 +312,10 @@ def create_geometry(item):
     if shape_type == 1 and polygon_points:
         # 多边形类型：直接使用返回的多边形顶点
         return {"type": "Polygon", "coordinates": polygon_points}
-    elif shape_type == 2 and lat and lng and radius:
+    elif shape_type == 2 and lat is not None and lng is not None and radius:
         # 圆形类型：转换为近似多边形
         return circle_to_polygon(lat, lng, radius)
-    elif lat and lng:
+    elif lat is not None and lng is not None:
         # 点类型或其他未知类型：创建Point对象
         return {"type": "Point", "coordinates": [lng, lat]}
 
@@ -345,14 +350,20 @@ def parse_dji_response(data):
     """
     features = []
 
-    # 检查API返回状态
-    if data.get("code") != 0:
-        return features
+    if not isinstance(data, dict):
+        raise ValueError("大疆接口返回了格式不正确的数据")
+    code = data.get("code")
+    if code not in (0, "0"):
+        raise RuntimeError(f"大疆接口返回错误，code={code}，message={data.get('message')}")
 
-    # 获取禁飞区数据
-    areas = data.get("data", {}).get("areas", [])
+    payload = data.get("data")
+    if not isinstance(payload, dict) or not isinstance(payload.get("areas"), list):
+        raise ValueError("大疆接口响应缺少 areas 列表")
+    areas = payload["areas"]
 
     for item in areas:
+        if not isinstance(item, dict):
+            raise ValueError("大疆接口返回了格式不正确的飞行限制区")
         # 创建几何对象
         geometry = create_geometry(item)
 

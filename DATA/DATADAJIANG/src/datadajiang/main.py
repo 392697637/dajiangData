@@ -29,23 +29,28 @@ def build_parser():
     parser.add_argument('--lng', type=float, help='单点中心经度')
     parser.add_argument('--radius', type=float, help='单点搜索半径，单位米')
     parser.add_argument('--drone', help='无人机型号 slug')
-    parser.add_argument('--save-dji-to-db', action='store_true', help='启用禁飞区入库')
+    parser.add_argument(
+        '--save-dji-to-db',
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help='区域采集的入库开关，默认读取项目配置',
+    )
     return parser
 
 
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.grid_size <= 0 or (args.radius is not None and args.radius <= 0):
-        parser.error('网格大小和半径必须大于0')
+    if args.region and any(value is not None for value in (args.lat, args.lng, args.radius)):
+        parser.error('--region 与 --lat、--lng、--radius 对应不同查询模式')
+    if not args.region and args.save_dji_to_db:
+        parser.error('启用入库时请指定 --region')
     logger = setup_logging()
     config = deepcopy(DJI_CONFIG)
-    if args.save_dji_to_db:
-        config['save_to_db'] = True
+    if args.save_dji_to_db is not None:
+        config['save_to_db'] = args.save_dji_to_db
     try:
         crawler = DJIFlySafeCrawler(config)
-        if crawler.save_to_db:
-            crawler.ensure_db_connection()
         if args.drone:
             crawler.set_drone_model(args.drone)
         if args.region:

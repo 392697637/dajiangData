@@ -26,7 +26,7 @@ class BaseCrawler:
         # 设置输出目录，默认为'output'
         self.output_dir = config.get("output_dir", "output")
 
-        # POI数据入库配置。默认关闭，避免影响DJI等非POI爬虫。
+        # 调用方通过采集配置启用入库。
         self.save_to_db = config.get("save_to_db", False)
         self.db_table = config.get("db_table")
         self.db_config = config.get("db_config", {})
@@ -59,7 +59,6 @@ class BaseCrawler:
                     params=params,
                     headers=headers,
                     timeout=self.timeout,
-                    verify=False,  # 禁用SSL验证（部分环境可能需要）
                 )
             elif method.upper() == "POST":
                 resp = requests.post(
@@ -68,7 +67,6 @@ class BaseCrawler:
                     headers=headers,
                     data=data,
                     timeout=self.timeout,
-                    verify=False,
                 )
             else:
                 raise ValueError(f"不支持的请求方法: {method}")
@@ -115,10 +113,10 @@ class BaseCrawler:
                 except Exception:
                     pass
             if detail:
-                raise Exception("请求失败: {} | 响应: {}".format(str(e), detail))
-            raise Exception("请求失败: {}".format(str(e)))
+                raise RuntimeError(f"请求失败：{e} | 响应：{detail}") from e
+            raise RuntimeError(f"请求失败：{e}") from e
         except requests.exceptions.RequestException as e:
-            raise Exception("请求失败: {}".format(str(e)))
+            raise RuntimeError(f"请求失败：{e}") from e
 
     def _save_json(self, data, filename):
         """
@@ -146,7 +144,7 @@ class BaseCrawler:
     def _get_db_connection(self):
         """创建PostgreSQL连接。"""
         if psycopg2 is None:
-            raise Exception(
+            raise RuntimeError(
                 "缺少psycopg2-binary依赖，请先执行 python -m pip install -e ."
             )
         return psycopg2.connect(

@@ -48,10 +48,12 @@ DATADAJIANG/                        # 大疆禁飞区采集项目根目录
 │       └── core/                   # 禁飞区采集、几何处理和入库逻辑
 │           ├── __init__.py         # 标记可导入的业务子包
 │           ├── base.py             # 封装 HTTP 请求和数据库连接
-│           ├── crawler.py          # 查询禁飞区、批量采集、按编号去重并入库
-│           └── geo.py              # 划分网格、计算查询范围和构造禁飞区几何
+│           ├── crawler.py          # 调用大疆接口、编排网格查询并按编号去重
+│           ├── geo.py              # 划分网格、计算查询范围和构造禁飞区几何
+│           └── storage.py          # 查询行政区边界，用事务替换禁飞区数据
 ├── tests/                          # 存放自动化测试
-│   └── test_datadajiang_cli.py     # 验证帮助输出和行政区参数
+│   ├── test_datadajiang_cli.py     # 验证帮助输出和行政区参数
+│   └── test_crawler_workflow.py    # 检查单点查询、网格去重和失败处理
 ├── data/                           # 存放静态样例数据，按需使用
 └── logs/                           # 保存大疆采集进度和异常日志
 ```
@@ -60,9 +62,10 @@ DATADAJIANG/                        # 大疆禁飞区采集项目根目录
 |---|---|
 | [main.py](src/datadajiang/main.py) | 解析参数并启动采集 |
 | [config.py](src/datadajiang/config.py) | 加载配置 |
-| [core/crawler.py](src/datadajiang/core/crawler.py) | 查询、去重与入库 |
+| [core/crawler.py](src/datadajiang/core/crawler.py) | 查询大疆接口、编排批量采集和去重 |
 | [core/base.py](src/datadajiang/core/base.py) | HTTP 请求和数据库连接 |
 | [core/geo.py](src/datadajiang/core/geo.py) | 网格划分和禁飞区几何构造 |
+| [core/storage.py](src/datadajiang/core/storage.py) | 查找区域边界和原子更新目标表 |
 | [requirements.txt](requirements.txt) | 运行依赖安装清单，可用 `python -m pip install -r requirements.txt` 单独安装 |
 | [pyproject.toml](pyproject.toml) | 项目定义、打包规范和启动入口 |
 
@@ -94,14 +97,13 @@ DAJIANG_DB_PASSWORD="你的数据库密码"
 
 行政区网格的边长单位为千米，单点查询的半径单位为米。
 
-1. `main.py` 解析命令行参数并使用大疆专用配置。默认启用入库，因此采集前会检查数据库连接。[启动和参数](src/datadajiang/main.py)
-2. 参数决定本次使用哪种采集模式。[采集逻辑](src/datadajiang/core/crawler.py)
-   - **行政区采集**用 `jc_sheng`、`jc_shi` 查省、市范围。库中没有匹配记录时使用代码中已有的区域预设。程序划分网格，逐格请求大疆接口，再按飞行限制区编号 `area_id` 去重。
-   - **单点查询**把中心坐标和半径换算成经纬度矩形，请求大疆接口后在终端显示获取的限制区数量。
+1. `main.py` 读取参数和项目配置，根据 `--region` 选择行政区批量采集或单点查询。[启动和参数](src/datadajiang/main.py)
+2. **行政区采集**默认从 `jc_sheng`、`jc_shi` 查找省、市边界，再按网格采集和去重。查不到边界时使用 `REGION_CONFIG` 中的区域预设。命令行默认按 1000 千米网格分块，可通过 `--grid-size` 调整。指定 `--no-save-dji-to-db` 时只采集，匹配到区域预设时直接使用预设边界。
+3. **单点查询**用中心坐标和半径换算查询矩形，直接调用大疆接口并报告查询数量。接口返回空列表时，终端会显示 0 条。
 
 ### 成果
 
-行政区批量采集到非空结果后，程序重建目标表并写入名称、类型、级别、行政区信息和空间范围（`geom`）。默认表名为 `wrj_jfq_dj`，目标库需启用 PostGIS。
+行政区批量采集的所有网格成功且结果非空时，程序在同一事务中重建目标表并写入结果。记录包含名称、类型、级别、行政区信息和空间范围（`geom`）。默认表名为 `wrj_jfq_dj`，目标库需启用 PostGIS。网格失败时，命令会返回失败状态。建表或写入失败会回滚整次数据库更新。
 
 终端显示批量采集的成功与失败网格数、去重前后条数和入库数量。运行日志位于本项目的 `logs/crawler_YYYYMMDD.log`。
 
@@ -113,6 +115,9 @@ datadajiang --help
 
 # 按行政区分网格采集
 datadajiang --region "河南省" --grid-size 200
+
+# 使用区域预设采集，并关闭入库
+datadajiang --region "中国" --grid-size 1000 --no-save-dji-to-db
 
 # 按中心坐标和半径查询
 datadajiang --lat 34.72 --lng 113.62 --radius 5000
