@@ -1,5 +1,6 @@
 """定义公开地理要素图层与 OSM 标签规则。"""
 
+GEOMETRIES = ("point", "line", "polygon")
 LAYERS = ("admin", "building", "road", "railway", "water", "landuse")
 
 RAILWAY_TYPES = {

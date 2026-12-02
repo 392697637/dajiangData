@@ -5,7 +5,7 @@ from psycopg2 import sql
 
 from ..core.database import database_transaction
 from . import features
-from .admin.tables import save_admin_to_database
+from .osm.admin import save_admin_to_database
 
 
 __all__ = ["save_admin_to_database", "save_to_database", "save_source_to_database"]

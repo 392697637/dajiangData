@@ -69,8 +69,12 @@ DATAGEO/
 ├── src/                           # Python 源码目录
 │   └── datageo/                   # 地理数据采集源码包
 │       ├── __init__.py            # Python 包标记
-│       ├── main.py                # 解析命令行参数并启动采集或转换
+│       ├── main.py                # 启动命令行和运行日志
 │       ├── config.py              # 加载项目 .env 和系统环境变量
+│       ├── cli/                   # 命令行参数与命令执行
+│       │   ├── __init__.py        # 命令行子包标记
+│       │   ├── arguments.py       # 定义 run、regions、fetch、convert 的参数
+│       │   └── commands.py        # 执行区域查询、采集和本地转换命令
 │       ├── core/                  # 坐标转换、数据写入、文件导出和日志
 │       │   ├── __init__.py        # 核心模块子包标记
 │       │   ├── coordinates.py     # 转换 OSM 几何，生成 PostGIS 坐标转换表达式
@@ -82,14 +86,15 @@ DATAGEO/
 │       │   ├── __init__.py        # 数据源子包标记
 │       │   ├── catalog.py         # 读取并校验多源清单
 │       │   ├── download.py        # 下载并校验原始文件，按来源缓存
-│       │   ├── geojson.py         # 解析 GeoJSON，统一要素编号、属性和几何类型
+│       │   ├── geojson.py         # 读取并校验 GeoJSON 数据源文件
 │       │   └── osm.py             # 查询 Geofabrik 区域目录并读取 PBF 文件头
 │       ├── processing/            # 解析要素，筛选图层并生成空间几何
 │       │   ├── __init__.py        # 数据处理子包标记
 │       │   ├── admin.py           # 筛选省、市、县边界，统一编码并去重
-│       │   ├── extract.py         # 读取 OSM 对象并生成点、线、面
+│       │   ├── geojson_features.py # 统一 GeoJSON 要素的编号、属性和几何类型
 │       │   ├── layers.py          # 定义建筑、道路、水系等图层的匹配规则
-│       │   └── levels.py          # 识别行政级别并应用国家映射
+│       │   ├── levels.py          # 识别行政级别并应用国家映射
+│       │   └── osm_features.py    # 从 OSM 对象提取点、线、面
 │       └── storage/               # 按图层管理 PostGIS 存储规则
 │           ├── __init__.py        # 存储子包标记
 │           ├── storage.py         # 通用要素与行政区划入库总入口
@@ -111,15 +116,16 @@ DATAGEO/
 │           └── landuse/           # 居住、工业、商业和农业用地，支持面
 │               └── __init__.py    # 土地利用图层的几何类型
 ├── data/                           # 本地样例和下载数据
-│   ├── sample.osm                  # 包含行政区划和常用地理图层的合成样例
 │   ├── cache/                      # 在线采集时创建的原始数据缓存
-│   └── output/                     # 自动创建的分层 GeoJSON 成果目录
+│   ├── output/                     # 自动创建的分层 GeoJSON 成果目录
+│   └── samples/                    # 离线转换用的样例数据
+│       └── sample.osm              # 包含行政区划和常用地理图层的合成样例
 ├── logs/                           # 自动生成的每日运行日志
 └── tests/                          # 自动化测试
     └── test_workflow.py            # 图层转换、行政级别和下载缓存测试
 ```
 
-`main.py` 接收命令和清单，`sources/` 下载并读取原始数据，`core/workflow.py` 调度解析、转换和输出。`core/geojson.py` 按实际几何类型写文件，`storage/storage.py` 按清单选表。省、市、县的基础表定义集中在 `storage/admin/`。
+`main.py` 启动命令行，`cli/` 管理参数和命令执行。`sources/` 获取原始数据，`processing/` 把 OSM 或 GeoJSON 转为统一的点、线、面。`core/workflow.py` 调度转换与输出，由 `core/geojson.py` 写文件，或由 `storage/storage.py` 按清单选表入库。省、市、县的基础表定义集中在 `storage/admin/`。
 
 `fetch` 和 `convert` 导出的 GeoJSON 保存在 `data/output/<地区>/<批次>/` 的 `point/`、`line/`、`polygon/` 目录下。行政区划文件按级别命名，如 `polygon/county.geojson`。其他文件按图层命名，如 `polygon/building.geojson`、`line/road.geojson`。`manifest.json` 记录所选图层、输出文件及要素条数。批次目录在处理成功后发布。
 
@@ -202,10 +208,10 @@ datageo fetch --region liechtenstein --layer admin --layer building
 datageo fetch --region china --country-code CN --geometry polygon --geometry point --level county --level village
 
 # 使用自带的合成样例离线导出全部图层
-datageo convert --input data/sample.osm --region sample --country-code CN --layer all
+datageo convert --input data/samples/sample.osm --region sample --country-code CN --layer all
 
 # 将样例写入 .env 指定的 PostGIS 数据库
-datageo convert --input data/sample.osm --region sample --country-code CN --layer all --save-to-db
+datageo convert --input data/samples/sample.osm --region sample --country-code CN --layer all --save-to-db
 
 # 采集中国行政区划，将省、市、县边界写入三张基础表
 datageo fetch --region china --save-admin-to-db

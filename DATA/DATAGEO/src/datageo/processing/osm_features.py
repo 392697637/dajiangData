@@ -1,4 +1,4 @@
-"""从 OSM 对象提取行政区和其他公开地理要素的点、线、面。"""
+"""从 OSM 对象提取行政区及其他地理要素的点、线、面。"""
 
 import json
 from collections import Counter

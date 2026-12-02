@@ -14,7 +14,7 @@ from datageo.processing.levels import boundary_level, load_level_map
 from datageo.sources.osm import download_extract, read_catalog
 
 
-SAMPLE = Path(__file__).resolve().parents[1] / "data/sample.osm"
+SAMPLE = Path(__file__).resolve().parents[1] / "data/samples/sample.osm"
 
 
 # 同一清单从两个网站读取不同格式，并按实际几何分别生成成果。
@@ -55,7 +55,7 @@ def test_run_source_catalog(tmp_path, monkeypatch):
 
     session.get.side_effect = response_for
     monkeypatch.setenv("DATAGEO_CACHE_DIR", str(tmp_path / "cache"))
-    monkeypatch.setattr("datageo.main.requests.Session", lambda: session)
+    monkeypatch.setattr("datageo.cli.commands.requests.Session", lambda: session)
     session.__enter__.return_value = session
     output = tmp_path / "output"
     assert main(["run", "--config", str(catalog), "--output", str(output)]) == 0

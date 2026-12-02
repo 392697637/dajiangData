@@ -6,11 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from ..processing.layers import LAYERS
-from .osm import region_key
-
-
-GEOMETRIES = ("point", "line", "polygon")
+from ..processing.layers import GEOMETRIES, LAYERS
 
 
 @dataclass(frozen=True)
@@ -32,6 +28,13 @@ class Source:
     admin_tables: bool
     attribution: str | None
     license: str | None
+
+
+# 验证用于原始数据缓存和成果路径的来源或区域 ID。
+def region_key(value):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", value):
+        raise ValueError("区域 ID 须使用小写字母、数字、短横线或下划线")
+    return value
 
 
 # 可选文本配置按字段提示错误。

@@ -1,7 +1,8 @@
 """从 Geofabrik 目录或 OSM Planet 下载 PBF 数据。"""
 
-import re
 from dataclasses import dataclass
+
+from .catalog import region_key
 from .download import download_file
 
 
@@ -14,13 +15,6 @@ class Region:
     url: str
     parent: str | None = None
     country_code: str | None = None
-
-
-# 验证用于下载缓存和成果路径的区域 ID。
-def region_key(value):
-    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", value):
-        raise ValueError("区域 ID 须使用小写字母、数字、短横线或下划线")
-    return value
 
 
 # 只列出目录中有 PBF 下载项的区域。多国提取包按要素自身标签判断国家。

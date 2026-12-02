@@ -1,7 +1,9 @@
 """下载地理数据，并在完整校验后发布缓存。"""
 
+from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from urllib.parse import urlsplit
 
 
 # 缓存按数据源独立保存，下载或校验失败时保留旧文件。
@@ -32,3 +34,13 @@ def download_file(session, url, cache, timeout, validate, refresh=False):
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
+
+
+# 用数据源 ID 和请求 URL 隔离缓存，返回适合写入成果的来源地址。
+def download_source(session, settings, source, suffix, validate, *, refresh=False):
+    digest = sha256(source.url.encode("utf-8")).hexdigest()[:16]
+    cache = settings.cache_dir / "sources" / source.id / f"{digest}{suffix}"
+    path = download_file(session, source.url, cache, settings.timeout, validate, refresh)
+    parts = urlsplit(source.url)
+    source_url = parts._replace(netloc=parts.netloc.rsplit("@", 1)[-1], query="", fragment="").geturl()
+    return path, source_url

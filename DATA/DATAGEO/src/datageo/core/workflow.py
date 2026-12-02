@@ -1,18 +1,17 @@
-"""把 OSM 要素处理和成果写入串联成一次转换任务。"""
+"""调度 OSM 和 GeoJSON 的读取、转换与成果写入。"""
 
 import json
 import subprocess
 import sys
-from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from urllib.parse import urlsplit
 
 from ..processing.admin import ADMIN_LEVELS
-from ..processing.extract import extract_features
+from ..processing.geojson_features import collect_features
 from ..processing.levels import load_level_map
-from ..sources.download import download_file
-from ..sources.geojson import collect_features, read_geojson
+from ..processing.osm_features import extract_features
+from ..sources.download import download_source
+from ..sources.geojson import read_geojson
 from ..sources.osm import validate_pbf
 from .geojson import ATTRIBUTION, LICENSE_URL, export_run
 
@@ -79,12 +78,8 @@ def run_configured_source(session, settings, source, output, *, refresh=False):
     source_url = None
     if source.url:
         suffix = ".osm.pbf" if source.format == "osm-pbf" else ".geojson"
-        digest = sha256(source.url.encode("utf-8")).hexdigest()[:16]
-        cache = settings.cache_dir / "sources" / source.id / f"{digest}{suffix}"
         validate = validate_pbf if source.format == "osm-pbf" else read_geojson
-        path = download_file(session, source.url, cache, settings.timeout, validate, refresh)
-        parts = urlsplit(source.url)
-        source_url = parts._replace(netloc=parts.netloc.rsplit("@", 1)[-1], query="", fragment="").geturl()
+        path, source_url = download_source(session, settings, source, suffix, validate, refresh=refresh)
     if not path.is_file():
         raise FileNotFoundError(f"找不到数据源文件：{path}")
 
