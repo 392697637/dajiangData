@@ -66,18 +66,26 @@ DATAGEO/
 ├── README.md                      # 项目说明
 ├── pyproject.toml                 # 包配置、依赖声明与命令行入口
 ├── requirements.txt               # 运行依赖安装清单
-├── src/datageo/                    # 地理数据采集源码包
-│   ├── __init__.py                 # Python 包入口
-│   ├── main.py                     # 区域列表、在线采集和离线转换命令
-│   ├── config.py                   # 加载项目 .env 和系统环境变量
-│   └── core/
-│       ├── __init__.py             # 采集与转换子包
-│       ├── source.py               # 下载区域目录和 PBF 缓存
-│       ├── levels.py               # 识别区划级别与国家映射
-│       ├── layers.py               # 定义图层和 OSM 标签规则
-│       ├── extract.py              # 解析 OSM 对象和点线面几何
-│       ├── export.py               # 流式写入 GeoJSON 及运行清单
-│       └── database.py             # 创建 PostGIS 成果表并批量入库
+├── src/                           # Python 源码目录
+│   └── datageo/                   # 地理数据采集源码包
+│       ├── __init__.py            # Python 包标记
+│       ├── main.py                # 解析命令行参数并启动采集或转换
+│       ├── config.py              # 加载项目 .env 和系统环境变量
+│       ├── core/                  # 组织转换与成果写入流程
+│       │   ├── __init__.py        # 核心流程子包标记
+│       │   └── workflow.py        # 串联要素处理和存储，提供磁盘索引子进程入口
+│       ├── sources/               # 查询数据源并下载原始文件
+│       │   ├── __init__.py        # 数据源子包标记
+│       │   └── osm.py             # 读取 Geofabrik 目录，下载和缓存 OSM PBF
+│       ├── processing/            # 解析要素，筛选图层并生成空间几何
+│       │   ├── __init__.py        # 数据处理子包标记
+│       │   ├── extract.py         # 读取 OSM 对象并生成点、线、面
+│       │   ├── layers.py          # 定义建筑、道路、水系等图层的匹配规则
+│       │   └── levels.py          # 识别行政级别并应用国家映射
+│       └── storage/               # 保存转换成果
+│           ├── __init__.py        # 成果存储子包标记
+│           ├── geojson.py         # 流式写入 GeoJSON 及运行清单
+│           └── postgis.py        # 创建 PostGIS 成果表并批量入库
 ├── data/                           # 本地样例和下载数据
 │   ├── sample.osm                  # 包含行政区划和常用地理图层的合成样例
 │   └── cache/                      # 在线采集时创建的 PBF 缓存

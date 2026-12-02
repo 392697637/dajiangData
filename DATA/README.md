@@ -43,7 +43,8 @@ DATAGAODE/                  # 高德 POI 采集项目根目录
 - `requirements.txt` 可用于单独安装运行依赖，清单与 `pyproject.toml` 中声明的运行依赖一致。
 - `pyproject.toml` 将启动命令绑定到对应包的 `main:main`。高德的入口是 `datagaode.main:main`。
 - `config.py` 按系统环境变量、项目根目录的 `.env`、代码默认值的顺序取值。各项目分别维护自己的数据库连接、API Key 或数据源地址。
-- `main.py` 按参数调用 `core/` 中的业务代码。采集项目将处理后的结果写入项目配置的目标表或结果目录。同步项目按选定范围将数据库对象从源库同步到目标库。
+- `main.py` 按参数调用各项目的业务模块。DATAGEO 在 `core/` 组织转换流程，数据源、要素处理和成果存储分别位于同级的 `sources/`、`processing/` 和 `storage/`。[DATAGEO 目录说明](DATAGEO/README.md#4-目录说明与项目架构)
+- 采集项目将处理后的结果写入项目配置的目标表或结果目录。同步项目按选定范围将数据库对象从源库同步到目标库。
 
 ## 各项目介绍与使用
 
