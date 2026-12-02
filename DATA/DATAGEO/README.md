@@ -112,8 +112,8 @@ DATAGEO/
 │               └── __init__.py    # 土地利用图层的几何类型
 ├── data/                           # 本地样例和下载数据
 │   ├── sample.osm                  # 包含行政区划和常用地理图层的合成样例
-│   └── cache/                      # 在线采集时创建的 PBF 缓存
-├── output/                         # 自动创建的分层 GeoJSON 成果目录
+│   ├── cache/                      # 在线采集时创建的原始数据缓存
+│   └── output/                     # 自动创建的分层 GeoJSON 成果目录
 ├── logs/                           # 自动生成的每日运行日志
 └── tests/                          # 自动化测试
     └── test_workflow.py            # 图层转换、行政级别和下载缓存测试
@@ -121,13 +121,13 @@ DATAGEO/
 
 `main.py` 接收命令和清单，`sources/` 下载并读取原始数据，`core/workflow.py` 调度解析、转换和输出。`core/geojson.py` 按实际几何类型写文件，`storage/storage.py` 按清单选表。省、市、县的基础表定义集中在 `storage/admin/`。
 
-GeoJSON 模式在 `output/<地区>/<批次>/` 的 `point/`、`line/`、`polygon/` 目录下保存对应几何。行政区划文件按级别命名，如 `polygon/county.geojson`。其他文件按图层命名，如 `polygon/building.geojson`、`line/road.geojson`。`manifest.json` 记录所选图层、输出文件及要素条数。批次目录在处理成功后发布。
+`fetch` 和 `convert` 导出的 GeoJSON 保存在 `data/output/<地区>/<批次>/` 的 `point/`、`line/`、`polygon/` 目录下。行政区划文件按级别命名，如 `polygon/county.geojson`。其他文件按图层命名，如 `polygon/building.geojson`、`line/road.geojson`。`manifest.json` 记录所选图层、输出文件及要素条数。批次目录在处理成功后发布。
 
 命令进度、成果位置或入库条数、失败原因写入 `logs/datageo_YYYYMMDD.log`。坐标模块支持用 PostGIS 按目标 SRID 重投影。当前采集成果使用 WGS 84（EPSG:4326）。[PostGIS ST_Transform 文档](https://postgis.net/docs/ST_Transform.html)
 
 `run --save-to-db` 默认以图层名为表名，也可按点、线、面指定不同表。每张表保存 `source_id`、`feature_id`、`region`、`geometry_type`、`layer`、`geom` 和 `properties` 等字段。首次写入时自动建表和空间索引。重复运行会更新同一来源、地区、几何类别、图层和编号的记录。同一来源的各目标表使用一个事务。原 `fetch` 和 `convert` 命令的 `--save-to-db` 写入 `datageo.features`。
 
-`run` 导出的目录为 `output/<来源>/<地区>/<批次>/<几何类型>/`，每批的 `manifest.json` 记录来源和各文件条数。GeoJSON 适配器按实际几何区分点、线、面，拆分混合几何集合，统一为二维 WGS 84，经度在前。来源署名和许可可填写在清单里。某个来源失败时，命令继续处理其余来源，并在结束时返回退出码 `1`。
+`run` 导出的目录为 `data/output/<来源>/<地区>/<批次>/<几何类型>/`，每批的 `manifest.json` 记录来源和各文件条数。GeoJSON 适配器按实际几何区分点、线、面，拆分混合几何集合，统一为二维 WGS 84，经度在前。来源署名和许可可填写在清单里。某个来源失败时，命令继续处理其余来源，并在结束时返回退出码 `1`。
 
 ### 多源采集清单
 
@@ -158,7 +158,7 @@ GeoJSON 模式在 `output/<地区>/<批次>/` 的 `point/`、`line/`、`polygon/
 | 配置项 | 用途 |
 |---|---|
 | `DATAGEO_CACHE_DIR` | PBF 和 GeoJSON 原始数据缓存目录，默认 `data/cache` |
-| `DATAGEO_OUTPUT_DIR` | GeoJSON 输出目录，默认 `output` |
+| `DATAGEO_OUTPUT_DIR` | GeoJSON 输出目录，默认 `data/output` |
 | `DATAGEO_INDEX_URL` | Geofabrik 区域目录地址 |
 | `DATAGEO_PLANET_URL` | 全球 Planet PBF 地址 |
 | `DATAGEO_TIMEOUT` | 连接和读取超时配置 |

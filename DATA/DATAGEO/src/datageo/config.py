@@ -61,7 +61,7 @@ def load_settings(save_to_db=False, database_schema=None):
 
     return Settings(
         cache_dir=PROJECT_ROOT / os.getenv("DATAGEO_CACHE_DIR", local.get("DATAGEO_CACHE_DIR") or "data/cache"),
-        output_dir=PROJECT_ROOT / os.getenv("DATAGEO_OUTPUT_DIR", local.get("DATAGEO_OUTPUT_DIR") or "output"),
+        output_dir=PROJECT_ROOT / os.getenv("DATAGEO_OUTPUT_DIR", local.get("DATAGEO_OUTPUT_DIR") or "data/output"),
         index_url=os.getenv("DATAGEO_INDEX_URL", local.get("DATAGEO_INDEX_URL") or
                             "https://download.geofabrik.de/index-v1-nogeom.json"),
         planet_url=os.getenv("DATAGEO_PLANET_URL", local.get("DATAGEO_PLANET_URL") or

@@ -110,7 +110,7 @@ DATAGAODE/                  # 高德 POI 采集项目根目录
 
 #### 成果
 
-默认导出 GeoJSON，按来源、地区和几何类型存放。使用 `run --save-to-db` 时，按清单写入该图层或几何类型对应的 PostGIS 表。数据库连接从项目 `.env` 读取。
+默认导出 GeoJSON 到 `DATAGEO/data/output/`，按来源、地区和几何类型存放。使用 `run --save-to-db` 时，按清单写入该图层或几何类型对应的 PostGIS 表。数据库连接从项目 `.env` 读取。
 
 ### 数据库同步
 
