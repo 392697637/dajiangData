@@ -107,8 +107,11 @@ def _write_common_layers(obj, factory, writer, layers, categories):
 
 # 按所选图层筛选 OSM 对象，并为有面数据的图层组装关系和闭合路径。
 def _make_processor(path, location_index, layers, categories):
-    processor = osmium.FileProcessor(path).with_locations(location_index)
     keys, area_keys = layer_keys(layers, categories)
+    if not keys and "admin" not in layers:
+        return ()
+
+    processor = osmium.FileProcessor(path).with_locations(location_index)
     if "admin" in layers:
         if not keys:
             return processor.with_areas(osmium.filter.TagFilter(("boundary", "administrative"))).with_filter(

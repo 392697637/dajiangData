@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "datageo"
 version = "0.1.0"
-description = "全球 OpenStreetMap 行政区划 GeoJSON 采集与转换"
+description = "OpenStreetMap 公开地理数据采集与 GeoJSON 转换"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

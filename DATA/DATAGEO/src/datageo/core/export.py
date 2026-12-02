@@ -13,7 +13,7 @@ LICENSE_URL = "https://opendatacommons.org/licenses/odbl/1-0/"
 
 
 class LayerWriter:
-    """为每种几何和级别保持一个写入流。"""
+    """为每个 GeoJSON 文件保持一个写入流。"""
 
     # 在同一运行中复用各图层的文件句柄和计数。
     def __init__(self, folder, stack):
@@ -22,9 +22,10 @@ class LayerWriter:
         self.streams = {}
         self.counts = {}
 
-    # 按 geometry/level.geojson 路径输出，并保持合法的 FeatureCollection。
-    def add(self, category, level, feature):
-        key = f"{category}/{level}.geojson"
+    # 按几何类型和图层名称输出，并保持合法的 FeatureCollection。
+    def add(self, category, layer, feature):
+        record = json.dumps(feature, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+        key = f"{category}/{layer}.geojson"
         if key not in self.streams:
             path = self.folder / key
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -36,7 +37,7 @@ class LayerWriter:
         stream = self.streams[key]
         if self.counts[key]:
             stream.write(",\n")
-        stream.write(json.dumps(feature, ensure_ascii=False, allow_nan=False, separators=(",", ":")))
+        stream.write(record)
         self.counts[key] += 1
 
     # 成功处理数据后闭合所有 GeoJSON 集合。

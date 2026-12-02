@@ -76,6 +76,16 @@ def test_convert_selected_layers(tmp_path):
     assert manifest["files"] == {"polygon/county.geojson": 1, "polygon/building.geojson": 2}
 
 
+# 没有匹配的几何类型时，只记录空的成果清单。
+def test_convert_layer_without_selected_geometry(tmp_path):
+    args = ["convert", "--input", str(SAMPLE), "--region", "sample", "--layer", "road",
+            "--geometry", "point", "--output", str(tmp_path)]
+    assert main(args) == 0
+    run, = (tmp_path / "sample").iterdir()
+    manifest = json.loads((run / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["files"] == {}
+
+
 # 行政级别保留原始数字，并允许按国家补充名称。
 def test_levels_keep_native_codes_and_allow_country_mappings(tmp_path):
     file = tmp_path / "level-map.json"
