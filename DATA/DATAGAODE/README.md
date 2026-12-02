@@ -17,7 +17,7 @@ pip install -r requirements.txt
 
 ## 采集 POI
 
-进入本目录后按需要运行以下命令。区域和矩形参数二选一。
+进入本目录后按需要运行以下命令。省略 `--action` 时默认采集 POI。
 
 ```powershell
 # 郑州市的学校
@@ -40,6 +40,10 @@ python main.py --action poidata --lat-min 34.70 --lat-max 34.78 --lng-min 113.56
 ```
 
 按区域采集时，程序读取边界范围并分块搜索，再按返回的行政区信息筛选、按高德 POI ID 去重。区县优先用行政代码匹配，返回记录缺少行政代码时用区县名称匹配。省、市、区县默认网格大小分别为 200000、100000、50000 米，可通过 `--grid-size` 调整。用 `all` 或 `全部` 清除关键词条件后，仍按 `AMAP_CONFIG["poi_types"]` 中的分类代码查询。
+
+- `--region` 填写行政区名称，可配合 `--grid-size` 设置网格边长，单位为米。
+- `--lat-min`、`--lat-max`、`--lng-min`、`--lng-max` 指定经纬度矩形，四项须填全，与 `--region` 二选一。
+- `--keywords` 填写关键词，如 `学校`。
 
 ## 查询和保存 POI 类型
 
@@ -86,11 +90,13 @@ $env:GAODE_API_KEY="你的高德 Web 服务 Key"
 | 按行政区采集全部配置类型 | `gis_poi_gd_<行政代码>`，例如 `gis_poi_gd_371502` |
 | 保存类型列表 | 配置中的 `type_table`，默认 `gis_poi_type_gd` |
 
+POI 默认入库，保存名称、分类、地址、经纬度、空间点位（`geom`）、原始接口数据（`raw_data`）和采集信息（`metadata`）。类型表保存分类编码、名称、上级编码和层级。
+
 采集到数据并入库时，程序删除并重建目标表。同一行政区的不同关键词使用同一张 `_keywords` 表。保存类型列表也会重建类型表。
 
 ## 日志和限流
 
-终端显示各网格采集数量、去重后的总数、耗时和入库表。运行日志写入本项目的 `logs/crawler_YYYYMMDD.log`。默认请求间隔为 0.2 秒，遇到 `CUQPS_HAS_EXCEEDED_THE_LIMIT` 时按递增间隔等待，并记录限流情况。
+终端显示各网格采集数量、去重后的总数、耗时和入库表。运行日志写入本项目的 `logs/crawler_YYYYMMDD.log`。请求默认超时为 30 秒，间隔为 0.2 秒。遇到 `CUQPS_HAS_EXCEEDED_THE_LIMIT` 时按递增间隔等待，并记录限流情况。
 
 ## 文件入口
 
