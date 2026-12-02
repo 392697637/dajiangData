@@ -16,8 +16,8 @@ OUTPUT_DIR = ROOT_DIR / "output"
 _local_settings = dotenv_values(ROOT_DIR / ".env", encoding="utf-8-sig", interpolate=False)
 
 
+# 按系统环境变量、项目 .env、调用方默认值的优先级返回配置。
 def _setting(name: str, default: str = "") -> str:
-    """按系统环境变量、项目 .env、调用方默认值的优先级返回配置。"""
     local_value = _local_settings.get(name)
     return os.getenv(name, default if local_value is None else local_value)
 

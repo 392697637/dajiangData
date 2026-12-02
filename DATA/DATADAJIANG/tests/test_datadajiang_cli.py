@@ -4,8 +4,8 @@ import subprocess
 import sys
 
 
+# 验证帮助命令正常退出，并显示用法和行政区参数。
 def test_cli_help():
-    """验证帮助命令正常退出，并显示用法和行政区参数。"""
     result = subprocess.run(
         [sys.executable, "-m", "datadajiang.main", "--help"],
         check=True,

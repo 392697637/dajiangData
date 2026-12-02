@@ -38,8 +38,8 @@ _FEATURE_FIELDS = (
 )
 
 
+# 按省、市顺序读取边界，兼容缺少附加区划字段的历史表。
 def find_region(connection, region_name):
-    """按省、市顺序读取边界，兼容缺少附加区划字段的历史表。"""
     region_tables = (
         ("jc_sheng", "shengname", "shengcode", "province", 200),
         ("jc_shi", "shiname", "shicode", "city", 100),
@@ -85,8 +85,8 @@ def find_region(connection, region_name):
     return None
 
 
+# 使用传入事务的游标重建目标表、GiST 空间索引和字段注释。
 def _create_table(cursor, table_name):
-    """使用传入事务的游标重建目标表、GiST 空间索引和字段注释。"""
     table = sql.Identifier(table_name)
     cursor.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(table))
     cursor.execute(
@@ -139,8 +139,8 @@ def _create_table(cursor, table_name):
         )
 
 
+# 将 GeoJSON 要素属性、行政区信息及几何转换为一行入库数据。
 def _feature_row(feature, region_info):
-    """将 GeoJSON 要素属性、行政区信息及几何转换为一行入库数据。"""
     properties = feature.get("properties") or {}
     geometry = feature.get("geometry") or {}
     # 目标 geom 列存储多面。点要素保留属性，空间列留空。
@@ -154,8 +154,8 @@ def _feature_row(feature, region_info):
     )
 
 
+# 在同一事务内重建目标表、创建索引并写入全部记录。
 def replace_flyzones(connection, table_name, features, region_info):
-    """在同一事务内重建目标表、创建索引并写入全部记录。"""
     rows = [_feature_row(feature, region_info) for feature in features]
     # 空批次直接返回，保留已有的目标表数据。
     if not rows:

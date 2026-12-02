@@ -20,12 +20,10 @@ except Exception:
     DJI_CONFIG = {}
 
 
+# 从配置映射中获取 key 的描述。
+#
+# 支持 int 或 str 类型的键查询，避免配置字典键类型不一致的问题。
 def _get_description(mapping, key):
-    """
-    从配置映射中获取 key 的描述。
-
-    支持 int 或 str 类型的键查询，避免配置字典键类型不一致的问题。
-    """
     if not isinstance(mapping, dict):
         return None
     if key in mapping:
@@ -36,41 +34,37 @@ def _get_description(mapping, key):
     return mapping.get(str_key)
 
 
+# 角度转弧度
+#
+# 将角度值转换为弧度值，用于三角函数计算。
+#
+# Args:
+#     deg (float): 角度值
+#
+# Returns:
+#     float: 弧度值
+#
+# Example:
+#     >>> deg2rad(180)
+#     3.141592653589793
 def deg2rad(deg):
-    """
-    角度转弧度
-
-    将角度值转换为弧度值，用于三角函数计算。
-
-    Args:
-        deg (float): 角度值
-
-    Returns:
-        float: 弧度值
-
-    Example:
-        >>> deg2rad(180)
-        3.141592653589793
-    """
     return deg * (math.pi / 180.0)
 
 
+# 生成网格中心点坐标
+#
+# 将指定矩形区域按网格大小分块，返回每个网格的中心点。
+#
+# Args:
+#     lat_min (float): 最小纬度
+#     lat_max (float): 最大纬度
+#     lng_min (float): 最小经度
+#     lng_max (float): 最大经度
+#     grid_size_m (float): 网格边长（米）
+#
+# Returns:
+#     list: [(lat, lng, index), ...]
 def generate_grid_points(lat_min, lat_max, lng_min, lng_max, grid_size_m):
-    """
-    生成网格中心点坐标
-
-    将指定矩形区域按网格大小分块，返回每个网格的中心点。
-
-    Args:
-        lat_min (float): 最小纬度
-        lat_max (float): 最大纬度
-        lng_min (float): 最小经度
-        lng_max (float): 最大经度
-        grid_size_m (float): 网格边长（米）
-
-    Returns:
-        list: [(lat, lng, index), ...]
-    """
     if not math.isfinite(grid_size_m) or grid_size_m <= 0:
         raise ValueError("网格边长必须是大于 0 的有限值")
     if not (-90 <= lat_min <= lat_max <= 90 and -180 <= lng_min <= lng_max <= 180):
@@ -112,33 +106,27 @@ def generate_grid_points(lat_min, lat_max, lng_min, lng_max, grid_size_m):
     return points
 
 
+# 将矩形边界转换为天地图 mapBound 格式
+#
+# Returns:
+#     str: "minx,miny,maxx,maxy"
 def bounds_to_map_bound(lng_min, lat_min, lng_max, lat_max):
-    """
-    将矩形边界转换为天地图 mapBound 格式
-
-    Returns:
-        str: "minx,miny,maxx,maxy"
-    """
     return "{},{},{},{}".format(lng_min, lat_min, lng_max, lat_max)
 
 
+# 将矩形边界转换为高德多边形搜索参数（左上|右下）
+#
+# Returns:
+#     str: "ltlng,ltlat|rblng,rblat"
 def bounds_to_amap_polygon(lng_min, lat_min, lng_max, lat_max):
-    """
-    将矩形边界转换为高德多边形搜索参数（左上|右下）
-
-    Returns:
-        str: "ltlng,ltlat|rblng,rblat"
-    """
     return "{},{}|{},{}".format(lng_min, lat_max, lng_max, lat_min)
 
 
+# 将矩形边界转换为天地图多边形搜索参数（闭合坐标串）
+#
+# Returns:
+#     str: "x1,y1,x2,y2,...,x1,y1"
 def bounds_to_tianditu_polygon(lng_min, lat_min, lng_max, lat_max):
-    """
-    将矩形边界转换为天地图多边形搜索参数（闭合坐标串）
-
-    Returns:
-        str: "x1,y1,x2,y2,...,x1,y1"
-    """
     coords = [
         (lng_min, lat_max),
         (lng_max, lat_max),
@@ -149,33 +137,31 @@ def bounds_to_tianditu_polygon(lng_min, lat_min, lng_max, lat_max):
     return ",".join("{},{}".format(lng, lat) for lng, lat in coords)
 
 
+# 将中心点和半径转换为矩形区域
+#
+# 根据给定的中心点坐标和搜索半径，计算出一个矩形区域的边界坐标。
+# 该矩形区域用于DJI禁飞区API的矩形查询参数。
+#
+# 计算原理:
+# - 地球表面1度纬度约等于111公里
+# - 经度的距离随纬度变化，需要乘以cos(lat)进行修正
+#
+# Args:
+#     lat (float): 中心点纬度
+#     lng (float): 中心点经度
+#     radius_m (float): 搜索半径（米）
+#
+# Returns:
+#     tuple: (ltlat, ltlng, rblat, rblng)
+#         - ltlat: 左上角纬度
+#         - ltlng: 左上角经度
+#         - rblat: 右下角纬度
+#         - rblng: 右下角经度
+#
+# Example:
+#     >>> latlng_to_rectangle(34.72, 113.62, 50000)
+#     (35.17045045, 112.87665583, 34.26954955, 114.36334417)
 def latlng_to_rectangle(lat, lng, radius_m):
-    """
-    将中心点和半径转换为矩形区域
-
-    根据给定的中心点坐标和搜索半径，计算出一个矩形区域的边界坐标。
-    该矩形区域用于DJI禁飞区API的矩形查询参数。
-
-    计算原理:
-    - 地球表面1度纬度约等于111公里
-    - 经度的距离随纬度变化，需要乘以cos(lat)进行修正
-
-    Args:
-        lat (float): 中心点纬度
-        lng (float): 中心点经度
-        radius_m (float): 搜索半径（米）
-
-    Returns:
-        tuple: (ltlat, ltlng, rblat, rblng)
-            - ltlat: 左上角纬度
-            - ltlng: 左上角经度
-            - rblat: 右下角纬度
-            - rblng: 右下角经度
-
-    Example:
-        >>> latlng_to_rectangle(34.72, 113.62, 50000)
-        (35.17045045, 112.87665583, 34.26954955, 114.36334417)
-    """
     radius_km = radius_m / 1000.0
 
     # 计算纬度方向的增量（1度 ≈ 111公里）
@@ -193,28 +179,26 @@ def latlng_to_rectangle(lat, lng, radius_m):
     return (ltlat, ltlng, rblat, rblng)
 
 
+# 将圆形转换为近似多边形
+#
+# 将给定中心点和半径的圆形转换为一个36边的正多边形，用于GeoJSON输出。
+# GeoJSON标准不支持圆形类型，因此需要转换为多边形。
+#
+# Args:
+#     lat (float): 中心点纬度
+#     lng (float): 中心点经度
+#     radius_m (float): 半径（米）
+#
+# Returns:
+#     dict: GeoJSON Polygon格式的几何对象
+#
+# Example:
+#     >>> circle_to_polygon(34.72, 113.62, 1000)
+#     {
+#         "type": "Polygon",
+#         "coordinates": [[[113.629, 34.72], ...]]
+#     }
 def circle_to_polygon(lat, lng, radius_m):
-    """
-    将圆形转换为近似多边形
-
-    将给定中心点和半径的圆形转换为一个36边的正多边形，用于GeoJSON输出。
-    GeoJSON标准不支持圆形类型，因此需要转换为多边形。
-
-    Args:
-        lat (float): 中心点纬度
-        lng (float): 中心点经度
-        radius_m (float): 半径（米）
-
-    Returns:
-        dict: GeoJSON Polygon格式的几何对象
-
-    Example:
-        >>> circle_to_polygon(34.72, 113.62, 1000)
-        {
-            "type": "Polygon",
-            "coordinates": [[[113.629, 34.72], ...]]
-        }
-    """
     # 存储多边形顶点
     points = []
 
@@ -245,32 +229,30 @@ def circle_to_polygon(lat, lng, radius_m):
     return {"type": "Polygon", "coordinates": [points]}
 
 
+# 根据shape类型创建GeoJSON geometry
+#
+# 根据DJI API返回的区域数据，创建对应的GeoJSON几何对象。
+# 支持三种几何类型：多边形、圆形（转换为多边形）、点。
+#
+# API返回数据格式说明（根据实际返回数据）:
+# {
+#     "area_id": 1791,
+#     "name": "Xinzheng Airport",
+#     "type": 10,
+#     "shape": 2,           // 0:点, 1:多边形, 2:圆形
+#     "lat": 34.520638,
+#     "lng": 113.841789,
+#     "radius": 6000,       // 半径（米）
+#     "polygon_points": null,
+#     "sub_areas": [...]    // 子区域数组（可能包含多个多边形）
+# }
+#
+# Args:
+#     item (dict): DJI API返回的区域数据项
+#
+# Returns:
+#     dict or None: GeoJSON几何对象，如果无法解析则返回None
 def create_geometry(item):
-    """
-    根据shape类型创建GeoJSON geometry
-
-    根据DJI API返回的区域数据，创建对应的GeoJSON几何对象。
-    支持三种几何类型：多边形、圆形（转换为多边形）、点。
-
-    API返回数据格式说明（根据实际返回数据）:
-    {
-        "area_id": 1791,
-        "name": "Xinzheng Airport",
-        "type": 10,
-        "shape": 2,           // 0:点, 1:多边形, 2:圆形
-        "lat": 34.520638,
-        "lng": 113.841789,
-        "radius": 6000,       // 半径（米）
-        "polygon_points": null,
-        "sub_areas": [...]    // 子区域数组（可能包含多个多边形）
-    }
-
-    Args:
-        item (dict): DJI API返回的区域数据项
-
-    Returns:
-        dict or None: GeoJSON几何对象，如果无法解析则返回None
-    """
     # 获取形状类型（0:点, 1:多边形, 2:圆形）
     shape_type = item.get("shape", 2)
 
@@ -325,31 +307,29 @@ def create_geometry(item):
     return None
 
 
+# 解析DJI禁飞区API响应数据
+#
+# 将DJI API返回的原始数据转换为GeoJSON格式的features列表。
+#
+# API响应格式:
+# {
+#     "code": 0,
+#     "message": {"chinese": "成功", "english": "OK"},
+#     "data": {
+#         "areas": [...],  // 禁飞区数组
+#         "country": "CN",
+#         "lat": 34.523725,
+#         "lng": 113.80879,
+#         "radius": 28406
+#     }
+# }
+#
+# Args:
+#     data (dict): DJI API返回的原始数据
+#
+# Returns:
+#     list: GeoJSON features列表
 def parse_dji_response(data):
-    """
-    解析DJI禁飞区API响应数据
-
-    将DJI API返回的原始数据转换为GeoJSON格式的features列表。
-
-    API响应格式:
-    {
-        "code": 0,
-        "message": {"chinese": "成功", "english": "OK"},
-        "data": {
-            "areas": [...],  // 禁飞区数组
-            "country": "CN",
-            "lat": 34.523725,
-            "lng": 113.80879,
-            "radius": 28406
-        }
-    }
-
-    Args:
-        data (dict): DJI API返回的原始数据
-
-    Returns:
-        list: GeoJSON features列表
-    """
     features = []
 
     if not isinstance(data, dict):

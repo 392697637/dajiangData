@@ -10,15 +10,13 @@ except ImportError:
 class BaseCrawler:
     """持有采集配置，为子类提供网络请求、结果输出和数据库连接能力。"""
 
+    # 初始化爬虫基类
+    #
+    # Args:
+    #     config (dict): 爬虫配置字典，应包含以下关键字:
+    #         - timeout: 请求超时时间（可选，默认30秒）
+    #         - output_dir: 输出目录（可选，默认'output'）
     def __init__(self, config):
-        """
-        初始化爬虫基类
-
-        Args:
-            config (dict): 爬虫配置字典，应包含以下关键字:
-                - timeout: 请求超时时间（可选，默认30秒）
-                - output_dir: 输出目录（可选，默认'output'）
-        """
         # 保存配置
         self.config = config
 
@@ -33,26 +31,24 @@ class BaseCrawler:
         self.db_table = config.get("db_table")
         self.db_config = config.get("db_config", {})
 
+    # 发送HTTP请求（私有方法）
+    #
+    # 封装requests库，提供统一的请求接口和错误处理。
+    #
+    # Args:
+    #     url (str): 请求URL
+    #     method (str): 请求方法，支持'GET'和'POST'（默认'GET'）
+    #     params (dict): URL参数（查询字符串）
+    #     headers (dict): 请求头
+    #     data (dict): 请求体数据（POST时使用）
+    #
+    # Returns:
+    #     requests.Response: 响应对象
+    #
+    # Raises:
+    #     ValueError: 不支持的请求方法
+    #     Exception: 请求失败时抛出异常
     def _make_request(self, url, method="GET", params=None, headers=None, data=None):
-        """
-        发送HTTP请求（私有方法）
-
-        封装requests库，提供统一的请求接口和错误处理。
-
-        Args:
-            url (str): 请求URL
-            method (str): 请求方法，支持'GET'和'POST'（默认'GET'）
-            params (dict): URL参数（查询字符串）
-            headers (dict): 请求头
-            data (dict): 请求体数据（POST时使用）
-
-        Returns:
-            requests.Response: 响应对象
-
-        Raises:
-            ValueError: 不支持的请求方法
-            Exception: 请求失败时抛出异常
-        """
         try:
             # 根据请求方法选择对应的requests方法
             if method.upper() == "GET":
@@ -121,17 +117,15 @@ class BaseCrawler:
         except requests.exceptions.RequestException as e:
             raise RuntimeError(f"请求失败：{e}") from e
 
+    # 保存JSON数据到文件（私有方法）
+    #
+    # Args:
+    #     data (dict or list): 要保存的JSON数据
+    #     filename (str): 输出文件名（不含路径）
+    #
+    # Returns:
+    #     str: 输出文件的完整路径
     def _save_json(self, data, filename):
-        """
-        保存JSON数据到文件（私有方法）
-
-        Args:
-            data (dict or list): 要保存的JSON数据
-            filename (str): 输出文件名（不含路径）
-
-        Returns:
-            str: 输出文件的完整路径
-        """
         # 确保输出目录存在
         os.makedirs(self.output_dir, exist_ok=True)
 
@@ -144,8 +138,8 @@ class BaseCrawler:
 
         return filepath
 
+    # 创建PostgreSQL连接。
     def _get_db_connection(self):
-        """创建PostgreSQL连接。"""
         if psycopg2 is None:
             raise RuntimeError(
                 "缺少psycopg2-binary依赖，请先执行 python -m pip install -e ."
@@ -158,8 +152,8 @@ class BaseCrawler:
             password=self.db_config.get("password"),
         )
 
+    # 在执行爬取前验证数据库可用；失败时阻止后续任务。
     def ensure_db_connection(self):
-        """在执行爬取前验证数据库可用；失败时阻止后续任务。"""
         conn = None
         try:
             conn = self._get_db_connection()
@@ -171,19 +165,17 @@ class BaseCrawler:
             if conn is not None:
                 conn.close()
 
+    # 爬取数据（抽象方法，子类必须实现）
+    #
+    # 子类应重写此方法实现具体的爬取逻辑。
+    #
+    # Args:
+    #     **kwargs: 爬取参数（如坐标、半径等）
+    #
+    # Returns:
+    #     爬取结果（具体类型由子类定义）
+    #
+    # Raises:
+    #     NotImplementedError: 如果子类未实现此方法
     def crawl(self, **kwargs):
-        """
-        爬取数据（抽象方法，子类必须实现）
-
-        子类应重写此方法实现具体的爬取逻辑。
-
-        Args:
-            **kwargs: 爬取参数（如坐标、半径等）
-
-        Returns:
-            爬取结果（具体类型由子类定义）
-
-        Raises:
-            NotImplementedError: 如果子类未实现此方法
-        """
         raise NotImplementedError("子类必须实现crawl方法")

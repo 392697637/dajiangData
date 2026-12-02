@@ -8,8 +8,8 @@ from .config import DJI_CONFIG, LOG_DIR
 from .core.crawler import DJIFlySafeCrawler
 
 
+# 配置按日期命名的采集日志，并返回本项目的记录器。
 def setup_logging():
-    """配置按日期命名的采集日志，并返回本项目的记录器。"""
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     logger = logging.getLogger('DATADAJIANG')
     logger.setLevel(logging.INFO)
@@ -23,8 +23,8 @@ def setup_logging():
     return logger
 
 
+# 定义单点查询、区域分块、无人机型号与入库开关的命令行参数。
 def build_parser():
-    """定义单点查询、区域分块、无人机型号与入库开关的命令行参数。"""
     parser = argparse.ArgumentParser(description='大疆禁飞区数据采集')
     parser.add_argument('--region', help='区域名称，如河南省、郑州市、中国')
     parser.add_argument('--grid-size', type=float, default=1000, help='区域网格边长，单位千米，默认1000')
@@ -41,8 +41,8 @@ def build_parser():
     return parser
 
 
+# 校验命令行参数并启动采集，成功返回 0，采集异常返回 1。
 def main(argv=None):
-    """校验命令行参数并启动采集，成功返回 0，采集异常返回 1。"""
     parser = build_parser()
     args = parser.parse_args(argv)
     # 区域模式按行政区分块，单点模式按中心和半径查询。入库开关用于区域模式。

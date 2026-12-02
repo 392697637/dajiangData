@@ -13,8 +13,8 @@ from datadajiang.core.crawler import DJIFlySafeCrawler
 from datadajiang.core.geo import generate_grid_points
 
 
+# 验证单点查询收到空列表时正常结束，且数据库连接调用次数为零。
 def test_point_query_accepts_empty_result_without_database(monkeypatch, capsys):
-    """验证单点查询收到空列表时正常结束，且数据库连接调用次数为零。"""
     connection = Mock(side_effect=AssertionError("单点查询不连接数据库"))
     response = SimpleNamespace(json=lambda: {"code": 0, "data": {"areas": []}})
     monkeypatch.setattr(cli, "setup_logging", lambda: logging.getLogger("datadajiang.test"))
@@ -26,15 +26,15 @@ def test_point_query_accepts_empty_result_without_database(monkeypatch, capsys):
     connection.assert_not_called()
 
 
+# 验证区域只分到一个网格时，查询点位于区域中心。
 def test_small_region_uses_the_center_of_its_only_grid():
-    """验证区域只分到一个网格时，查询点位于区域中心。"""
     points = generate_grid_points(34, 35, 113, 114, 1_000_000)
 
     assert points == [(34.5, 113.5, 1)]
 
 
+# 验证只采集时可直接使用区域预设，并保留编号为 0 的去重结果。
 def test_read_only_region_uses_preset_and_keeps_zero_area_id(monkeypatch):
-    """验证只采集时可直接使用区域预设，并保留编号为 0 的去重结果。"""
     config = {**DJI_CONFIG, "save_to_db": False}
     crawler = DJIFlySafeCrawler(config)
     response = SimpleNamespace(
@@ -55,8 +55,8 @@ def test_read_only_region_uses_preset_and_keeps_zero_area_id(monkeypatch):
     connection.assert_not_called()
 
 
+# 验证任一网格查询失败时，批次退出并跳过目标表写入。
 def test_failed_grid_prevents_saving_valid_features_from_other_grids(monkeypatch):
-    """验证任一网格查询失败时，批次退出并跳过目标表写入。"""
     crawler = DJIFlySafeCrawler(deepcopy(DJI_CONFIG))
     monkeypatch.setattr(crawler, "_get_region", Mock(return_value=DJI_CONFIG["region_config"]["china"]))
     failure = SimpleNamespace(json=lambda: {"code": 100, "message": "测试接口错误"})
