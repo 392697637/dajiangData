@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dbsync"
+version = "0.1.0"
+description = "PostgreSQL 数据库同步"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["psycopg2-binary>=2.9.9", "python-dotenv>=1.0"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+dbsync = "dbsync.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

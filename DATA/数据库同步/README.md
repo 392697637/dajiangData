@@ -4,64 +4,21 @@
 
 ## 功能概览
 
-数据库同步用于将源库：
-
-```text
-192.168.110.6 / ktd_lx_2026gis
-```
-
-同步到目标库：
-
-```text
-192.168.110.15 / ktd_lx_2026gis
-```
-
-支持三类对象独立同步：
-
-| 类型 | 配置项 | 说明 |
-|------|--------|------|
-| 表 | `SYNC_TABLES` | 同步表结构和数据 |
-| 函数 | `SYNC_FUNCTIONS` | 单独同步 PostgreSQL 函数 |
-| 视图 | `SYNC_VIEWS` | 单独同步普通视图 |
+可按配置在源库与目标库之间同步表结构和数据、函数定义和视图定义。支持按 Schema 或对象名称缩小范围，并在同步前列出对象清单。
 
 ## 文件说明
 
 | 文件 | 说明 |
 |------|------|
-| [datasettings.py](datasettings.py) | 配置数据库连接和同步对象 |
-| [maindata.py](maindata.py) | 数据库同步的命令行入口 |
-| [dbsync.py](dbsync.py) | 表、函数和视图的同步逻辑 |
+| [config.py](src/dbsync/config.py) | 配置数据库连接和同步对象 |
+| [main.py](src/dbsync/main.py) | 数据库同步的命令行入口 |
+| [core/dbsync.py](src/dbsync/core/dbsync.py) | 表、函数和视图的同步逻辑 |
 
 ## 配置说明
 
 ### 数据库连接
 
-在 `DATA/数据库同步/datasettings.py` 中配置源库和目标库：
-
-```python
-SOURCE_DB = {
-    "host": "192.168.110.6",
-    "port": 5432,
-    "database": "ktd_lx_2026gis",
-    "user": "zhuoyi",
-    "password": "******",
-}
-
-TARGET_DB = {
-    "host": "192.168.110.15",
-    "port": 5432,
-    "database": "ktd_lx_2026gis",
-    "user": "zhuoyi",
-    "password": "******",
-}
-```
-
-也可以通过环境变量覆盖连接信息，例如：
-
-```powershell
-$env:SYNC_SOURCE_HOST="192.168.110.6"
-$env:SYNC_TARGET_HOST="192.168.110.15"
-```
+在此项目根目录创建文件 `.env`，每行使用 `变量名=值` 格式。源库使用 SYNC_SOURCE_HOST、SYNC_SOURCE_PORT、SYNC_SOURCE_DB、SYNC_SOURCE_USER 和 SYNC_SOURCE_PASSWORD。目标库使用对应的 SYNC_TARGET_* 变量。系统环境变量优先于文件中的同名值。
 
 ### Schema 配置
 
@@ -159,11 +116,11 @@ CREATE VIEW ...
 表 -> 函数 -> 视图
 ```
 
-`python -m DATA.数据库同步.maindata --only all` 会按这个顺序执行。
+`dbsync --only all` 会按这个顺序执行。
 
 ## 传输日志
 
-每次执行 `DATA/数据库同步/maindata.py` 都会写入传输日志：
+每次执行 `DATA/数据库同步/src/dbsync/main.py` 都会写入传输日志：
 
 ```text
 DATA/数据库同步/logs/dbsync_YYYYMMDD.log
@@ -185,64 +142,67 @@ DATA/数据库同步/logs/dbsync_YYYYMMDD.log
 
 ## 命令示例
 
-从仓库根目录运行以下命令。
+进入本项目目录，安装项目后使用以下命令。
 
 ### 查看同步对象
 
 ```powershell
-python -m DATA.数据库同步.maindata --list-tables
-python -m DATA.数据库同步.maindata --list-functions
-python -m DATA.数据库同步.maindata --list-views
+dbsync --list-tables
+dbsync --list-functions
+dbsync --list-views
 ```
 
 ### 同步全部对象
 
 ```powershell
-python -m DATA.数据库同步.maindata --only all
+dbsync --only all
 ```
 
 ### 只同步表
 
 ```powershell
-python -m DATA.数据库同步.maindata --only tables
+dbsync --only tables
 ```
 
 ### 只同步函数
 
 ```powershell
-python -m DATA.数据库同步.maindata --only functions
+dbsync --only functions
 ```
 
 ### 只同步视图
 
 ```powershell
-python -m DATA.数据库同步.maindata --only views
+dbsync --only views
 ```
 
 ### 临时指定表
 
 ```powershell
-python -m DATA.数据库同步.maindata --only tables --tables public.jc_sheng public.jc_shi
+dbsync --only tables --tables public.jc_sheng public.jc_shi
 ```
 
 ### 临时指定函数
 
 ```powershell
-python -m DATA.数据库同步.maindata --only functions --functions public.fn_name
+dbsync --only functions --functions public.fn_name
 ```
 
 ### 临时指定视图
 
 ```powershell
-python -m DATA.数据库同步.maindata --only views --views public.vw_name
+dbsync --only views --views public.vw_name
 ```
 
 ## 依赖工具
 
-从仓库根目录安装同步工具的 Python 依赖。
+从仓库根目录进入同步项目，创建虚拟环境并安装。
 
 ```powershell
-python -m pip install -r DATA/数据库同步/requirements.txt
+cd DATA/数据库同步
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .
 ```
 
 同步表依赖 PostgreSQL 客户端工具：
@@ -250,7 +210,7 @@ python -m pip install -r DATA/数据库同步/requirements.txt
 - `pg_dump`
 - `psql`
 
-如果系统 PATH 中没有这两个命令，可以在 `DATA/数据库同步/datasettings.py` 中指定完整路径：
+如果系统 PATH 中没有这两个命令，可以在 `DATA/数据库同步/src/dbsync/config.py` 中指定完整路径：
 
 ```python
 PG_DUMP_BIN = r"C:\Program Files\PostgreSQL\17\bin\pg_dump.exe"
@@ -271,25 +231,25 @@ PSQL_BIN = r"C:\Program Files\PostgreSQL\17\bin\psql.exe"
 整体执行入口是：
 
 ```powershell
-python -m DATA.数据库同步.maindata
+dbsync
 ```
 
 核心配置文件是：
 
 ```text
-DATA/数据库同步/datasettings.py
+DATA/数据库同步/src/dbsync/config.py
 ```
 
 核心同步逻辑文件是：
 
 ```text
-DATA/数据库同步/dbsync.py
+DATA/数据库同步/src/dbsync/core/dbsync.py
 ```
 
 执行顺序如下：
 
 ```text
-读取 DATA/数据库同步/datasettings.py 配置
+读取 DATA/数据库同步/src/dbsync/config.py 配置
     ↓
 连接源库 192.168.110.6
     ↓
@@ -304,7 +264,7 @@ DATA/数据库同步/dbsync.py
 
 ### 1. 配置解析原理
 
-`DATA/数据库同步/datasettings.py` 中有三类同步配置：
+`DATA/数据库同步/src/dbsync/config.py` 中有三类同步配置：
 
 ```python
 SYNC_TABLES = []
@@ -414,7 +374,7 @@ Target table does not exist, skip drop: public.bo_electric_fence
 如果不希望删除目标表，可以加：
 
 ```powershell
-python -m DATA.数据库同步.maindata --only tables --no-clean
+dbsync --only tables --no-clean
 ```
 
 注意：`--no-clean` 不删除目标表。如果目标表已经存在且结构冲突，导入可能失败。
@@ -515,9 +475,9 @@ CREATE VIEW "schema"."view" AS
 以下命令只查看对象清单，不会同步：
 
 ```powershell
-python -m DATA.数据库同步.maindata --list-tables
-python -m DATA.数据库同步.maindata --list-functions
-python -m DATA.数据库同步.maindata --list-views
+dbsync --list-tables
+dbsync --list-functions
+dbsync --list-views
 ```
 
 只要命令中带了 `--list-tables`、`--list-functions` 或 `--list-views`，程序就会在打印清单后退出。
@@ -534,12 +494,12 @@ Database sync list command finished without transfer
 真正同步表时不要加 `--list-tables`，应执行：
 
 ```powershell
-python -m DATA.数据库同步.maindata --only tables
+dbsync --only tables
 ```
 
 ### 7. 传输日志原理
 
-每次执行 `DATA/数据库同步/maindata.py` 都会创建或追加当天日志：
+每次执行 `DATA/数据库同步/src/dbsync/main.py` 都会创建或追加当天日志：
 
 ```text
 DATA/数据库同步/logs/dbsync_YYYYMMDD.log
@@ -599,13 +559,13 @@ List mode only: no objects will be synced to target database.
 正确同步表命令：
 
 ```powershell
-python -m DATA.数据库同步.maindata --only tables
+dbsync --only tables
 ```
 
 正确同步全部对象命令：
 
 ```powershell
-python -m DATA.数据库同步.maindata --only all
+dbsync --only all
 ```
 
 如果同步 PostGIS 空间表，目标库需要先安装 PostGIS 扩展：
@@ -615,3 +575,7 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 ```
 
 否则空间字段或空间索引恢复时可能失败。
+
+## 测试
+
+在项目目录执行 `python -m pip install -e ".[test]"` 安装测试依赖，再运行 `python -m pytest`。

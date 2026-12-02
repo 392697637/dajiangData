@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "datagaode"
+version = "0.1.0"
+description = "高德地图 POI 采集"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["requests>=2.31.0", "psycopg2-binary>=2.9.9", "python-dotenv>=1.0"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+datagaode = "datagaode.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

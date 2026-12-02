@@ -9,11 +9,11 @@
 ```powershell
 cd DATA/DATAGAODE
 python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .
 ```
 
-在仓库根目录也可执行 `python DATA/DATAGAODE/main.py --help` 或 `python -m DATA.DATAGAODE.main --help`。
+安装后可用 `datagaode --help` 查看参数。
 
 ## 采集 POI
 
@@ -21,22 +21,22 @@ pip install -r requirements.txt
 
 ```powershell
 # 郑州市的学校
-python main.py --action poidata --region "郑州市" --grid-size 50000 --keywords "学校"
+datagaode --action poidata --region "郑州市" --grid-size 50000 --keywords "学校"
 
 # 聊城市东昌府区的学校
-python main.py --action poidata --region "东昌府区" --grid-size 50000 --keywords "学校"
+datagaode --action poidata --region "东昌府区" --grid-size 50000 --keywords "学校"
 
 # 聊城市东昌府区的全部配置类型
-python main.py --action poidata --region "东昌府区" --grid-size 50000 --keywords "all"
+datagaode --action poidata --region "东昌府区" --grid-size 50000 --keywords "all"
 
 # 河南省的全部配置类型
-python main.py --action poidata --region "河南省" --grid-size 200000 --keywords "all"
+datagaode --action poidata --region "河南省" --grid-size 200000 --keywords "all"
 
 # 郑州市指定矩形内的医院
-python main.py --action poidata --lat-min 34.65 --lat-max 34.80 --lng-min 113.55 --lng-max 113.75 --keywords "医院"
+datagaode --action poidata --lat-min 34.65 --lat-max 34.80 --lng-min 113.55 --lng-max 113.75 --keywords "医院"
 
 # 郑州高新区示例矩形内的全部配置类型，经纬度为近似范围
-python main.py --action poidata --lat-min 34.70 --lat-max 34.78 --lng-min 113.56 --lng-max 113.66 --keywords "all"
+datagaode --action poidata --lat-min 34.70 --lat-max 34.78 --lng-min 113.56 --lng-max 113.66 --keywords "all"
 ```
 
 按区域采集时，程序读取边界范围并分块搜索，再按返回的行政区信息筛选、按高德 POI ID 去重。区县优先用行政代码匹配，返回记录缺少行政代码时用区县名称匹配。省、市、区县默认网格大小分别为 200000、100000、50000 米，可通过 `--grid-size` 调整。用 `all` 或 `全部` 清除关键词条件后，仍按 `AMAP_CONFIG["poi_types"]` 中的分类代码查询。
@@ -48,18 +48,18 @@ python main.py --action poidata --lat-min 34.70 --lat-max 34.78 --lng-min 113.56
 ## 查询和保存 POI 类型
 
 ```powershell
-python main.py --action poitype
-python main.py --action poitype --save-poi-to-db
+datagaode --action poitype
+datagaode --action poitype --save-poi-to-db
 ```
 
-已配置 Key 时，程序优先从接口获取类型，失败后使用本地备用分类。未配置 Key 时，程序先查类型表，查不到时使用本地备用分类。终端显示分类来源和数量，详细的一级、二级分类写入运行日志。项目内使用的分类编码及名称见 [类型实现](poi_types.py)。
+已配置 Key 时，程序优先从接口获取类型，失败后使用本地备用分类。未配置 Key 时，程序先查类型表，查不到时使用本地备用分类。终端显示分类来源和数量，详细的一级、二级分类写入运行日志。项目内使用的分类编码及名称见 [类型实现](src/datagaode/core/poi_types.py)。
 
 ## 独立配置
 
-- 接口地址、数据库默认值、表名和采集参数见 [项目配置](config/settings.py)。
-- 复制 [本机配置示例](settings.local.example.json) 为 `settings.local.json` 后，填写本机数据库连接和 `api_key`。本机配置已加入 Git 忽略规则。
+- 接口地址、数据库默认值、表名和采集参数见 [项目配置](src/datagaode/config.py)。
+- 在项目根目录的 `.env` 中填写下表变量，每行使用 `变量名=值` 格式。Git 忽略该文件。
 
-数据库连接和 API Key 的优先级从高到低为项目环境变量、`settings.local.json`、`config/settings.py` 默认值。
+数据库连接和 API Key 的优先级从高到低为项目环境变量、`.env`、`config.py` 默认值。
 
 | 环境变量 | 用途 |
 |---|---|
@@ -102,9 +102,13 @@ POI 默认入库，保存名称、分类、地址、经纬度、空间点位（`
 
 | 文件 | 用途 |
 |---|---|
-| [main.py](main.py) | 启动项目 |
-| [cli.py](cli.py) | 解析参数，执行采集或类型查询 |
-| [src/crawler.py](src/crawler.py) | 读取区域边界、请求高德接口、筛选和入库 |
-| [src/base.py](src/base.py) | HTTP 请求、数据库连接和 POI 表写入 |
-| [src/geo.py](src/geo.py) | 划分网格和生成搜索范围 |
-| [requirements.txt](requirements.txt) | Python 依赖 |
+| [main.py](src/datagaode/main.py) | 启动项目 |
+| [core/poi_types.py](src/datagaode/core/poi_types.py) | 读取和保存 POI 分类 |
+| [core/crawler.py](src/datagaode/core/crawler.py) | 读取区域边界、请求高德接口、筛选和入库 |
+| [core/base.py](src/datagaode/core/base.py) | HTTP 请求、数据库连接和 POI 表写入 |
+| [core/geo.py](src/datagaode/core/geo.py) | 划分网格和生成搜索范围 |
+| [pyproject.toml](pyproject.toml) | Python 依赖 |
+
+## 测试
+
+在项目目录执行 `python -m pip install -e ".[test]"` 安装测试依赖，再运行 `python -m pytest`。
