@@ -1,5 +1,5 @@
 /*
- Converted from MySQL dump: PGSQL/bo_project/1.1_bo_project.sql
+ Converted from MySQL dump: PGSQL/部署/bo_project/1.1_bo_project.sql
  Target: PostgreSQL 17 + PostGIS 3.6
  Date: 2026-07-02
 */
