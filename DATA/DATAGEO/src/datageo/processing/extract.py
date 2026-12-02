@@ -4,10 +4,10 @@ import json
 from collections import Counter
 
 import osmium
-from shapely import make_valid
 from shapely.errors import GEOSException
-from shapely.geometry import mapping, shape
+from shapely.geometry import mapping
 
+from ..core.coordinates import osm_polygon
 from .layers import layer_keys, matching_layers
 from .levels import LEVEL_NAMES, PLACE_LEVELS, boundary_level, find_country, raw_level
 
@@ -41,19 +41,9 @@ def _feature(tags, osm_type, osm_id, geometry, representation, original, level, 
     }
 
 
-# 将 Osmium 组装的面积对象转换为有效的面几何。
-def _polygon(factory, obj):
-    area = shape(json.loads(factory.create_multipolygon(obj)))
-    if not area.is_valid:
-        area = make_valid(area)
-    if area.is_empty or area.geom_type not in {"Polygon", "MultiPolygon"}:
-        raise ValueError("OSM 对象没有可用的面几何")
-    return area
-
-
 # 对应于同一个行政面的三类几何共用 OSM ID。
 def _area_geometries(factory, obj):
-    area = _polygon(factory, obj)
+    area = osm_polygon(factory, obj)
     return (
         ("polygon", "area", mapping(area)),
         ("line", "boundary", mapping(area.boundary)),
@@ -82,7 +72,7 @@ def _write_common_layers(obj, factory, writer, layers, categories):
         return
 
     if category == "polygon":
-        geometry = mapping(_polygon(factory, obj))
+        geometry = mapping(osm_polygon(factory, obj))
     elif category == "line":
         geometry = json.loads(factory.create_linestring(obj))
     else:

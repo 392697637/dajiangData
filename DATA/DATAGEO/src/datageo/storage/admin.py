@@ -128,6 +128,39 @@ def _row(level, code, feature, names):
     return record
 
 
+# 兼容用显式 gid 导入的旧表。只有存在新编码时才检查其自增序列。
+def _align_gid_sequence(cursor, table, code_field, codes):
+    cursor.execute(sql.SQL("SELECT DISTINCT {} FROM {} WHERE {} = ANY(%s)").format(
+        code_field, table, code_field,
+    ), (list(codes),))
+    if len(cursor.fetchall()) == len(codes):
+        return
+
+    cursor.execute(sql.SQL("SELECT max(gid) FROM {}").format(table))
+    largest_gid = cursor.fetchone()[0]
+    if largest_gid is None:
+        return
+
+    cursor.execute("SELECT pg_catalog.pg_get_serial_sequence(%s, 'gid')::regclass", (table.as_string(cursor),))
+    sequence = cursor.fetchone()[0]
+    if sequence is None:
+        # 部署导出的旧序列可能只在 gid 的默认值中引用，没有 OWNED BY 关联。
+        cursor.execute("""
+            SELECT seq.oid::regclass
+            FROM pg_catalog.pg_attrdef AS def
+            JOIN pg_catalog.pg_attribute AS col ON col.attrelid = def.adrelid AND col.attnum = def.adnum
+            JOIN pg_catalog.pg_depend AS dep ON dep.classid = 'pg_attrdef'::regclass AND dep.objid = def.oid
+            JOIN pg_catalog.pg_class AS seq ON dep.refclassid = 'pg_class'::regclass AND dep.refobjid = seq.oid
+            WHERE def.adrelid = %s::regclass AND col.attname = 'gid' AND seq.relkind = 'S'
+        """, (table.as_string(cursor),))
+        result = cursor.fetchone()
+        sequence = result[0] if result else None
+    if sequence is not None:
+        cursor.execute("SELECT pg_catalog.nextval(%s::regclass)", (sequence,))
+        if cursor.fetchone()[0] < largest_gid:
+            cursor.execute("SELECT pg_catalog.setval(%s::regclass, %s)", (sequence, largest_gid))
+
+
 # 在同一批次里按行政编码更新已有记录，再插入缺少的记录。
 def _write_areas(cursor, postgis_schema, level, areas, names):
     prefix, _, _, layout = TABLE_LAYOUTS[level]
@@ -165,6 +198,7 @@ def _write_areas(cursor, postgis_schema, level, areas, names):
     )).as_string(cursor)
     rows = [_row(level, code, feature, names) for code, feature in areas.items()]
     cursor.execute(sql.SQL("LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE").format(table))
+    _align_gid_sequence(cursor, table, sql.Identifier(code_field), areas)
     execute_values(cursor, statement, [tuple(row[field] for field in fields) for row in rows],
                    template=template, page_size=BATCH_SIZE)
 
