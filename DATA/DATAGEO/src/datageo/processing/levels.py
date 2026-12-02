@@ -24,13 +24,6 @@ PLACE_LEVELS = {
 }
 
 
-# 使用固定格式的 ISO 代码和区域键，保证输出路径使用可移植的名称。
-def region_key(value):
-    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", value):
-        raise ValueError("区域 ID 须使用小写字母、数字、短横线或下划线")
-    return value
-
-
 # 行政边界数字级别来自 OSM 原始标签。
 def raw_level(tags):
     value = tags.get("admin_level", "")

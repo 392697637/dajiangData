@@ -9,9 +9,9 @@ from shapely.geometry import shape
 
 from datageo import config
 from datageo.config import Settings
-from datageo.core.levels import boundary_level, load_level_map
-from datageo.core.source import download_extract, read_catalog
 from datageo.main import main
+from datageo.processing.levels import boundary_level, load_level_map
+from datageo.sources.osm import download_extract, read_catalog
 
 
 SAMPLE = Path(__file__).resolve().parents[1] / "data/sample.osm"

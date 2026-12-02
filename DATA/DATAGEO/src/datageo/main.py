@@ -11,9 +11,9 @@ from tempfile import TemporaryDirectory
 import requests
 
 from .config import load_settings
-from .core.layers import LAYERS
-from .core.levels import LEVEL_NAMES, load_level_map, region_key
-from .core.source import Region, download_extract, read_catalog
+from .processing.layers import LAYERS
+from .processing.levels import LEVEL_NAMES, load_level_map
+from .sources.osm import Region, download_extract, read_catalog, region_key
 
 
 GEOMETRIES = ("point", "line", "polygon")
@@ -71,7 +71,7 @@ def build_parser():
 
 # 每次转换使用独立的节点索引和导出目录。
 def convert_extract(args, settings, path, region, source_url=None, country_hint=None):
-    from .core.extract import export_features
+    from .processing.extract import export_features
 
     if not path.is_file():
         raise FileNotFoundError(f"找不到 OSM 文件：{path}")
@@ -100,7 +100,7 @@ def convert_extract(args, settings, path, region, source_url=None, country_hint=
         index_type = "dense_file_array" if region == "world" else "sparse_file_array"
         job["location_index"] = f"{index_type},nodes.idx"
         completed = subprocess.run(
-            [sys.executable, "-X", "utf8", "-m", "datageo.core.extract"],
+            [sys.executable, "-X", "utf8", "-m", "datageo.processing.extract"],
             input=json.dumps(job),
             capture_output=True,
             encoding="utf-8",

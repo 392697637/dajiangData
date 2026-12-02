@@ -10,7 +10,7 @@ from shapely import make_valid
 from shapely.errors import GEOSException
 from shapely.geometry import mapping, shape
 
-from .export import export_run
+from ..storage.geojson import export_run
 from .layers import layer_keys, matching_layers
 from .levels import LEVEL_NAMES, PLACE_LEVELS, boundary_level, find_country, raw_level
 
@@ -201,7 +201,7 @@ def export_features(path, output, region, country_hint, levels, layers, categori
                                 wanted_levels, location_index)
 
     if database is not None:
-        from .database import save_to_database
+        from ..storage.postgis import save_to_database
 
         return save_to_database(database, region, collect)
 
