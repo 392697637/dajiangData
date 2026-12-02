@@ -26,4 +26,4 @@
 
 主版本以 PostgreSQL 17 和 PostGIS 3.6 为转换目标。转换时保留 `bo_project` 的表结构和完整项目数据。[MySQL 源文件](1.1_bo_project.sql) · [PostgreSQL 转换结果](1.2_bo_project_pg.sql)
 
-全量建表版本含 `DROP TABLE`，执行前确认目标表的数据可覆盖。迁移完成后，可检查空间字段的几何类型与数据有效性。[空间数据校验脚本](../../数据迁移/11校验空间数据.sql)
+全量建表版本含 `DROP TABLE`，执行前确认目标表的数据可覆盖。导入主 PostgreSQL 版本后，可对项目范围 `region_shape` 和服务区域 `service_coordinate` 使用 `ST_IsValid` 检查几何有效性。
