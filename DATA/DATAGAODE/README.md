@@ -4,6 +4,45 @@
 
 高德 POI 采集项目可独立运行，支持按省、市、区县或经纬度矩形采集学校、医院等兴趣点。
 
+## 项目架构
+
+源码包位于 `src/datagaode/`，安装后的 `datagaode` 命令由 `pyproject.toml` 指向 `datagaode.main:main`。
+
+```text
+DATAGAODE/                          # 高德 POI 采集项目根目录
+├── .gitignore                      # 忽略本机配置、虚拟环境、日志和构建产物
+├── pyproject.toml                  # 定义项目元数据、打包规则和启动入口
+├── requirements.txt                # 列出可通过 pip 安装的运行依赖
+├── README.md                       # 记录项目架构、安装和使用方法
+├── .env                            # 本机数据库连接和高德 API Key
+├── src/                            # 存放项目源码包
+│   └── datagaode/                  # Python 导入的 datagaode 包
+│       ├── __init__.py             # 标记可导入的项目包
+│       ├── main.py                 # 解析参数并运行采集或查询任务
+│       ├── config.py               # 加载数据库配置、API Key 和高德采集参数
+│       └── core/                   # 高德 POI 采集、分类和入库逻辑
+│           ├── __init__.py         # 标记可导入的业务子包
+│           ├── base.py             # 封装 HTTP 请求、数据库连接和 POI 表写入
+│           ├── crawler.py          # 读取行政区边界，查询、筛选、去重并分表入库
+│           ├── geo.py              # 计算网格并生成高德接口所需的搜索范围
+│           └── poi_types.py        # 读取和保存高德 POI 分类清单
+├── tests/                          # 存放自动化测试
+│   └── test_datagaode_cli.py       # 验证帮助输出和采集操作参数
+├── data/                           # 存放静态样例数据，按需使用
+└── logs/                           # 保存高德采集进度和异常日志
+```
+
+| 文件 | 用途 |
+|---|---|
+| [main.py](src/datagaode/main.py) | 启动项目 |
+| [core/poi_types.py](src/datagaode/core/poi_types.py) | 读取和保存 POI 分类 |
+| [core/crawler.py](src/datagaode/core/crawler.py) | 读取区域边界、请求高德接口、筛选和入库 |
+| [core/base.py](src/datagaode/core/base.py) | HTTP 请求、数据库连接和 POI 表写入 |
+| [core/geo.py](src/datagaode/core/geo.py) | 划分网格和生成搜索范围 |
+| [config.py](src/datagaode/config.py) | 加载数据库连接、API Key 和采集参数 |
+| [requirements.txt](requirements.txt) | 运行依赖安装清单，可用 `python -m pip install -r requirements.txt` 单独安装 |
+| [pyproject.toml](pyproject.toml) | 项目定义、打包规范和启动入口 |
+
 ## 安装与运行
 
 ```powershell
@@ -97,18 +136,6 @@ POI 默认入库，保存名称、分类、地址、经纬度、空间点位（`
 ## 日志和限流
 
 终端显示各网格采集数量、去重后的总数、耗时和入库表。运行日志写入本项目的 `logs/crawler_YYYYMMDD.log`。请求默认超时为 30 秒，间隔为 0.2 秒。遇到 `CUQPS_HAS_EXCEEDED_THE_LIMIT` 时按递增间隔等待，并记录限流情况。
-
-## 文件入口
-
-| 文件 | 用途 |
-|---|---|
-| [main.py](src/datagaode/main.py) | 启动项目 |
-| [core/poi_types.py](src/datagaode/core/poi_types.py) | 读取和保存 POI 分类 |
-| [core/crawler.py](src/datagaode/core/crawler.py) | 读取区域边界、请求高德接口、筛选和入库 |
-| [core/base.py](src/datagaode/core/base.py) | HTTP 请求、数据库连接和 POI 表写入 |
-| [core/geo.py](src/datagaode/core/geo.py) | 划分网格和生成搜索范围 |
-| [requirements.txt](requirements.txt) | 运行依赖安装清单，可用 `python -m pip install -r requirements.txt` 单独安装 |
-| [pyproject.toml](pyproject.toml) | 项目定义、打包规范和启动入口 |
 
 ## 测试
 

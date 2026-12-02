@@ -1,12 +1,33 @@
 # 数据库同步说明
 
+**整理日期** 2026-12-02
+
 本工具用于在两个 PostgreSQL 数据库之间同步表、函数和视图，可按 Schema 或对象名称选择同步范围。
 
-## 功能概览
+## 项目架构
 
-可按配置在源库与目标库之间同步表结构和数据、函数定义和视图定义。支持按 Schema 或对象名称缩小范围，并在同步前列出对象清单。
+源码包位于 `src/dbsync/`，安装后的 `dbsync` 命令由 `pyproject.toml` 指向 `dbsync.main:main`。
 
-## 文件说明
+```text
+数据库同步/                              # PostgreSQL 数据库同步项目根目录
+├── .gitignore                      # 忽略本机配置、虚拟环境、日志和构建产物
+├── pyproject.toml                  # 定义项目元数据、打包规则和启动入口
+├── requirements.txt                # 列出可通过 pip 安装的运行依赖
+├── README.md                       # 记录项目架构、安装和使用方法
+├── .env                            # 源库和目标库的本机连接
+├── src/                            # 存放项目源码包
+│   └── dbsync/                     # Python 导入的 dbsync 包
+│       ├── __init__.py             # 标记可导入的项目包
+│       ├── main.py                 # 解析参数，列出对象或执行同步
+│       ├── config.py               # 加载两端数据库连接和默认同步清单
+│       └── core/                   # 数据库对象查询、导出和同步逻辑
+│           ├── __init__.py         # 标记可导入的业务子包
+│           └── dbsync.py           # 同步表结构与数据、函数定义和视图定义
+├── tests/                          # 存放自动化测试
+│   └── test_dbsync_cli.py          # 验证帮助输出和对象类型筛选参数
+├── data/                           # 存放静态样例数据，按需使用
+└── logs/                           # 保存对象清单、同步进度和错误记录
+```
 
 | 文件 | 说明 |
 |------|------|
@@ -15,6 +36,10 @@
 | [core/dbsync.py](src/dbsync/core/dbsync.py) | 表、函数和视图的同步逻辑 |
 | [requirements.txt](requirements.txt) | 运行依赖安装清单，可用 `python -m pip install -r requirements.txt` 单独安装 |
 | [pyproject.toml](pyproject.toml) | 项目定义、打包规范和启动入口 |
+
+## 功能概览
+
+可按配置在源库与目标库之间同步表结构和数据、函数定义和视图定义。支持按 Schema 或对象名称缩小范围，并在同步前列出对象清单。
 
 ## 配置说明
 

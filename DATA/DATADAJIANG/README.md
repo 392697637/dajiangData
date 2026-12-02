@@ -1,6 +1,45 @@
 # DATADAJIANG · 大疆
 
+**整理日期** 2026-12-02
+
 本项目独立采集大疆地图上的无人机飞行限制区域，支持按行政区分网格批量采集，以及按中心坐标和半径查询周边区域。
+
+## 项目架构
+
+源码包位于 `src/datadajiang/`，安装后的 `datadajiang` 命令由 `pyproject.toml` 指向 `datadajiang.main:main`。
+
+```text
+DATADAJIANG/                        # 大疆禁飞区采集项目根目录
+├── .gitignore                      # 忽略本机配置、虚拟环境、日志和构建产物
+├── pyproject.toml                  # 定义项目元数据、打包规则和启动入口
+├── requirements.txt                # 列出可通过 pip 安装的运行依赖
+├── README.md                       # 记录项目架构、安装和使用方法
+├── .env                            # 本机数据库连接
+├── src/                            # 存放项目源码包
+│   └── datadajiang/                # Python 导入的 datadajiang 包
+│       ├── __init__.py             # 标记可导入的项目包
+│       ├── main.py                 # 解析参数并运行采集或查询任务
+│       ├── config.py               # 加载数据库配置、预设区域和大疆接口参数
+│       └── core/                   # 禁飞区采集、几何处理和入库逻辑
+│           ├── __init__.py         # 标记可导入的业务子包
+│           ├── base.py             # 封装 HTTP 请求和数据库连接
+│           ├── crawler.py          # 查询禁飞区、批量采集、按编号去重并入库
+│           └── geo.py              # 划分网格、计算查询范围和构造禁飞区几何
+├── tests/                          # 存放自动化测试
+│   └── test_datadajiang_cli.py     # 验证帮助输出和行政区参数
+├── data/                           # 存放静态样例数据，按需使用
+└── logs/                           # 保存大疆采集进度和异常日志
+```
+
+| 文件 | 用途 |
+|---|---|
+| [main.py](src/datadajiang/main.py) | 解析参数并启动采集 |
+| [config.py](src/datadajiang/config.py) | 加载配置 |
+| [core/crawler.py](src/datadajiang/core/crawler.py) | 查询、去重与入库 |
+| [core/base.py](src/datadajiang/core/base.py) | HTTP 请求和数据库连接 |
+| [core/geo.py](src/datadajiang/core/geo.py) | 网格划分和禁飞区几何构造 |
+| [requirements.txt](requirements.txt) | 运行依赖安装清单，可用 `python -m pip install -r requirements.txt` 单独安装 |
+| [pyproject.toml](pyproject.toml) | 项目定义、打包规范和启动入口 |
 
 ## 数据库配置
 
@@ -42,16 +81,6 @@ datadajiang --region "河南省" --grid-size 200
 行政区批量采集到非空结果后，程序重建目标表并写入名称、类型、级别、行政区信息和空间范围（`geom`）。默认表名为 `wrj_jfq_dj`，目标库需启用 PostGIS。
 
 终端显示批量采集的成功与失败网格数、去重前后条数和入库数量。运行日志位于本项目的 `logs/crawler_YYYYMMDD.log`。
-
-## 文件
-
-| 文件 | 用途 |
-|---|---|
-| [main.py](src/datadajiang/main.py) | 解析参数并启动采集 |
-| [config.py](src/datadajiang/config.py) | 加载配置 |
-| [core/crawler.py](src/datadajiang/core/crawler.py) | 查询、去重与入库 |
-| [requirements.txt](requirements.txt) | 运行依赖安装清单，可用 `python -m pip install -r requirements.txt` 单独安装 |
-| [pyproject.toml](pyproject.toml) | 项目定义、打包规范和启动入口 |
 
 ## 测试
 

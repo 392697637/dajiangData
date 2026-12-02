@@ -20,14 +20,14 @@
 四个项目采用相同的目录布局。以高德为例，`DATAGAODE/` 是项目根目录，`src/` 收纳源码，`src/datagaode/` 是 Python 实际导入的包。
 
 ```text
-DATAGAODE/
+DATAGAODE/                  # 高德 POI 采集项目根目录
 ├── .gitignore              # 忽略本机配置、虚拟环境、日志和构建产物
 ├── requirements.txt        # 运行依赖安装清单
 ├── pyproject.toml          # 项目定义、打包规范和启动入口
 ├── README.md               # 安装、配置和使用说明
 ├── .env                    # 本机数据库连接和 API Key
-├── src/
-│   └── datagaode/
+├── src/                    # 存放项目源码包
+│   └── datagaode/          # Python 导入的 datagaode 包
 │       ├── __init__.py     # Python 包标记
 │       ├── main.py         # 解析命令行参数并启动任务
 │       ├── config.py       # 读取环境变量和 .env，设置运行配置

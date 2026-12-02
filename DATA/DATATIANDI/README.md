@@ -4,6 +4,45 @@
 
 天地图 POI 采集项目可独立运行，支持按省、市或经纬度矩形搜索公园、学校等兴趣点。
 
+## 项目架构
+
+源码包位于 `src/datatiandi/`，安装后的 `datatiandi` 命令由 `pyproject.toml` 指向 `datatiandi.main:main`。
+
+```text
+DATATIANDI/                         # 天地图 POI 采集项目根目录
+├── .gitignore                      # 忽略本机配置、虚拟环境、日志和构建产物
+├── pyproject.toml                  # 定义项目元数据、打包规则和启动入口
+├── requirements.txt                # 列出可通过 pip 安装的运行依赖
+├── README.md                       # 记录项目架构、安装和使用方法
+├── .env                            # 本机数据库连接和天地图 API Key
+├── src/                            # 存放项目源码包
+│   └── datatiandi/                 # Python 导入的 datatiandi 包
+│       ├── __init__.py             # 标记可导入的项目包
+│       ├── main.py                 # 解析参数并运行采集或查询任务
+│       ├── config.py               # 加载数据库配置、API Key 和天地图采集参数
+│       └── core/                   # 天地图 POI 采集、分类和入库逻辑
+│           ├── __init__.py         # 标记可导入的业务子包
+│           ├── base.py             # 封装 HTTP 请求、区域边界查询和 POI 表写入
+│           ├── crawler.py          # 请求天地图接口，合并、去重并入库
+│           ├── geo.py              # 计算网格并生成天地图接口所需的搜索范围
+│           └── poi_types.py        # 读取和保存天地图 POI 分类清单
+├── tests/                          # 存放自动化测试
+│   └── test_datatiandi_cli.py      # 验证帮助输出和采集操作参数
+├── data/                           # 存放静态样例数据，按需使用
+└── logs/                           # 保存天地图采集进度和异常日志
+```
+
+| 文件 | 用途 |
+|---|---|
+| [main.py](src/datatiandi/main.py) | 启动项目 |
+| [core/poi_types.py](src/datatiandi/core/poi_types.py) | 读取和保存 POI 分类 |
+| [core/crawler.py](src/datatiandi/core/crawler.py) | 请求天地图搜索接口、合并结果和入库 |
+| [core/base.py](src/datatiandi/core/base.py) | HTTP 请求、读取省市边界和 POI 表写入 |
+| [core/geo.py](src/datatiandi/core/geo.py) | 划分网格和生成搜索范围 |
+| [config.py](src/datatiandi/config.py) | 加载数据库连接、API Key 和采集参数 |
+| [requirements.txt](requirements.txt) | 运行依赖安装清单，可用 `python -m pip install -r requirements.txt` 单独安装 |
+| [pyproject.toml](pyproject.toml) | 项目定义、打包规范和启动入口 |
+
 ## 安装与运行
 
 ```powershell
@@ -90,18 +129,6 @@ POI 默认入库，保存名称、分类、地址、经纬度、空间点位（`
 ## 日志
 
 终端显示采集进度、去重后的总数和入库条数。运行日志写入本项目的 `logs/crawler_YYYYMMDD.log`。请求默认超时为 30 秒，间隔为 0.2 秒。
-
-## 文件入口
-
-| 文件 | 用途 |
-|---|---|
-| [main.py](src/datatiandi/main.py) | 启动项目 |
-| [core/poi_types.py](src/datatiandi/core/poi_types.py) | 读取和保存 POI 分类 |
-| [core/crawler.py](src/datatiandi/core/crawler.py) | 请求天地图搜索接口、合并结果和入库 |
-| [core/base.py](src/datatiandi/core/base.py) | HTTP 请求、读取省市边界和 POI 表写入 |
-| [core/geo.py](src/datatiandi/core/geo.py) | 划分网格和生成搜索范围 |
-| [requirements.txt](requirements.txt) | 运行依赖安装清单，可用 `python -m pip install -r requirements.txt` 单独安装 |
-| [pyproject.toml](pyproject.toml) | 项目定义、打包规范和启动入口 |
 
 ## 测试
 
