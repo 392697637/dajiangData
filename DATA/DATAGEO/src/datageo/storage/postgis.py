@@ -46,8 +46,8 @@ class PostGISWriter:
             self.pending.clear()
 
 
-# 检查 PostGIS 所在 schema，并在首次入库时建立成果表和空间索引。
-def prepare_table(cursor, schema, table):
+# 获取 PostGIS 扩展所在 schema，供入库语句引用空间类型和函数。
+def get_postgis_schema(cursor):
     cursor.execute("""
         SELECT ns.nspname
         FROM pg_catalog.pg_extension AS ext
@@ -57,7 +57,12 @@ def prepare_table(cursor, schema, table):
     extension = cursor.fetchone()
     if extension is None:
         raise ValueError("目标数据库需要先启用 PostGIS 扩展：CREATE EXTENSION postgis;")
+    return extension[0]
 
+
+# 在首次入库时建立成果表和空间索引。
+def prepare_table(cursor, schema, table):
+    postgis_schema = get_postgis_schema(cursor)
     # 同一成果表的初始化与写入串行执行，避免并发首次建表或交叉更新。
     cursor.execute("SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(%s, 0))",
                    (f"datageo:features:{schema}",))
@@ -78,9 +83,9 @@ def prepare_table(cursor, schema, table):
                 updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (region, geometry_type, layer, osm_id)
             )
-        """).format(table, sql.Identifier(extension[0], "geometry")))
+        """).format(table, sql.Identifier(postgis_schema, "geometry")))
         cursor.execute(sql.SQL("CREATE INDEX datageo_features_geom_gix ON {} USING gist (geom)").format(table))
-    return extension[0]
+    return postgis_schema
 
 
 # 一次区域处理使用一个事务，失败时回滚本次区域的数据库写入。

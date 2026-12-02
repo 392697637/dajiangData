@@ -10,7 +10,17 @@ from ..storage.geojson import export_run
 
 # 将一次 OSM 转换写入选定的成果位置。
 def export_features(path, output, region, country_hint, levels, layers, categories, wanted_levels,
-                    source_url, location_index, database=None):
+                    source_url, location_index, database=None, admin_tables=False):
+    if admin_tables:
+        from ..storage.admin import save_admin_to_database
+
+        # 同时提取上级区划，供下级记录填写所属省、市信息。
+        def collect_admin(writer):
+            return extract_features(Path(path), writer, country_hint, levels, ["admin"], ["polygon"],
+                                    ("province", "city", "county"), location_index)
+
+        return save_admin_to_database(database, region, wanted_levels, collect_admin)
+
     # 文件和数据库复用同一套要素解析和筛选逻辑。
     def collect(writer):
         return extract_features(Path(path), writer, country_hint, levels, layers, categories,

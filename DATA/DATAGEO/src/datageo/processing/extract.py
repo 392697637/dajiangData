@@ -35,6 +35,7 @@ def _feature(tags, osm_type, osm_id, geometry, representation, original, level, 
             "level_name": LEVEL_NAMES.get(level),
             "level_source": level_source,
             "place": tags.get("place"),
+            "admin_code_cn": tags.get("ref:admin:CN") or tags.get("ref:admin:CN:mca"),
             "representation": representation,
         },
     }

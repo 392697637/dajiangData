@@ -25,7 +25,7 @@ class Settings:
 
 
 # 系统环境变量优先于项目 .env，相对目录均以项目根目录为基准。
-def load_settings(save_to_db=False):
+def load_settings(save_to_db=False, database_schema=None):
     local = dotenv_values(PROJECT_ROOT / ".env", encoding="utf-8-sig", interpolate=False)
 
     # 允许系统变量覆盖本机文件的值，并保留显式设置的空密码。
@@ -51,7 +51,7 @@ def load_settings(save_to_db=False):
             "dbname": setting("DATAGEO_DB_NAME"),
             "user": setting("DATAGEO_DB_USER"),
             "password": setting("DATAGEO_DB_PASSWORD"),
-            "schema": setting("DATAGEO_DB_SCHEMA", "datageo"),
+            "schema": database_schema or setting("DATAGEO_DB_SCHEMA", "datageo"),
         }
         if not database["dbname"].strip() or not database["user"].strip():
             raise ValueError("请在项目 .env 中填写 DATAGEO_DB_NAME 和 DATAGEO_DB_USER")

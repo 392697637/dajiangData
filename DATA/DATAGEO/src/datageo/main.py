@@ -47,6 +47,7 @@ def add_export_options(parser):
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--output", type=Path, help="GeoJSON 输出目录，默认使用项目配置")
     target.add_argument("--save-to-db", action="store_true", help="使用项目数据库配置写入 PostGIS")
+    target.add_argument("--save-admin-to-db", action="store_true", help="将中国省、市、县行政面写入 public.jc_sheng、jc_shi、jc_xian")
     parser.add_argument("--disk-index", action="store_true", help="使用磁盘节点索引，大文件和全球提取包自动启用")
 
 
@@ -77,17 +78,19 @@ def convert_extract(args, settings, path, region, source_url=None, country_hint=
         raise FileNotFoundError(f"找不到 OSM 文件：{path}")
     output = (args.output or settings.output_dir).resolve()
     requested_layers = args.layer or ["admin"]
+    admin_tables = args.save_admin_to_db
     job = {
         "path": str(path.resolve()),
         "output": str(output),
         "region": region,
-        "country_hint": args.country_code or country_hint,
+        "country_hint": "CN" if admin_tables else args.country_code or country_hint,
         "levels": load_level_map(args.level_map),
         "layers": [layer for layer in LAYERS if layer in requested_layers or "all" in requested_layers],
-        "categories": sorted(set(args.geometry or GEOMETRIES)),
+        "categories": ["polygon"] if admin_tables else sorted(set(args.geometry or GEOMETRIES)),
         "wanted_levels": args.level or [],
         "source_url": source_url,
         "database": settings.database,
+        "admin_tables": admin_tables,
     }
     use_disk = args.disk_index or region == "world" or path.stat().st_size >= 256 * 1024 * 1024
     print(f"开始转换 {path}", file=sys.stderr, flush=True)
@@ -115,7 +118,18 @@ def convert_extract(args, settings, path, region, source_url=None, country_hint=
 def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
-        settings = load_settings(save_to_db=getattr(args, "save_to_db", False))
+        admin_tables = getattr(args, "save_admin_to_db", False)
+        if admin_tables:
+            if args.country_code not in (None, "CN") or set(args.layer or ["admin"]) != {"admin"}:
+                raise ValueError("--save-admin-to-db 用于中国行政区划 admin 图层")
+            if set(args.geometry or ["polygon"]) != {"polygon"}:
+                raise ValueError("--save-admin-to-db 写入 polygon 行政面")
+            if not set(args.level or []).issubset({"province", "city", "county", 4, 5, 6}):
+                raise ValueError("--save-admin-to-db 的 --level 支持 province、city、county 或 4、5、6")
+        settings = load_settings(
+            save_to_db=admin_tables or getattr(args, "save_to_db", False),
+            database_schema="public" if admin_tables else None,
+        )
         if args.command == "convert":
             print(convert_extract(args, settings, args.input, region_key(args.region)))
             return 0
@@ -135,6 +149,8 @@ def main(argv=None):
                 raise ValueError("找不到下载区域，请先运行 datageo regions：" + ", ".join(missing))
             for key in requested:
                 region = regions[key]
+                if admin_tables and region.country_code not in (None, "CN"):
+                    raise ValueError(f"{region.id} 的国家代码是 {region.country_code}，请选择中国区域")
                 print(f"准备 {region.id} 的 OSM 数据", file=sys.stderr, flush=True)
                 path = download_extract(session, settings, region, args.refresh)
                 print(convert_extract(args, settings, path, key, region.url, region.country_code), flush=True)

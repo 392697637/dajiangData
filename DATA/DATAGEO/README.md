@@ -84,6 +84,7 @@ DATAGEO/
 │       │   └── levels.py          # 识别行政级别并应用国家映射
 │       └── storage/               # 保存转换成果
 │           ├── __init__.py        # 成果存储子包标记
+│           ├── admin.py           # 建立省、市、县基础表并批量写入行政区划面
 │           ├── geojson.py         # 流式写入 GeoJSON 及运行清单
 │           └── postgis.py        # 创建 PostGIS 成果表并批量入库
 ├── data/                           # 本地样例和下载数据
@@ -97,6 +98,12 @@ DATAGEO/
 GeoJSON 模式在 `output/<地区>/<批次>/` 的 `point/`、`line/`、`polygon/` 目录下保存对应几何。行政区划文件按级别命名，如 `polygon/county.geojson`。其他文件按图层命名，如 `polygon/building.geojson`、`line/road.geojson`。`manifest.json` 记录所选图层、输出文件及要素条数。批次目录在处理成功后发布。
 
 入库模式写入 `datageo.features`。`region` 保存地区，`geometry_type` 保存点、线、面类别，`layer` 保存区划级别或普通图层名，`osm_id` 保存带对象类型的 OSM 编号，`properties` 保存 JSONB 属性。`geom` 使用 SRID 4326，首次建表时创建 GiST 空间索引。再次采集会更新同一地区、几何、图层和 OSM 编号的记录，并保留本次未采集的记录。
+
+### 省、市、县行政区划基础表
+
+`--save-admin-to-db` 使用项目 `.env` 的 PostgreSQL 连接，将中国行政区划面写入 `public.jc_sheng`、`public.jc_shi` 和 `public.jc_xian`。目标库需启用 PostGIS。缺少表时，程序以连接账号创建表、自增主键和空间索引。目标表已存在时，按 `shengcode`、`shicode`、`xiancode` 更新或插入，已有 `gid`、非空区划 ID 和省级业务表配置保留。建表和写入在同一事务内提交。
+
+从 OSM 标签提取区划编码，将省级两位码、地市四位码统一补到六位。用区划编码关联上级省、市，优先使用当次采集的上级名称，也可从数据库现有记录读取。新记录的区划 ID 使用 `156` 加六位编码。缺少有效编码的行政面跳过并反馈数量。[OSM 中国行政区划编码](https://wiki.openstreetmap.org/wiki/Key:ref:admin:CN)
 
 ## 5. .env 配置项说明
 
@@ -114,7 +121,7 @@ GeoJSON 模式在 `output/<地区>/<批次>/` 的 `point/`、`line/`、`polygon/
 | `DATAGEO_DB_NAME` | 目标数据库名，入库时必填 |
 | `DATAGEO_DB_USER` | 数据库用户，入库时必填 |
 | `DATAGEO_DB_PASSWORD` | 数据库用户密码，填入本机 `.env` |
-| `DATAGEO_DB_SCHEMA` | 目标 schema，默认 `datageo` |
+| `DATAGEO_DB_SCHEMA` | `--save-to-db` 成果表的 schema，默认 `datageo` |
 
 在目标数据库中启用 PostGIS。首次运行时，入库账号需要有创建目标 schema 和成果表的权限，已有成果表时需要查询、插入和更新权限。[PostGIS 扩展说明](https://postgis.net/documentation/getting_started/)
 
@@ -145,11 +152,17 @@ datageo convert --input data/sample.osm --region sample --country-code CN --laye
 # 将样例写入 .env 指定的 PostGIS 数据库
 datageo convert --input data/sample.osm --region sample --country-code CN --layer all --save-to-db
 
+# 采集中国行政区划，将省、市、县边界写入三张基础表
+datageo fetch --region china --save-admin-to-db
+
+# 使用已有的中国 OSM PBF，只写入县级区划
+datageo convert --input D:/osm/china-latest.osm.pbf --region china --level county --save-admin-to-db
+
 # 转换已有的全球 Planet 文件，输出国家级几何
 datageo convert --input D:/osm/planet-latest.osm.pbf --region world --level country
 ```
 
-`fetch` 和 `convert` 都接受 `--save-to-db`。默认导出 GeoJSON，可用 `--output` 指定文件目录。入库成功后终端显示成果表、地区和处理条数。
+`fetch` 和 `convert` 都接受 `--save-to-db` 和 `--save-admin-to-db`。使用 `--save-admin-to-db` 时，可用 `--level province`、`--level city` 或 `--level county` 筛选写入级别。默认导出 GeoJSON，可用 `--output` 指定文件目录。入库成功后终端显示成果表、地区和处理条数。
 
 `datageo fetch --region world` 会下载全球 Planet。默认优先复用本地缓存，`--refresh` 会重新下载。单国提取包可通过 `--country-code` 指定级别映射所用的国家提示，优先使用要素自身的 ISO 标签。按 `--level 6` 可直接筛选 OSM 原始级别。
 
