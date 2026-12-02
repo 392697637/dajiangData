@@ -6,7 +6,41 @@
 
 `DATA` 包含三个数据采集项目和一个数据库同步工具。大疆采集无人机飞行限制区域，高德和天地图采集学校、医院、公园等地图兴趣点（POI）。三个采集项目可分别安装、配置和运行，采集结果写入各自配置的 PostgreSQL/PostGIS 数据库。数据库同步工具负责在源库和目标库之间传输已有的表、函数和视图。
 
-每个项目用 `pyproject.toml` 声明依赖和启动命令，源码位于 `src/<包名>/`。各项目的本机数据库连接和 API Key 保存在各自的 `.env` 中。
+## 项目架构
+
+| 项目目录 | Python 源码包 | 安装后的启动命令 |
+|---|---|---|
+| `DATADAJIANG/` | [src/datadajiang/](DATADAJIANG/src/datadajiang/) | `datadajiang` |
+| `DATAGAODE/` | [src/datagaode/](DATAGAODE/src/datagaode/) | `datagaode` |
+| `DATATIANDI/` | [src/datatiandi/](DATATIANDI/src/datatiandi/) | `datatiandi` |
+| `数据库同步/` | [src/dbsync/](数据库同步/src/dbsync/) | `dbsync` |
+
+### 目录结构
+
+四个项目采用相同的目录布局。以高德为例，`DATAGAODE/` 是项目根目录，`src/` 收纳源码，`src/datagaode/` 是 Python 实际导入的包。
+
+```text
+DATAGAODE/
+├── .gitignore              # 忽略本机配置、虚拟环境、日志和构建产物
+├── pyproject.toml          # 项目信息、依赖和启动入口
+├── README.md               # 安装、配置和使用说明
+├── .env                    # 本机数据库连接和 API Key
+├── src/
+│   └── datagaode/
+│       ├── __init__.py     # Python 包标记
+│       ├── main.py         # 解析命令行参数并启动任务
+│       ├── config.py       # 读取环境变量和 .env，设置运行配置
+│       └── core/           # 采集、空间计算、去重和入库逻辑
+├── tests/                  # 命令行入口测试
+├── data/                   # 静态样例数据，按需使用
+└── logs/                   # 运行日志，启动时创建
+```
+
+### 运行关系
+
+- `pyproject.toml` 将启动命令绑定到对应包的 `main:main`。高德的入口是 `datagaode.main:main`。
+- `config.py` 按系统环境变量、项目根目录的 `.env`、代码默认值的顺序取值。各项目分别维护数据库连接，POI 项目还各自维护 API Key。
+- `main.py` 按参数调用 `core/` 中的业务代码。采集项目查询地图接口并将处理后的结果写入配置的目标表。同步项目按选定范围将数据库对象从源库同步到目标库。
 
 ## 各项目介绍与使用
 
