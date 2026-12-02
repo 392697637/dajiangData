@@ -2,7 +2,16 @@
 
 ## 概述
 
-本模块用于采集高德地图和天地图的 POI（Point of Interest）数据，支持多种搜索模式，统一通过 `main.py` 入口调用。
+本模块用于采集高德地图和天地图的 POI（Point of Interest）数据。现已拆成 [DATAGAODE](../../DATA/DATAGAODE/README.md) 和 [DATATIANDI](../../DATA/DATATIANDI/README.md)，各自拥有入口、配置、数据库连接和 requirements.txt。
+
+独立入口示例（仓库根目录执行）：
+
+```powershell
+python DATA/DATAGAODE/main.py --action poidata --region "东昌府区" --grid-size 50000 --keywords "学校"
+python DATA/DATATIANDI/main.py --action poidata --region "郑州市" --grid-size 50000 --keywords "公园"
+```
+
+下文带 `--category` / `--provider` 的命令使用根目录 `main.py` 兼容入口；独立入口省略这两个参数。数据库连接在对应项目的 `settings.local.json` 中配置，采集参数在对应项目的 `config/settings.py` 中配置。
 
 **核心特性：**
 - 支持从数据库动态获取区域边界（省/市两级）
@@ -148,7 +157,7 @@ Action: Get POI Types
 - POI类型数据存储在数据库中，需要先执行 `--save-to-db` 入库后才能读取
 - 首次使用时，如果数据库中没有数据，会提示"数据库中暂无POI类型数据，请先执行 --save-to-db 入库"
 - 入库操作会先删除旧表再重建（`DROP TABLE IF EXISTS`），请注意数据备份
-- 需要确保配置了正确的数据库连接信息（`config/settings.py` 中的 `DATABASE_CONFIG`）
+- 需要确保对应项目的 `settings.local.json` 或 `config/settings.py` 中配置了正确的数据库连接信息
 
 ---
 
@@ -252,6 +261,9 @@ POI 数据默认直接入库：
 # 搜索郑州市范围内的学校（网格大小50000米=50公里）
 python main.py --category poi --provider amap --action poidata --region "郑州市" --grid-size 50000 --keywords "学校"
 
+# 搜索聊城市东昌府区范围内的学校（网格大小50000米=50公里，需 jc_xian 中有该区边界）
+python main.py --category poi --provider amap --action poidata --region "东昌府区" --grid-size 50000 --keywords "学校"
+
 # 获取河南省范围内所有POI类型（网格大小200000米=200公里）
 python main.py --category poi --provider amap --action poidata --region "河南省" --grid-size 200000 --keywords "all"
 ```
@@ -263,7 +275,7 @@ python main.py --category poi --provider amap --action poidata --region "河南�
 | `--category` | string | 是 | 固定值 `poi` |
 | `--provider` | string | 是 | `amap` 或 `tianditu` |
 | `--action` | string | 是 | 固定值 `poidata` |
-| `--region` | string | 是 | **中文区域名称**（如"河南省"、"郑州市"） |
+| `--region` | string | 是 | **中文区域名称**（如"河南省"、"郑州市"；高德还支持完整区县名，如"东昌府区"） |
 | `--grid-size` | int | 否 | 网格大小（**米**），默认根据区域级别自动设置 |
 | `--keywords` | string | 否 | 搜索关键词；高德支持 `all` 或 `全部` 获取所有类型，天地图需使用具体关键词，例如 `学校`、`医院`、`公园` |
 
@@ -272,6 +284,7 @@ python main.py --category poi --provider amap --action poidata --region "河南�
 - 支持自动去重，避免重复数据
 - 适合大规模区域采集，如城市、省份、全国
 - **区域边界优先从数据库获取**（`jc_sheng` 表查省级，`jc_shi` 表查市级）
+- 高德支持从 `jc_xian` 表按完整区县名称查询边界，例如 `--region "东昌府区"`；区县数据优先按 `adcode` 精确过滤，缺少代码时按 `adname` 精确匹配
 - 数据库查询失败时回退到配置文件 `config/settings.py` 中的 `REGION_CONFIG`
 - 根据区域级别自动过滤数据（市级只保留city匹配，省级只保留province匹配）
 
@@ -281,6 +294,7 @@ python main.py --category poi --provider amap --action poidata --region "河南�
 |----------|--------------|------|
 | 省级 | 200000 米（200公里） | 如河南省 |
 | 市级 | 100000 米（100公里） | 如郑州市 |
+| 区县级（高德） | 50000 米（50公里） | 如东昌府区 |
 
 **数据库表结构**（用于获取区域边界）：
 
@@ -302,6 +316,18 @@ python main.py --category poi --provider amap --action poidata --region "河南�
 | `shicode` | varchar(10) | 城市代码 |
 | `shengname` | varchar(24) | 所属省份名称 |
 | `geom` | geometry(MULTIPOLYGON, 4326) | 几何边界 |
+
+**区县级表 `jc_xian`**（高德）：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `xianname` | varchar(24) | 完整区县名称，如东昌府区 |
+| `xiancode` | varchar(10) | 区县代码，如 371502 |
+| `shiname` | varchar(24) | 所属城市名称 |
+| `shengname` | varchar(24) | 所属省份名称 |
+| `geom` | geometry | 区县边界，经纬度坐标 |
+
+东昌府区示例命令只采集学校；采集该区所有类型时，将 `--keywords "学校"` 改为 `--keywords "all"`。
 
 **返回结果**：
 
@@ -351,13 +377,13 @@ POI 数据默认直接入库：
 ### 方式一：环境变量（推荐）
 
 ```powershell
-$env:AMAP_API_KEY="你的高德Web服务Key"
-$env:TIANDITU_API_KEY="你的天地图搜索服务Key"
+$env:GAODE_API_KEY="你的高德Web服务Key"
+$env:TIANDI_API_KEY="你的天地图搜索服务Key"
 ```
 
 ### 方式二：配置文件
 
-在 `config/settings.py` 中配置：
+在 `DATA/DATAGAODE/config/settings.py` 或 `DATA/DATATIANDI/config/settings.py` 中分别配置：
 
 ```python
 AMAP_CONFIG["api_key"] = "your_key"
@@ -371,7 +397,7 @@ TIANDITU_CONFIG["api_key"] = "your_key"
 - 在天地图开放平台中选择“搜索服务”/“POI搜索服务”类型的 Key，确保是服务器端调用权限。
 - 可通过环境变量临时覆盖当前 Key：
   ```powershell
-  $env:TIANDITU_API_KEY="你的天地图搜索服务Key"
+  $env:TIANDI_API_KEY="你的天地图搜索服务Key"
   ```
 
 ---
@@ -480,8 +506,8 @@ API返回错误: CUQPS_HAS_EXCEEDED_THE_LIMIT
 | 文件 | 说明 |
 |------|------|
 | `main.py` | 命令行入口 |
-| `src/crawlers/amap.py` | 高德 POI 爬虫实现 |
-| `src/crawlers/tianditu.py` | 天地图 POI 爬虫实现 |
-| `src/crawlers/base.py` | 爬虫基类（HTTP请求、JSON保存、数据库操作） |
-| `src/utils/geo.py` | 坐标转换、网格生成工具函数 |
-| `config/settings.py` | API Key、区域、类型配置 |
+| `DATA/DATAGAODE/src/crawler.py` | 高德 POI 爬虫实现 |
+| `DATA/DATATIANDI/src/crawler.py` | 天地图 POI 爬虫实现 |
+| 各项目 `src/base.py` | 本项目 HTTP 请求、JSON 保存、数据库操作 |
+| 各项目 `src/geo.py` | 本项目坐标转换、网格生成工具函数 |
+| 各项目 `config/settings.py` | 本项目 API Key、区域、类型配置 |

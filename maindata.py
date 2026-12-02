@@ -18,7 +18,7 @@ from datasettings import (
     SYNC_VIEWS,
     TARGET_DB,
 )
-from src.dbsync import (
+from DATA.src.dbsync import (
     resolve_functions,
     resolve_tables,
     resolve_views,

@@ -2,6 +2,14 @@
 
 本模块用于采集 DJI FlySafe 禁飞区数据，输出 GeoJSON 文件。
 
+现已独立到 [DATADAJIANG](DATA/DATADAJIANG/README.md)，入口为 `DATA/DATADAJIANG/main.py`，配置为 `DATA/DATADAJIANG/config/settings.py`，数据库连接为 `DATA/DATADAJIANG/settings.local.json`，依赖为 `DATA/DATADAJIANG/requirements.txt`。
+
+```powershell
+python DATA/DATADAJIANG/main.py --region "河南省" --grid-size 200
+```
+
+下文带 `--category dji` 的命令使用根目录兼容入口。
+
 ## 特性
 
 - 使用 DJI FlySafe 公开接口。
@@ -68,14 +76,14 @@ output/dji/flyzones_china_500.0km.geojson
 
 | 文件 | 说明 |
 |------|------|
-| `src/crawlers/dji.py` | DJI 禁飞区爬虫 |
+| `DATA/DATADAJIANG/src/crawler.py` | DJI 禁飞区爬虫 |
 | `src/dji.py` | DJI 相关脚本入口或辅助代码 |
-| `src/utils/geo.py` | 区域分块、坐标处理工具 |
-| `config/settings.py` | 默认坐标、区域配置 |
+| `DATA/DATADAJIANG/src/geo.py` | 区域分块、坐标处理工具 |
+| `DATA/DATADAJIANG/config/settings.py` | 默认坐标、区域配置、独立数据库连接 |
 
 ## 注意事项
 
 1. 大范围爬取建议设置较大的 `--grid-size`，避免请求过多。
 2. 输出为 GeoJSON，适合导入 PostGIS、GeoServer、QGIS 或前端地图。
-3. 若 DJI 接口返回结构变化，需要优先检查 `src/crawlers/dji.py` 的解析逻辑。
+3. 若 DJI 接口返回结构变化，需要优先检查 `DATA/DATADAJIANG/src/crawler.py` 的解析逻辑。
 

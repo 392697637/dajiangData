@@ -1,125 +1,105 @@
 # dajiangData
 
-无人机地理数据工具集，包含三类核心能力：
+数据采集拆分为三个独立项目，各自包含入口、配置、数据库连接、依赖和完整实现，可以单独复制运行。
 
-1. **POI 数据爬取**：高德、天地图 POI 数据采集，支持单点搜索、矩形范围搜索、区域分块搜索
-2. **大疆禁飞区数据**：DJI FlySafe 禁飞区 GeoJSON 采集，支持全国分块爬取
-3. **PGSQL 空间函数**：电子围栏创建、冲突校验、航线碰撞检测、三维 A* 自动线路规划
+| 项目 | 功能 | 入口 | 配置 | 依赖 |
+|---|---|---|---|---|
+| [DATADAJIANG](DATA/DATADAJIANG/README.md) | 大疆禁飞区 | `DATA/DATADAJIANG/main.py` | `DATA/DATADAJIANG/config/settings.py` | `DATA/DATADAJIANG/requirements.txt` |
+| [DATAGAODE](DATA/DATAGAODE/README.md) | 高德 POI | `DATA/DATAGAODE/main.py` | `DATA/DATAGAODE/config/settings.py` | `DATA/DATAGAODE/requirements.txt` |
+| [DATATIANDI](DATA/DATATIANDI/README.md) | 天地图 POI | `DATA/DATATIANDI/main.py` | `DATA/DATATIANDI/config/settings.py` | `DATA/DATATIANDI/requirements.txt` |
 
-## 文档入口
+## 安装
 
-| 文档 | 内容 |
-|------|------|
-| [md_Poi.md](md_Poi.md) | 高德 POI、天地图 POI 爬取说明 |
-| [md_DaJiang.md](md_DaJiang.md) | DJI 禁飞区爬取说明 |
-| [md_PgSql.md](md_PgSql.md) | PostgreSQL/PostGIS 函数脚本说明 |
-
-## 项目架构
-
-```text
-dajiangData/
-├── main.py                    # Python 命令行入口
-├── requirements.txt           # Python 依赖清单
-├── config/
-│   ├── __init__.py
-│   └── settings.py            # 区域边界、API Key、爬虫参数配置
-├── src/
-│   ├── crawlers/
-│   │   ├── base.py            # 爬虫基类（HTTP请求、JSON保存、数据库操作）
-│   │   ├── dji.py             # DJI 禁飞区爬虫实现
-│   │   ├── amap.py            # 高德 POI 爬虫实现
-│   │   └── tianditu.py        # 天地图 POI 爬虫实现
-│   └── utils/
-│       └── geo.py             # 坐标转换、网格生成工具函数
-├── PGSQL/                     # PostGIS 函数脚本目录
-│   ├── 1.对接接口函数.20260602.sql
-│   ├── 1.1接口校验.sql
-│   ├── 2.1电子围栏创建-函数.sql
-│   ├── 2.2电子围栏校验-函数..sql
-│   ├── 2.3电子围栏缓冲+线判断.sql
-│   └── 3.2线路自动规划.sql
-└── output/                    # 爬取输出目录
-    └── dji/                   # DJI 禁飞区输出
-```
-
-## 安装命令
-
-```bash
-# 创建虚拟环境
-python -m venv .venv
-
-# 激活虚拟环境（Windows）
-.venv\Scripts\activate
-
-# 安装依赖
-pip install -r requirements.txt
-```
-
-## 快速命令
-
-```bash
-# 查看命令帮助
-python main.py --help
-
-# 高德 POI：郑州市学校（网格50000米=50公里）
-python main.py --category poi --provider amap --action poidata --region "郑州市" --grid-size 50000 --keywords "学校"
-
-# 高德 POI：河南省所有POI（网格200000米=200公里）
-python main.py --category poi --provider amap --action poidata --region "河南省" --grid-size 200000 --keywords "all"
-
-# 天地图 POI：郑州市公园
-python main.py --category poi --provider tianditu --action poidata --region "郑州市" --grid-size 50000 --keywords "公园"
-
-# DJI 禁飞区：河南省（网格200千米）
-python main.py --category dji --action dji --region "河南省" --grid-size 200
-
-# DJI 禁飞区：全国（网格1000千米）
-python main.py --category dji --action dji --region "中国" --grid-size 1000
-```
-
-## 核心功能特性
-
-| 功能 | 说明 |
-|------|------|
-| 区域边界自动获取 | 优先从数据库 `jc_sheng`/`jc_shi` 表获取，支持省/市两级 |
-| 数据过滤 | 根据区域级别自动过滤，确保 city/province 字段与输入区域匹配 |
-| 限流自动重试 | 触发限流时自动指数退避重试（最多5次） |
-| 详细统计日志 | 输出每个网格和总体的POI类型统计信息 |
-| 独立网格单位 | POI爬虫使用米，DJI爬虫使用千米，互不影响 |
-
-## API Key 配置
-
-### 环境变量方式（推荐）
+进入需要运行的项目安装依赖，例如高德：
 
 ```powershell
-$env:AMAP_API_KEY="你的高德Web服务Key"
-$env:TIANDITU_API_KEY="你的天地图搜索服务Key"
+cd DATA/DATAGAODE
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python main.py --help
 ```
 
-### 配置文件方式
+三个目录可分别创建虚拟环境。根目录 `requirements.txt` 汇总三个项目依赖，供旧入口和数据库同步工具使用。
 
-在 `config/settings.py` 中配置：
-```python
-AMAP_CONFIG["api_key"] = "your_key"
-TIANDITU_CONFIG["api_key"] = "your_key"
+## 运行命令
+
+以下命令在仓库根目录执行，独立入口不再需要 `--category` / `--provider`。
+
+```powershell
+# 大疆禁飞区：河南省，网格单位千米
+python DATA/DATADAJIANG/main.py --region "河南省" --grid-size 200
+
+# 高德 POI：郑州市学校，网格单位米
+python DATA/DATAGAODE/main.py --action poidata --region "郑州市" --grid-size 50000 --keywords "学校"
+
+# 高德 POI：聊城市东昌府区学校，需 jc_xian 中有该区边界
+python DATA/DATAGAODE/main.py --action poidata --region "东昌府区" --grid-size 50000 --keywords "学校"
+
+# 高德 POI：东昌府区全部类型
+python DATA/DATAGAODE/main.py --action poidata --region "东昌府区" --grid-size 50000 --keywords "all"
+
+# 天地图 POI：郑州市公园，网格单位米
+python DATA/DATATIANDI/main.py --action poidata --region "郑州市" --grid-size 50000 --keywords "公园"
+
+# 高德 / 天地图类型列表入库
+python DATA/DATAGAODE/main.py --action poitype --save-poi-to-db
+python DATA/DATATIANDI/main.py --action poitype --save-poi-to-db
 ```
 
-**注意**：
-- DJI 禁飞区接口当前无需 API Key。
-- 天地图 POI 搜索必须使用“天地图搜索服务 V2.0 Key”，不能使用瓦片 Key 或浏览器端 Key。
-- 如果出现 `301012 权限类型错误`，请申请天地图搜索服务 Key 并替换当前 `TIANDITU_API_KEY`。
+## 各自配置数据库
 
-## 文件说明
+现有数据库连接及 API Key 已分别迁入各项目的 `settings.local.json`，该文件已加入 Git 忽略规则。每个项目可独立修改连接，初始连接值沿用拆分前的配置。
 
-| 文件/目录 | 说明 |
-|-----------|------|
-| `main.py` | 命令行入口，解析参数并调用对应爬虫模块 |
-| `requirements.txt` | Python 依赖列表 |
-| `config/settings.py` | 区域配置、API Key、爬虫参数 |
-| `src/crawlers/base.py` | 爬虫基类，封装通用 HTTP 请求和数据库操作 |
-| `src/crawlers/amap.py` | 高德地图 POI 爬虫实现 |
-| `src/crawlers/tianditu.py` | 天地图 POI 爬虫实现 |
-| `src/crawlers/dji.py` | DJI 禁飞区爬虫实现 |
-| `src/utils/geo.py` | 地理工具函数（坐标转换、网格生成等） |
-| `PGSQL/` | PostGIS 空间函数脚本 |
-| `output/` | 爬取数据输出目录 |
+新部署可复制项目内 `settings.local.example.json` 为 `settings.local.json` 后填写。接口地址、入库表名、区域配置及采集参数在各自 `config/settings.py` 中调整。
+
+| 项目 | 数据库环境变量前缀 | API Key 环境变量 |
+|---|---|---|
+| 大疆 | `DAJIANG_DB_` | 无需 Key |
+| 高德 | `GAODE_DB_` | `GAODE_API_KEY` |
+| 天地图 | `TIANDI_DB_` | `TIANDI_API_KEY` |
+
+数据库变量后缀为 `HOST`、`PORT`、`NAME`、`USER`、`PASSWORD`。各项目只读取自己的前缀；配置优先级为项目环境变量 > 本项目 `settings.local.json` > 本项目默认值。
+
+```powershell
+$env:GAODE_DB_HOST="127.0.0.1"
+$env:GAODE_DB_PORT="5432"
+$env:GAODE_DB_NAME="wrj_ky"
+$env:GAODE_DB_USER="postgres"
+$env:GAODE_DB_PASSWORD="你的密码"
+$env:GAODE_API_KEY="你的高德Key"
+```
+
+目标库需启用 PostGIS。省、市边界查询使用各自连接中的 `jc_sheng` / `jc_shi`；高德区县查询使用 `jc_xian`。日志和输出目录固定在各自项目的 `logs/`、`output/` 下。
+
+## 旧入口兼容
+
+根目录 `main.py` 按指定数据源转发到对应的独立项目，例如原命令仍可执行：
+
+```powershell
+python main.py --category poi --provider amap --action poidata --region "东昌府区" --grid-size 50000 --keywords "学校"
+```
+
+数据代码和测试统一整理在 [DATA](DATA/README.md) 中：
+
+```text
+DATA/
+├── DATADAJIANG/    # 大疆独立项目
+├── DATAGAODE/      # 高德独立项目
+├── DATATIANDI/     # 天地图独立项目
+├── src/dbsync.py   # 数据库同步实现
+└── tests/          # 采集及项目隔离测试
+```
+
+各项目只使用自己的配置与采集实现。测试命令：
+
+```powershell
+python -B -m unittest discover -s DATA/tests -v
+```
+
+## 其他工具与文档
+
+- [POI 详细说明](PGSQL/说明/md_Poi.md)
+- [大疆详细说明](md_DaJiang.md)
+- [PostgreSQL/PostGIS 脚本说明](PGSQL/说明/md_PgSql.md)
+- 数据库同步使用根目录 `maindata.py`、`datasettings.py` 和 `DATA/src/dbsync.py`。

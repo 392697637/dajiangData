@@ -1,6 +1,6 @@
 # 数据库同步说明
 
-本文档说明 `maindata.py`、`datasettings.py`、`src/dbsync.py` 的用途和配置方式。
+本文档说明 `maindata.py`、`datasettings.py`、`DATA/src/dbsync.py` 的用途和配置方式。
 
 ## 功能概览
 
@@ -30,7 +30,7 @@
 |------|------|
 | `datasettings.py` | 数据库连接、同步表、函数、视图配置 |
 | `maindata.py` | 数据同步命令行入口 |
-| `src/dbsync.py` | 同步逻辑实现 |
+| `DATA/src/dbsync.py` | 同步逻辑实现 |
 
 ## 配置说明
 
