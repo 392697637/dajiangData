@@ -5,6 +5,17 @@ from psycopg2.extras import Json, execute_values
 
 from ..core.coordinates import WGS84_SRID, postgis_geometry
 from ..core.database import BATCH_SIZE, get_postgis_schema, lock_storage
+from . import admin, building, landuse, railway, road, water
+
+
+GEOMETRY_TYPES_BY_LAYER = {
+    "admin": admin.GEOMETRY_TYPES,
+    "building": building.GEOMETRY_TYPES,
+    "road": road.GEOMETRY_TYPES,
+    "railway": railway.GEOMETRY_TYPES,
+    "water": water.GEOMETRY_TYPES,
+    "landuse": landuse.GEOMETRY_TYPES,
+}
 
 
 class PostGISWriter:
@@ -28,8 +39,13 @@ class PostGISWriter:
 
     # 同批内按要素键保留最后一条，避免一次 INSERT 重复更新同一行。
     def add(self, category, layer, feature):
+        properties = feature["properties"]
+        # 行政区划使用级别作为入库图层名，仍按 admin 的几何规则处理。
+        family = properties.get("layer", "admin")
+        if category not in GEOMETRY_TYPES_BY_LAYER.get(family, ()):
+            raise ValueError(f"{family} 图层不支持 {category} 几何类型")
         key = (category, layer, feature["id"])
-        self.pending[key] = (self.region, *key, Json(feature["geometry"]), Json(feature["properties"]))
+        self.pending[key] = (self.region, *key, Json(feature["geometry"]), Json(properties))
         if len(self.pending) >= BATCH_SIZE:
             self.flush()
 

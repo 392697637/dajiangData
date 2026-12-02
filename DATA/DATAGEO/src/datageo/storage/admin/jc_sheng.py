@@ -1,13 +1,17 @@
 """定义 public.jc_sheng 的字段与省级记录。"""
 
-from ..core.database import AdminTable
+from ...core.database import CodedSpatialTable
 
 
-TABLE = AdminTable(
-    prefix="sheng",
+NAME_FIELD = "shengname"
+TABLE = CodedSpatialTable(
+    schema="public",
+    name="jc_sheng",
+    code_field="shengcode",
+    id_field="shengid",
     description="基础-省数据",
     columns=(
-        ("shengname", 24), ("shengid", 10), ("shengcode", 10), ("geom", None),
+        (NAME_FIELD, 24), ("shengid", 10), ("shengcode", 10), ("geom", None),
         ("wrj_sfky_table", 255), ("gis_dem_table", 255),
     ),
     managed_columns=("wrj_sfky_table", "gis_dem_table"),
@@ -17,7 +21,7 @@ TABLE = AdminTable(
 
 # 组装省表字段，也用于市、县记录引用上级省份。
 def fields(code, name):
-    return {"shengcode": code, "shengid": "156" + code, "shengname": name}
+    return {"shengcode": code, "shengid": "156" + code, NAME_FIELD: name}
 
 
 # 将省级编码和名称转换成入库记录。

@@ -1,9 +1,12 @@
 """把 OSM 要素处理和成果写入串联成一次转换任务。"""
 
 import json
+import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
+from ..processing.admin import ADMIN_LEVELS
 from ..processing.extract import extract_features
 from .geojson import export_run
 
@@ -17,7 +20,7 @@ def export_features(path, output, region, country_hint, levels, layers, categori
         # 同时提取上级区划，供下级记录填写所属省、市信息。
         def collect_admin(writer):
             return extract_features(Path(path), writer, country_hint, levels, ["admin"], ["polygon"],
-                                    ("province", "city", "county"), location_index)
+                                    tuple(ADMIN_LEVELS), location_index)
 
         return save_admin_to_database(database, region, wanted_levels, collect_admin)
 
@@ -44,6 +47,31 @@ def export_features(path, output, region, country_hint, levels, layers, categori
             "requested_levels": sorted(set(map(str, wanted_levels))),
         },
     )
+
+
+# 根据文件体积和任务范围选择节点索引，大文件在独立子进程中转换。
+def run_conversion(job, *, disk_index=False):
+    path = Path(job["path"])
+    world = job["region"] == "world"
+    if not (disk_index or world or path.stat().st_size >= 256 * 1024 * 1024):
+        return export_features(**job, location_index="flex_mem")
+
+    output = Path(job["output"])
+    output.mkdir(parents=True, exist_ok=True)
+    index_type = "dense_file_array" if world else "sparse_file_array"
+    # 使用相对索引文件名兼容 Windows 下含中文的目录。
+    with TemporaryDirectory(prefix=".node-index-", dir=output) as folder:
+        worker_job = {**job, "location_index": f"{index_type},nodes.idx"}
+        completed = subprocess.run(
+            [sys.executable, "-X", "utf8", "-m", "datageo.core.workflow"],
+            input=json.dumps(worker_job),
+            capture_output=True,
+            encoding="utf-8",
+            cwd=folder,
+        )
+        if completed.returncode:
+            raise RuntimeError(completed.stderr.strip() or f"转换进程退出码：{completed.returncode}")
+        return completed.stdout.strip()
 
 
 # 内部转换子进程通过标准输入接收配置，进程退出时释放磁盘索引的原生句柄。

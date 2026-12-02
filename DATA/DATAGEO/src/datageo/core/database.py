@@ -14,19 +14,17 @@ BATCH_SIZE = 1000
 
 
 @dataclass(frozen=True)
-class AdminTable:
-    """记录表名、字段长度和由业务侧维护的字段。"""
+class CodedSpatialTable:
+    """定义具有 gid 主键和业务编码的空间表。"""
 
-    prefix: str
+    schema: str
+    name: str
+    code_field: str
+    id_field: str
     description: str
     columns: tuple[tuple[str, int | None], ...]
     managed_columns: tuple[str, ...] = ()
     column_comments: tuple[tuple[str, str], ...] = ()
-
-    # 根据区划级别的前缀得到表名。
-    @property
-    def name(self):
-        return f"jc_{self.prefix}"
 
 
 # 提供一次完整的数据库事务，退出时关闭连接。
@@ -57,33 +55,31 @@ def get_postgis_schema(cursor):
     return extension[0]
 
 
-# 使用登录账号创建缺少的基础表，gid 的序列随表管理。
-def prepare_admin_tables(cursor, postgis_schema, tables):
+# 按表定义创建空间表、自增主键和空间索引。
+def prepare_coded_table(cursor, postgis_schema, definition):
+    table = sql.Identifier(definition.schema, definition.name)
+    cursor.execute("SELECT pg_catalog.to_regclass(%s)", (table.as_string(cursor),))
+    if cursor.fetchone()[0] is not None:
+        return
+
     geometry_type = sql.Identifier(postgis_schema, "geometry")
-    lock_storage(cursor, "datageo:public:admin")
-    for definition in tables:
-        table_name = definition.name
-        table = sql.Identifier("public", table_name)
-        cursor.execute("SELECT pg_catalog.to_regclass(%s)", (f"public.{table_name}",))
-        if cursor.fetchone()[0] is not None:
-            continue
-        columns = [sql.SQL("gid serial NOT NULL")]
-        for name, length in definition.columns:
-            if length is None:
-                field_type = sql.SQL("{}(Geometry)").format(geometry_type)
-            else:
-                field_type = sql.SQL("varchar({})").format(sql.Literal(length))
-            columns.append(sql.SQL("{} {}").format(sql.Identifier(name), field_type))
-        columns.append(sql.SQL("CONSTRAINT {} PRIMARY KEY (gid)").format(sql.Identifier(f"{table_name}_pkey")))
-        cursor.execute(sql.SQL("CREATE TABLE {} ({})").format(table, sql.SQL(", ").join(columns)))
-        cursor.execute(sql.SQL("CREATE INDEX {} ON {} USING gist (geom)").format(
-            sql.Identifier(f"{table_name}_geom_idx"), table,
-        ))
-        cursor.execute(sql.SQL("COMMENT ON TABLE {} IS %s").format(table), (definition.description,))
-        for column, comment in definition.column_comments:
-            cursor.execute(sql.SQL("COMMENT ON COLUMN {} IS %s").format(
-                sql.Identifier("public", table_name, column),
-            ), (comment,))
+    columns = [sql.SQL("gid serial NOT NULL")]
+    for name, length in definition.columns:
+        if length is None:
+            field_type = sql.SQL("{}(Geometry)").format(geometry_type)
+        else:
+            field_type = sql.SQL("varchar({})").format(sql.Literal(length))
+        columns.append(sql.SQL("{} {}").format(sql.Identifier(name), field_type))
+    columns.append(sql.SQL("CONSTRAINT {} PRIMARY KEY (gid)").format(sql.Identifier(f"{definition.name}_pkey")))
+    cursor.execute(sql.SQL("CREATE TABLE {} ({})").format(table, sql.SQL(", ").join(columns)))
+    cursor.execute(sql.SQL("CREATE INDEX {} ON {} USING gist (geom)").format(
+        sql.Identifier(f"{definition.name}_geom_idx"), table,
+    ))
+    cursor.execute(sql.SQL("COMMENT ON TABLE {} IS %s").format(table), (definition.description,))
+    for column, comment in definition.column_comments:
+        cursor.execute(sql.SQL("COMMENT ON COLUMN {} IS %s").format(
+            sql.Identifier(definition.schema, definition.name, column),
+        ), (comment,))
 
 
 # 兼容用显式 gid 导入的旧表。只有存在新编码时才检查其自增序列。
@@ -119,11 +115,10 @@ def _align_gid_sequence(cursor, table, code_field, codes):
             cursor.execute("SELECT pg_catalog.setval(%s::regclass, %s)", (sequence, largest_gid))
 
 
-# 在同一批次里按行政编码更新已有记录，再插入缺少的记录。
-def write_admin_rows(cursor, postgis_schema, definition, records):
-    table = sql.Identifier("public", definition.name)
-    code_field = f"{definition.prefix}code"
-    id_field = f"{definition.prefix}id"
+# 在同一批次里按业务编码更新已有记录，再插入缺少的记录。
+def write_coded_rows(cursor, postgis_schema, definition, records):
+    table = sql.Identifier(definition.schema, definition.name)
+    code_field = definition.code_field
     fields = [name for name, _ in definition.columns if name not in definition.managed_columns]
     field_list = sql.SQL(", ").join(map(sql.Identifier, fields))
     assignments = []
@@ -133,7 +128,7 @@ def write_admin_rows(cursor, postgis_schema, definition, records):
         identifier = sql.Identifier(field)
         value = sql.SQL("incoming.{}").format(identifier)
         if field != "geom":
-            preferred = ("target", "incoming") if field == id_field else ("incoming", "target")
+            preferred = ("target", "incoming") if field == definition.id_field else ("incoming", "target")
             value = sql.SQL("COALESCE({}, {})").format(*(sql.Identifier(alias, field) for alias in preferred))
         assignments.append(sql.SQL("{} = {}").format(identifier, value))
 

@@ -1,17 +1,15 @@
 """提供区域目录查询、在线采集与离线转换入口。"""
 
 import argparse
-import json
 import re
-import subprocess
 import sys
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import requests
 
 from .config import PROJECT_ROOT, load_settings
 from .core.logger import run_logger
+from .processing.admin import ADMIN_LEVEL_OPTIONS
 from .processing.layers import LAYERS
 from .processing.levels import LEVEL_NAMES, load_level_map
 from .sources.osm import Region, download_extract, read_catalog, region_key
@@ -71,9 +69,9 @@ def build_parser():
     return parser
 
 
-# 每次转换使用独立的节点索引和导出目录。
+# 将命令行选项组装成转换任务。
 def convert_extract(args, settings, path, region, source_url=None, country_hint=None):
-    from .core.workflow import export_features
+    from .core.workflow import run_conversion
 
     if not path.is_file():
         raise FileNotFoundError(f"找不到 OSM 文件：{path}")
@@ -93,26 +91,8 @@ def convert_extract(args, settings, path, region, source_url=None, country_hint=
         "database": settings.database,
         "admin_tables": admin_tables,
     }
-    use_disk = args.disk_index or region == "world" or path.stat().st_size >= 256 * 1024 * 1024
     print(f"开始转换 {path}", file=sys.stderr, flush=True)
-    if not use_disk:
-        return export_features(**job, location_index="flex_mem")
-
-    # 磁盘索引放在子进程中，并用相对文件名兼容 Windows 下含中文的目录。
-    output.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix=".node-index-", dir=output) as folder:
-        index_type = "dense_file_array" if region == "world" else "sparse_file_array"
-        job["location_index"] = f"{index_type},nodes.idx"
-        completed = subprocess.run(
-            [sys.executable, "-X", "utf8", "-m", "datageo.core.workflow"],
-            input=json.dumps(job),
-            capture_output=True,
-            encoding="utf-8",
-            cwd=folder,
-        )
-        if completed.returncode:
-            raise RuntimeError(completed.stderr.strip() or f"转换进程退出码：{completed.returncode}")
-        return completed.stdout.strip()
+    return run_conversion(job, disk_index=args.disk_index)
 
 
 # 命令执行失败时退出非零并保留其它已完成区域的输出。
@@ -125,7 +105,7 @@ def _run_command(args, logger):
                 raise ValueError("--save-admin-to-db 用于中国行政区划 admin 图层")
             if set(args.geometry or ["polygon"]) != {"polygon"}:
                 raise ValueError("--save-admin-to-db 写入 polygon 行政面")
-            if not set(args.level or []).issubset({"province", "city", "county", 4, 5, 6}):
+            if not set(args.level or []).issubset(ADMIN_LEVEL_OPTIONS):
                 raise ValueError("--save-admin-to-db 的 --level 支持 province、city、county 或 4、5、6")
         settings = load_settings(
             save_to_db=admin_tables or getattr(args, "save_to_db", False),

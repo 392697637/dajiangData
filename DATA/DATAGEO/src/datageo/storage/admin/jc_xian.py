@@ -1,11 +1,14 @@
 """定义 public.jc_xian 的字段与县级记录。"""
 
-from ..core.database import AdminTable
+from ...core.database import CodedSpatialTable
 from . import jc_sheng, jc_shi
 
 
-TABLE = AdminTable(
-    prefix="xian",
+TABLE = CodedSpatialTable(
+    schema="public",
+    name="jc_xian",
+    code_field="xiancode",
+    id_field="xianid",
     description="基础-县数据",
     columns=(
         ("xianid", 10), ("xiancode", 10), ("xianname", 24), ("shengcode", 10),

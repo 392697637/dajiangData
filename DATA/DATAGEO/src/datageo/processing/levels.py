@@ -13,9 +13,8 @@ LEVEL_NAMES = {
     "village": "村级",
 }
 
-_BUILTIN_LEVELS = {
-    "CN": {2: "country", 4: "province", 5: "city", 6: "county", 8: "township", 10: "village"}
-}
+CHINA_LEVELS = {2: "country", 4: "province", 5: "city", 6: "county", 8: "township", 10: "village"}
+_BUILTIN_LEVELS = {"CN": CHINA_LEVELS}
 
 PLACE_LEVELS = {
     "country": "country", "state": "province", "province": "province", "region": "province",

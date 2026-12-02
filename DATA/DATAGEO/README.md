@@ -74,21 +74,22 @@ DATAGEO/
 │       ├── core/                  # 坐标转换、数据写入、文件导出和日志
 │       │   ├── __init__.py        # 核心模块子包标记
 │       │   ├── coordinates.py     # 转换 OSM 几何，生成 PostGIS 坐标转换表达式
-│       │   ├── database.py        # 管理数据库事务、基础表建表和通用批量写入
+│       │   ├── database.py        # 管理数据库事务、空间表建表和按编码批量写入
 │       │   ├── geojson.py         # 流式导出 GeoJSON 和 JSON 成果清单
 │       │   ├── logger.py          # 按日期写入命令日志
-│       │   └── workflow.py        # 串联要素处理和存储，提供磁盘索引子进程入口
+│       │   └── workflow.py        # 选择节点索引，并调度解析、导出和入库
 │       ├── sources/               # 查询数据源并下载原始文件
 │       │   ├── __init__.py        # 数据源子包标记
 │       │   └── osm.py             # 读取 Geofabrik 目录，下载和缓存 OSM PBF
 │       ├── processing/            # 解析要素，筛选图层并生成空间几何
 │       │   ├── __init__.py        # 数据处理子包标记
+│       │   ├── admin.py           # 筛选省、市、县边界，统一编码并去重
 │       │   ├── extract.py         # 读取 OSM 对象并生成点、线、面
 │       │   ├── layers.py          # 定义建筑、道路、水系等图层的匹配规则
 │       │   └── levels.py          # 识别行政级别并应用国家映射
 │       └── storage/               # 按 PostGIS 表管理字段和入库规则
 │           ├── __init__.py        # 表存储子包标记
-│           ├── storage.py         # 统一调度通用要素和行政区划入库
+│           ├── storage.py         # 选择目标表、读取上级区划并统一提交入库
 │           ├── features.py        # 通用 features 表的建表和写入规则
 │           ├── jc_sheng.py        # jc_sheng 省表字段和记录映射
 │           ├── jc_shi.py          # jc_shi 市表字段和所属省信息
@@ -101,6 +102,8 @@ DATAGEO/
 └── tests/                          # 自动化测试
     └── test_workflow.py            # 图层转换、行政级别和下载缓存测试
 ```
+
+`main.py` 接收命令和配置。在线采集先通过 `sources/osm.py` 获取原始数据，在线采集和离线转换都由 `core/workflow.py` 调用 `processing/` 生成地理要素。`core/geojson.py` 负责写文件，`storage/storage.py` 负责组织 PostGIS 入库。修改省、市、县或通用要素表的字段时，直接查看 `storage/` 下的同名文件。
 
 GeoJSON 模式在 `output/<地区>/<批次>/` 的 `point/`、`line/`、`polygon/` 目录下保存对应几何。行政区划文件按级别命名，如 `polygon/county.geojson`。其他文件按图层命名，如 `polygon/building.geojson`、`line/road.geojson`。`manifest.json` 记录所选图层、输出文件及要素条数。批次目录在处理成功后发布。
 
