@@ -71,12 +71,13 @@ class BaseCrawler:
             else:
                 raise ValueError(f"不支持的请求方法: {method}")
 
-            # 检查HTTP状态码，非200则抛出异常
+            # HTTP 4xx 和 5xx 统一交给下方分支提取响应详情。
             resp.raise_for_status()
 
             return resp
 
         except requests.exceptions.HTTPError as e:
+            # 优先保留接口错误码和提示。无法提取时只记录响应正文开头，限制日志长度。
             detail = ""
             if e.response is not None:
                 try:

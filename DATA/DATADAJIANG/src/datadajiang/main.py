@@ -14,6 +14,7 @@ def setup_logging():
     logger.setLevel(logging.INFO)
     logger.propagate = False
     filename = str(LOG_DIR / ('crawler_' + datetime.now().strftime('%Y%m%d') + '.log'))
+    # 同一进程重复调用入口时复用当天的处理器，避免一条日志写入多次。
     if not any(isinstance(h, logging.FileHandler) and h.baseFilename == filename for h in logger.handlers):
         handler = logging.FileHandler(filename, encoding='utf-8')
         handler.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
@@ -41,11 +42,13 @@ def build_parser():
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
+    # 区域模式按行政区分块，单点模式按中心和半径查询。入库开关用于区域模式。
     if args.region and any(value is not None for value in (args.lat, args.lng, args.radius)):
         parser.error('--region 与 --lat、--lng、--radius 对应不同查询模式')
     if not args.region and args.save_dji_to_db:
         parser.error('启用入库时请指定 --region')
     logger = setup_logging()
+    # 每次调用复制项目配置，命令行开关只影响本次采集。
     config = deepcopy(DJI_CONFIG)
     if args.save_dji_to_db is not None:
         config['save_to_db'] = args.save_dji_to_db

@@ -15,6 +15,8 @@ _AREA_FIELDS = (
     ("shiid", "市级ID"),
 )
 
+# 每项依次记录数据库列名、GeoJSON 属性名和列注释。
+# descriptio 与 data_sourc 沿用现有目标表的字段名。
 _FEATURE_FIELDS = (
     ("area_id", "area_id", "禁飞区唯一标识"),
     ("name", "name", "禁飞区名称"),
@@ -44,6 +46,7 @@ def find_region(connection, region_name):
     )
     with connection.cursor() as cursor:
         for table_name, name_column, code_column, level, grid_size_km in region_tables:
+            # 历史数据库可能只部署了其中一张边界表，先检查表是否存在。
             cursor.execute("SELECT to_regclass(%s)", (table_name,))
             if cursor.fetchone()[0] is None:
                 continue
@@ -64,6 +67,7 @@ def find_region(connection, region_name):
             if row is None:
                 continue
 
+            # 通过整行 JSON 读取可选的行政区代码和 ID，兼容缺少这些列的历史表。
             name, lat_min, lat_max, lng_min, lng_max, attributes = row
             code = attributes.get(code_column)
             return {
@@ -137,6 +141,7 @@ def _create_table(cursor, table_name):
 def _feature_row(feature, region_info):
     properties = feature.get("properties") or {}
     geometry = feature.get("geometry") or {}
+    # 目标 geom 列存储多面。点要素保留属性，空间列留空。
     polygon = None
     if geometry.get("type") in ("Polygon", "MultiPolygon"):
         polygon = json.dumps(geometry, ensure_ascii=False)
@@ -150,6 +155,7 @@ def _feature_row(feature, region_info):
 def replace_flyzones(connection, table_name, features, region_info):
     """在同一事务内重建目标表、创建索引并写入全部记录。"""
     rows = [_feature_row(feature, region_info) for feature in features]
+    # 空批次直接返回，保留已有的目标表数据。
     if not rows:
         return 0
 
@@ -159,6 +165,8 @@ def replace_flyzones(connection, table_name, features, region_info):
     insert = sql.SQL("INSERT INTO {} ({}) VALUES %s").format(sql.Identifier(table_name), fields)
     values = ", ".join(["%s"] * len(columns) + ["ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON(%s::text), 4326))"])
 
+    # 事务锁让同一 Schema 下同一目标表的替换依次执行，在提交或回滚后释放。
+    # 建表、索引和批量写入共用一个事务，任一步失败都会回滚整次替换。
     with connection, connection.cursor() as cursor:
         cursor.execute(
             "SELECT pg_advisory_xact_lock(hashtext(current_schema()::text), hashtext(%s))",

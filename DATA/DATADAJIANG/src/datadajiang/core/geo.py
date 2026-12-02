@@ -76,6 +76,7 @@ def generate_grid_points(lat_min, lat_max, lng_min, lng_max, grid_size_m):
     if not (-90 <= lat_min <= lat_max <= 90 and -180 <= lng_min <= lng_max <= 180):
         raise ValueError("区域边界的经纬度无效")
 
+    # 使用区域平均纬度估算每一度经度对应的距离，据此计算列数。
     grid_size_km = grid_size_m / 1000.0
     avg_lat = (lat_min + lat_max) / 2
     lat_grid_count = int((lat_max - lat_min) * 111 / grid_size_km) + 1
@@ -93,6 +94,7 @@ def generate_grid_points(lat_min, lat_max, lng_min, lng_max, grid_size_m):
         )
     )
 
+    # 取每格的中心。只分到一格时，中心就是整个范围的中点。
     lat_step = (lat_max - lat_min) / lat_grid_count
     lng_step = (lng_max - lng_min) / lng_grid_count
 
@@ -356,6 +358,7 @@ def parse_dji_response(data):
     if code not in (0, "0"):
         raise RuntimeError(f"大疆接口返回错误，code={code}，message={data.get('message')}")
 
+    # 成功响应可以给出空 areas 列表。缺失列表属于响应格式错误。
     payload = data.get("data")
     if not isinstance(payload, dict) or not isinstance(payload.get("areas"), list):
         raise ValueError("大疆接口响应缺少 areas 列表")

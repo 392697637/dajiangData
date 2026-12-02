@@ -10,6 +10,7 @@ from .storage import find_region, replace_flyzones
 
 
 def _feature_collection(features):
+    # 单点和批量模式共用这层结果结构，空间坐标系标记为 EPSG:4326。
     return {
         "type": "FeatureCollection",
         "features": features,
@@ -73,6 +74,7 @@ class DJIFlySafeCrawler(BaseCrawler):
         if not isfinite(radius) or radius <= 0:
             raise ValueError("查询半径必须是大于 0 的有限值")
 
+        # 大疆接口接收矩形左上角和右下角，由查询中心与半径换算。
         top, left, bottom, right = latlng_to_rectangle(lat, lng, radius)
         params = {
             "ltlat": top,
@@ -96,6 +98,7 @@ class DJIFlySafeCrawler(BaseCrawler):
             return find_region(connection, region_name)
 
     def _get_region(self, region_name):
+        # 预设区域支持配置键和显示名称，例如 china 与中国。
         preset = self.region_config.get(region_name)
         if preset is None:
             preset = next(
@@ -103,6 +106,7 @@ class DJIFlySafeCrawler(BaseCrawler):
                 None,
             )
 
+        # 只采集且命中预设时可直接查询接口。其他情况先查询数据库边界。
         if preset is not None and not self.save_to_db:
             return preset
 
@@ -114,6 +118,7 @@ class DJIFlySafeCrawler(BaseCrawler):
         raise ValueError(f"找不到区域边界：{region_name}，请检查 jc_sheng、jc_shi 或 REGION_CONFIG")
 
     def _save_flyzones_to_db(self, features, region_info=None):
+        # 只有启用入库且采集到数据时，才打开用于替换目标表的连接。
         if not self.save_to_db or not features:
             return 0
         if not self.db_table:
@@ -133,6 +138,7 @@ class DJIFlySafeCrawler(BaseCrawler):
         label = region.get("name", region_name)
         if grid_size_km is None:
             grid_size_km = region.get("grid_size_km", 1000)
+        # 命令行边长以千米为单位，网格计算和单点查询以米为单位。
         grid_size_m = grid_size_km * 1000
         points = generate_grid_points(
             region["lat_min"], region["lat_max"], region["lng_min"], region["lng_max"], grid_size_m
@@ -149,6 +155,7 @@ class DJIFlySafeCrawler(BaseCrawler):
                 result = self.crawl(lat=lat, lng=lng, radius=grid_size_m / 2)
                 features = result["features"]
                 total_features += len(features)
+                # 相邻矩形可能返回同一限制区，按 area_id 保留首次出现的要素。
                 for feature in features:
                     area_id = feature["properties"].get("area_id")
                     if area_id is None:
@@ -161,6 +168,7 @@ class DJIFlySafeCrawler(BaseCrawler):
 
         success_count = len(points) - fail_count
         print(f"网格汇总：成功 {success_count}，失败 {fail_count}，共获取 {len(unique_features)} 个禁飞区")
+        # 汇总所有网格后再判断本批次是否完整，只有完整批次才会进入入库步骤。
         if fail_count:
             raise RuntimeError(f"{label} 有 {fail_count} 个网格失败：{last_error}") from last_error
 
