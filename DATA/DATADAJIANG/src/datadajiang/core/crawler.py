@@ -1,4 +1,4 @@
-"""从大疆接口采集飞行限制区，按需将完整区域结果写入数据库。"""
+"""调用大疆接口执行单点查询和网格采集，汇总区域结果后按配置入库。"""
 
 from contextlib import closing
 from math import isfinite
@@ -10,7 +10,7 @@ from .storage import find_region, replace_flyzones
 
 
 def _feature_collection(features):
-    # 单点和批量模式共用这层结果结构，空间坐标系标记为 EPSG:4326。
+    """将要素封装成单点和批量模式共用的 EPSG:4326 GeoJSON 要素集合。"""
     return {
         "type": "FeatureCollection",
         "features": features,
@@ -22,7 +22,10 @@ def _feature_collection(features):
 
 
 class DJIFlySafeCrawler(BaseCrawler):
+    """按机型查询大疆飞行限制区，支持单点查询和行政区批量采集。"""
+
     def __init__(self, config):
+        """初始化接口地址、默认机型、筛选级别和区域预设。"""
         super().__init__(config)
         self.api_url = config["api_url"]
         self.drones_api_url = config["drones_api_url"]
@@ -34,7 +37,7 @@ class DJIFlySafeCrawler(BaseCrawler):
         self.region_config = config.get("region_config", {})
 
     def get_drones_list(self, force_refresh=False):
-        """获取并缓存大疆接口支持的机型。缓存失败后可重试。"""
+        """获取并缓存支持的机型列表，可用 force_refresh 强制重新请求。"""
         if self.drones_list and not force_refresh:
             return self.drones_list
         try:
@@ -50,6 +53,7 @@ class DJIFlySafeCrawler(BaseCrawler):
         return []
 
     def list_drones(self):
+        """在终端列出支持的机型及命令行使用的型号标识。"""
         drones = self.get_drones_list()
         if not drones:
             print("无法获取无人机型号列表")
@@ -58,6 +62,7 @@ class DJIFlySafeCrawler(BaseCrawler):
             print(f"{index:2d}. {drone['name']} ({drone['slug']})")
 
     def set_drone_model(self, drone_slug):
+        """检查并更新当前机型，机型未列出时提示后继续使用传入值。"""
         drones = self.get_drones_list()
         if drones and not any(drone.get("slug") == drone_slug for drone in drones):
             print(f"警告：无人机型号 {drone_slug} 不在支持列表中")
@@ -94,10 +99,12 @@ class DJIFlySafeCrawler(BaseCrawler):
         return result
 
     def _get_region_bounds_from_db(self, region_name):
+        """用一次数据库连接查找省市边界，查询完成后关闭连接。"""
         with closing(self._get_db_connection()) as connection:
             return find_region(connection, region_name)
 
     def _get_region(self, region_name):
+        """根据区域名称和入库设置确定采集边界，找不到范围时报错。"""
         # 预设区域支持配置键和显示名称，例如 china 与中国。
         preset = self.region_config.get(region_name)
         if preset is None:
@@ -118,6 +125,7 @@ class DJIFlySafeCrawler(BaseCrawler):
         raise ValueError(f"找不到区域边界：{region_name}，请检查 jc_sheng、jc_shi 或 REGION_CONFIG")
 
     def _save_flyzones_to_db(self, features, region_info=None):
+        """按配置将本批次要素写入目标表，并返回实际入库条数。"""
         # 只有启用入库且采集到数据时，才打开用于替换目标表的连接。
         if not self.save_to_db or not features:
             return 0

@@ -1,4 +1,4 @@
-"""读取行政区边界并保存禁飞区数据。"""
+"""从 PostgreSQL 读取省市边界，并在 PostGIS 中原子替换禁飞区结果表。"""
 
 import json
 
@@ -86,6 +86,7 @@ def find_region(connection, region_name):
 
 
 def _create_table(cursor, table_name):
+    """使用传入事务的游标重建目标表、GiST 空间索引和字段注释。"""
     table = sql.Identifier(table_name)
     cursor.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(table))
     cursor.execute(
@@ -139,6 +140,7 @@ def _create_table(cursor, table_name):
 
 
 def _feature_row(feature, region_info):
+    """将 GeoJSON 要素属性、行政区信息及几何转换为一行入库数据。"""
     properties = feature.get("properties") or {}
     geometry = feature.get("geometry") or {}
     # 目标 geom 列存储多面。点要素保留属性，空间列留空。

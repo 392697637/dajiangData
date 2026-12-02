@@ -1,4 +1,4 @@
-"""大疆专用 HTTP、文件与数据库连接。"""
+"""提供采集器共用的 HTTP 请求、JSON 文件输出和 PostgreSQL 连接方法。"""
 import os
 import json
 import requests
@@ -8,6 +8,8 @@ except ImportError:
     psycopg2 = None
 
 class BaseCrawler:
+    """持有采集配置，为子类提供网络请求、结果输出和数据库连接能力。"""
+
     def __init__(self, config):
         """
         初始化爬虫基类
