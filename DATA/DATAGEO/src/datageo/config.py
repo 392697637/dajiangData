@@ -33,7 +33,7 @@ def load_settings(save_to_db=False):
         value = local.get(name)
         return os.getenv(name, default if value is None else value)
 
-    timeout = float(setting("DATAGEO_TIMEOUT", "60"))
+    timeout = float(os.getenv("DATAGEO_TIMEOUT", local.get("DATAGEO_TIMEOUT") or "60"))
     if not 0 < timeout < float("inf"):
         raise ValueError("DATAGEO_TIMEOUT 必须为正数")
 
@@ -60,10 +60,12 @@ def load_settings(save_to_db=False):
             raise ValueError("DATAGEO_DB_SCHEMA 必须使用 1 至 63 字节的有效 schema 名称")
 
     return Settings(
-        cache_dir=PROJECT_ROOT / (setting("DATAGEO_CACHE_DIR") or "data/cache"),
-        output_dir=PROJECT_ROOT / (setting("DATAGEO_OUTPUT_DIR") or "output"),
-        index_url=setting("DATAGEO_INDEX_URL") or "https://download.geofabrik.de/index-v1-nogeom.json",
-        planet_url=setting("DATAGEO_PLANET_URL") or "https://planet.openstreetmap.org/pbf/planet-latest.osm.pbf",
+        cache_dir=PROJECT_ROOT / os.getenv("DATAGEO_CACHE_DIR", local.get("DATAGEO_CACHE_DIR") or "data/cache"),
+        output_dir=PROJECT_ROOT / os.getenv("DATAGEO_OUTPUT_DIR", local.get("DATAGEO_OUTPUT_DIR") or "output"),
+        index_url=os.getenv("DATAGEO_INDEX_URL", local.get("DATAGEO_INDEX_URL") or
+                            "https://download.geofabrik.de/index-v1-nogeom.json"),
+        planet_url=os.getenv("DATAGEO_PLANET_URL", local.get("DATAGEO_PLANET_URL") or
+                             "https://planet.openstreetmap.org/pbf/planet-latest.osm.pbf"),
         timeout=(min(timeout, 10), timeout),
         database=database,
     )

@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, Mock
 import pytest
 from shapely.geometry import shape
 
+from datageo import config
 from datageo.config import Settings
 from datageo.core.levels import boundary_level, load_level_map
 from datageo.core.source import download_extract, read_catalog
@@ -14,6 +15,27 @@ from datageo.main import main
 
 
 SAMPLE = Path(__file__).resolve().parents[1] / "data/sample.osm"
+
+
+# 检查数据库配置只在入库时生效，系统变量可以覆盖项目 .env。
+def test_database_settings(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
+    for key in ("HOST", "PORT", "NAME", "USER", "PASSWORD", "SCHEMA"):
+        monkeypatch.delenv(f"DATAGEO_DB_{key}", raising=False)
+    (tmp_path / ".env").write_text(
+        "DATAGEO_DB_PORT=invalid\nDATAGEO_DB_NAME=geo\nDATAGEO_DB_USER=geo_writer\n"
+        "DATAGEO_DB_PASSWORD='test${literal}'\n", encoding="utf-8",
+    )
+    assert config.load_settings().database is None
+    with pytest.raises(ValueError, match="DATAGEO_DB_PORT"):
+        config.load_settings(save_to_db=True)
+
+    monkeypatch.setenv("DATAGEO_DB_PORT", "5433")
+    settings = config.load_settings(save_to_db=True)
+    assert settings.database == {
+        "host": "127.0.0.1", "port": 5433, "dbname": "geo", "user": "geo_writer",
+        "password": "test${literal}", "schema": "datageo",
+    }
 
 
 # 运行真实转换命令，检查同一县对应的三种几何及源地名点。
