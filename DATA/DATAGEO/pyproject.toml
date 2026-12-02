@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "datageo"
 version = "0.1.0"
-description = "OpenStreetMap 公开地理数据采集与 GeoJSON 转换"
+description = "OpenStreetMap 公开地理数据采集、GeoJSON 导出与 PostGIS 入库"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -13,6 +13,7 @@ dependencies = [
     "python-dotenv>=1.0,<2",
     "osmium>=4.0.2,<5",
     "shapely>=2.0,<3",
+    "psycopg2-binary>=2.9.9,<3",
 ]
 
 [project.optional-dependencies]

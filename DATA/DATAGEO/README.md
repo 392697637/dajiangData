@@ -38,6 +38,7 @@ DATAGEO 从 OpenStreetMap 采集行政区划、建筑、道路、铁路、水系
 
 - Python 3.10 或更高版本，以及 pip。
 - 在线采集需要访问 Geofabrik 或 OSM Planet。离线转换使用已有的 OSM XML 或 PBF 文件。
+- 写入数据库需要可连接的 PostgreSQL 数据库，并在该库启用 PostGIS 扩展。[PostGIS 安装说明](https://postgis.net/documentation/getting_started/)
 - 全球 Planet 和节点索引均占用大量磁盘空间。项目对全球和体积较大的提取包自动启用磁盘索引。[OSM Planet 文件列表](https://planet.openstreetmap.org/pbf/) · [Osmium 索引类型](https://docs.osmcode.org/osmium/latest/osmium-index-types.html)
 
 ## 3. 安装
@@ -75,7 +76,8 @@ DATAGEO/
 │       ├── levels.py               # 识别区划级别与国家映射
 │       ├── layers.py               # 定义图层和 OSM 标签规则
 │       ├── extract.py              # 解析 OSM 对象和点线面几何
-│       └── export.py               # 流式写入 GeoJSON 及运行清单
+│       ├── export.py               # 流式写入 GeoJSON 及运行清单
+│       └── database.py             # 创建 PostGIS 成果表并批量入库
 ├── data/                           # 本地样例和下载数据
 │   ├── sample.osm                  # 包含行政区划和常用地理图层的合成样例
 │   └── cache/                      # 在线采集时创建的 PBF 缓存
@@ -84,11 +86,13 @@ DATAGEO/
     └── test_workflow.py            # 图层转换、行政级别和下载缓存测试
 ```
 
-每次转换生成 `output/<地区>/<批次>/`，下面的 `point/`、`line/`、`polygon/` 存放对应几何的 GeoJSON。行政区划文件按级别命名，如 `polygon/county.geojson`。其他文件按图层命名，如 `polygon/building.geojson`、`line/road.geojson`。`manifest.json` 记录所选图层、输出文件及要素条数。批次目录在处理成功后发布。
+GeoJSON 模式在 `output/<地区>/<批次>/` 的 `point/`、`line/`、`polygon/` 目录下保存对应几何。行政区划文件按级别命名，如 `polygon/county.geojson`。其他文件按图层命名，如 `polygon/building.geojson`、`line/road.geojson`。`manifest.json` 记录所选图层、输出文件及要素条数。批次目录在处理成功后发布。
+
+入库模式写入 `datageo.features`。`region` 保存地区，`geometry_type` 保存点、线、面类别，`layer` 保存区划级别或普通图层名，`osm_id` 保存带对象类型的 OSM 编号，`properties` 保存 JSONB 属性。`geom` 使用 SRID 4326，首次建表时创建 GiST 空间索引。再次采集会更新同一地区、几何、图层和 OSM 编号的记录，并保留本次未采集的记录。
 
 ## 5. .env 配置项说明
 
-在项目目录复制 `.env.example` 为 `.env` 后即可调整路径和下载配置。系统环境变量优先于 `.env`。
+在项目目录复制 `.env.example` 为 `.env` 后即可调整路径、下载配置和数据库连接。已有 `.env` 可直接追加数据库配置。系统环境变量优先于 `.env`。
 
 | 配置项 | 用途 |
 |---|---|
@@ -97,6 +101,18 @@ DATAGEO/
 | `DATAGEO_INDEX_URL` | Geofabrik 区域目录地址 |
 | `DATAGEO_PLANET_URL` | 全球 Planet PBF 地址 |
 | `DATAGEO_TIMEOUT` | 连接和读取超时配置 |
+| `DATAGEO_DB_HOST` | PostgreSQL 地址，默认 `127.0.0.1` |
+| `DATAGEO_DB_PORT` | PostgreSQL 端口，默认 `5432` |
+| `DATAGEO_DB_NAME` | 目标数据库名，入库时必填 |
+| `DATAGEO_DB_USER` | 数据库用户，入库时必填 |
+| `DATAGEO_DB_PASSWORD` | 数据库用户密码，填入本机 `.env` |
+| `DATAGEO_DB_SCHEMA` | 目标 schema，默认 `datageo` |
+
+在目标数据库中启用 PostGIS。首次运行时，入库账号需要有创建目标 schema 和成果表的权限，已有成果表时需要查询、插入和更新权限。[PostGIS 扩展说明](https://postgis.net/documentation/getting_started/)
+
+```sql
+CREATE EXTENSION IF NOT EXISTS postgis;
+```
 
 ## 6. 运行示例
 
@@ -118,9 +134,14 @@ datageo fetch --region china --country-code CN --geometry polygon --geometry poi
 # 使用自带的合成样例离线导出全部图层
 datageo convert --input data/sample.osm --region sample --country-code CN --layer all
 
+# 将样例写入 .env 指定的 PostGIS 数据库
+datageo convert --input data/sample.osm --region sample --country-code CN --layer all --save-to-db
+
 # 转换已有的全球 Planet 文件，输出国家级几何
 datageo convert --input D:/osm/planet-latest.osm.pbf --region world --level country
 ```
+
+`fetch` 和 `convert` 都接受 `--save-to-db`。默认导出 GeoJSON，可用 `--output` 指定文件目录。入库成功后终端显示成果表、地区和处理条数。
 
 `datageo fetch --region world` 会下载全球 Planet。默认优先复用本地缓存，`--refresh` 会重新下载。单国提取包可通过 `--country-code` 指定级别映射所用的国家提示，优先使用要素自身的 ISO 标签。按 `--level 6` 可直接筛选 OSM 原始级别。
 

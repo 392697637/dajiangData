@@ -44,23 +44,25 @@ def add_export_options(parser):
     parser.add_argument("--level", action="append", type=level_filter, help="筛选 admin 图层的行政级别，可重复")
     parser.add_argument("--country-code", type=country_code, help="缺少国家标签时使用的 ISO 代码")
     parser.add_argument("--level-map", type=Path, help="自定义国家行政级别映射 JSON")
-    parser.add_argument("--output", type=Path, help="输出目录，默认使用项目配置")
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("--output", type=Path, help="GeoJSON 输出目录，默认使用项目配置")
+    target.add_argument("--save-to-db", action="store_true", help="使用项目数据库配置写入 PostGIS")
     parser.add_argument("--disk-index", action="store_true", help="使用磁盘节点索引，大文件和全球提取包自动启用")
 
 
 # 区域必须显式指定，避免把全球下载当成默认操作。
 def build_parser():
-    parser = argparse.ArgumentParser(description="从 OpenStreetMap 采集行政区划、建筑和其他公开地理数据，导出 GeoJSON")
+    parser = argparse.ArgumentParser(description="从 OpenStreetMap 采集公开地理数据，导出 GeoJSON 或写入 PostGIS")
     commands = parser.add_subparsers(dest="command", required=True)
     catalog = commands.add_parser("regions", help="查看 Geofabrik 下载区域 ID")
     catalog.add_argument("--parent", help="只显示指定父区域的直接下级")
 
-    fetch = commands.add_parser("fetch", help="下载 PBF 并导出 GeoJSON")
+    fetch = commands.add_parser("fetch", help="下载 PBF 并导出 GeoJSON 或写入 PostGIS")
     fetch.add_argument("--region", action="append", required=True, help="Geofabrik 区域 ID 或 world，可重复")
     fetch.add_argument("--refresh", action="store_true", help="重新下载源文件")
     add_export_options(fetch)
 
-    convert = commands.add_parser("convert", help="将已有 OSM XML 或 PBF 转成 GeoJSON")
+    convert = commands.add_parser("convert", help="将已有 OSM XML 或 PBF 转成 GeoJSON 或写入 PostGIS")
     convert.add_argument("--input", required=True, type=Path, help="本地 .osm 或 .osm.pbf 文件")
     convert.add_argument("--region", required=True, help="输出区域名称，如 china 或 world")
     add_export_options(convert)
@@ -74,7 +76,6 @@ def convert_extract(args, settings, path, region, source_url=None, country_hint=
     if not path.is_file():
         raise FileNotFoundError(f"找不到 OSM 文件：{path}")
     output = (args.output or settings.output_dir).resolve()
-    output.mkdir(parents=True, exist_ok=True)
     requested_layers = args.layer or ["admin"]
     job = {
         "path": str(path.resolve()),
@@ -86,6 +87,7 @@ def convert_extract(args, settings, path, region, source_url=None, country_hint=
         "categories": sorted(set(args.geometry or GEOMETRIES)),
         "wanted_levels": args.level or [],
         "source_url": source_url,
+        "database": settings.database,
     }
     use_disk = args.disk_index or region == "world" or path.stat().st_size >= 256 * 1024 * 1024
     print(f"开始转换 {path}", file=sys.stderr, flush=True)
@@ -93,6 +95,7 @@ def convert_extract(args, settings, path, region, source_url=None, country_hint=
         return export_features(**job, location_index="flex_mem")
 
     # 磁盘索引放在子进程中，并用相对文件名兼容 Windows 下含中文的目录。
+    output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".node-index-", dir=output) as folder:
         index_type = "dense_file_array" if region == "world" else "sparse_file_array"
         job["location_index"] = f"{index_type},nodes.idx"
@@ -105,14 +108,14 @@ def convert_extract(args, settings, path, region, source_url=None, country_hint=
         )
         if completed.returncode:
             raise RuntimeError(completed.stderr.strip() or f"转换进程退出码：{completed.returncode}")
-        return Path(completed.stdout.strip())
+        return completed.stdout.strip()
 
 
 # 命令执行失败时退出非零并保留其它已完成区域的输出。
 def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
-        settings = load_settings()
+        settings = load_settings(save_to_db=getattr(args, "save_to_db", False))
         if args.command == "convert":
             print(convert_extract(args, settings, args.input, region_key(args.region)))
             return 0

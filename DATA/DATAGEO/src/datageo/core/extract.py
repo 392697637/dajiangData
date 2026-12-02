@@ -192,15 +192,23 @@ def extract_features(path, writer, country_hint, levels, layers, categories, wan
     }
 
 
-# 将一次 OSM 转换及其元数据发布到新的 GeoJSON 批次目录。
+# 将一次 OSM 转换写入选定的成果位置。
 def export_features(path, output, region, country_hint, levels, layers, categories, wanted_levels,
-                    source_url, location_index):
+                    source_url, location_index, database=None):
+    # 文件和数据库复用同一套要素解析和筛选逻辑。
+    def collect(writer):
+        return extract_features(Path(path), writer, country_hint, levels, layers, categories,
+                                wanted_levels, location_index)
+
+    if database is not None:
+        from .database import save_to_database
+
+        return save_to_database(database, region, collect)
+
     return export_run(
         Path(output),
         region,
-        lambda writer: extract_features(
-            Path(path), writer, country_hint, levels, layers, categories, wanted_levels, location_index
-        ),
+        collect,
         {
             "source_file": path,
             "source_url": source_url,
@@ -225,6 +233,6 @@ def _run_worker():
 if __name__ == "__main__":
     try:
         _run_worker()
-    except (OSError, RuntimeError, ValueError) as exc:
+    except (OSError, RuntimeError, ValueError, ImportError) as exc:
         print(exc, file=sys.stderr)
         raise SystemExit(1)
