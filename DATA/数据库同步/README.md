@@ -621,6 +621,9 @@ dbsync --only views --views public.vw_name
 在项目根目录安装测试依赖并运行 pytest。
 
 ```powershell
+# 以可编辑模式安装项目，并安装 test 依赖组中的 pytest
 python -m pip install -e ".[test]"
+
+# 使用当前 Python 环境运行 tests/ 目录中的测试
 python -m pytest
 ```
