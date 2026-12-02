@@ -71,8 +71,12 @@ DATAGEO/
 │       ├── __init__.py            # Python 包标记
 │       ├── main.py                # 解析命令行参数并启动采集或转换
 │       ├── config.py              # 加载项目 .env 和系统环境变量
-│       ├── core/                  # 组织转换与成果写入流程
-│       │   ├── __init__.py        # 核心流程子包标记
+│       ├── core/                  # 坐标转换、数据写入、文件导出和日志
+│       │   ├── __init__.py        # 核心模块子包标记
+│       │   ├── coordinates.py     # 转换 OSM 几何，生成 PostGIS 坐标转换表达式
+│       │   ├── database.py        # 管理数据库事务、基础表建表和通用批量写入
+│       │   ├── geojson.py         # 流式导出 GeoJSON 和 JSON 成果清单
+│       │   ├── logger.py          # 按日期写入命令日志
 │       │   └── workflow.py        # 串联要素处理和存储，提供磁盘索引子进程入口
 │       ├── sources/               # 查询数据源并下载原始文件
 │       │   ├── __init__.py        # 数据源子包标记
@@ -82,20 +86,25 @@ DATAGEO/
 │       │   ├── extract.py         # 读取 OSM 对象并生成点、线、面
 │       │   ├── layers.py          # 定义建筑、道路、水系等图层的匹配规则
 │       │   └── levels.py          # 识别行政级别并应用国家映射
-│       └── storage/               # 保存转换成果
-│           ├── __init__.py        # 成果存储子包标记
-│           ├── admin.py           # 建立省、市、县基础表并批量写入行政区划面
-│           ├── geojson.py         # 流式写入 GeoJSON 及运行清单
-│           └── postgis.py        # 创建 PostGIS 成果表并批量入库
+│       └── storage/               # 按 PostGIS 表管理字段和入库规则
+│           ├── __init__.py        # 表存储子包标记
+│           ├── storage.py         # 统一调度通用要素和行政区划入库
+│           ├── features.py        # 通用 features 表的建表和写入规则
+│           ├── jc_sheng.py        # jc_sheng 省表字段和记录映射
+│           ├── jc_shi.py          # jc_shi 市表字段和所属省信息
+│           └── jc_xian.py         # jc_xian 县表字段和所属省、市信息
 ├── data/                           # 本地样例和下载数据
 │   ├── sample.osm                  # 包含行政区划和常用地理图层的合成样例
 │   └── cache/                      # 在线采集时创建的 PBF 缓存
 ├── output/                         # 自动创建的分层 GeoJSON 成果目录
+├── logs/                           # 自动生成的每日运行日志
 └── tests/                          # 自动化测试
     └── test_workflow.py            # 图层转换、行政级别和下载缓存测试
 ```
 
 GeoJSON 模式在 `output/<地区>/<批次>/` 的 `point/`、`line/`、`polygon/` 目录下保存对应几何。行政区划文件按级别命名，如 `polygon/county.geojson`。其他文件按图层命名，如 `polygon/building.geojson`、`line/road.geojson`。`manifest.json` 记录所选图层、输出文件及要素条数。批次目录在处理成功后发布。
+
+命令进度、成果位置或入库条数、失败原因写入 `logs/datageo_YYYYMMDD.log`。坐标模块支持用 PostGIS 按目标 SRID 重投影。当前采集成果使用 WGS 84（EPSG:4326）。[PostGIS ST_Transform 文档](https://postgis.net/docs/ST_Transform.html)
 
 入库模式写入 `datageo.features`。`region` 保存地区，`geometry_type` 保存点、线、面类别，`layer` 保存区划级别或普通图层名，`osm_id` 保存带对象类型的 OSM 编号，`properties` 保存 JSONB 属性。`geom` 使用 SRID 4326，首次建表时创建 GiST 空间索引。再次采集会更新同一地区、几何、图层和 OSM 编号的记录，并保留本次未采集的记录。
 

@@ -10,7 +10,8 @@ from tempfile import TemporaryDirectory
 
 import requests
 
-from .config import load_settings
+from .config import PROJECT_ROOT, load_settings
+from .core.logger import run_logger
 from .processing.layers import LAYERS
 from .processing.levels import LEVEL_NAMES, load_level_map
 from .sources.osm import Region, download_extract, read_catalog, region_key
@@ -115,9 +116,9 @@ def convert_extract(args, settings, path, region, source_url=None, country_hint=
 
 
 # 命令执行失败时退出非零并保留其它已完成区域的输出。
-def main(argv=None):
-    args = build_parser().parse_args(argv)
+def _run_command(args, logger):
     try:
+        logger.info("开始执行 %s", args.command)
         admin_tables = getattr(args, "save_admin_to_db", False)
         if admin_tables:
             if args.country_code not in (None, "CN") or set(args.layer or ["admin"]) != {"admin"}:
@@ -131,7 +132,9 @@ def main(argv=None):
             database_schema="public" if admin_tables else None,
         )
         if args.command == "convert":
-            print(convert_extract(args, settings, args.input, region_key(args.region)))
+            result = convert_extract(args, settings, args.input, region_key(args.region))
+            logger.info("转换完成 %s", result)
+            print(result)
             return 0
 
         with requests.Session() as session:
@@ -139,6 +142,7 @@ def main(argv=None):
                 for region in sorted(read_catalog(session, settings).values(), key=lambda item: item.id):
                     if args.parent is None or region.parent == args.parent:
                         print(f"{region.id}\t{region.name}\t{region.country_code or ''}")
+                logger.info("区域目录读取完成")
                 return 0
 
             requested = list(dict.fromkeys(map(region_key, args.region)))
@@ -151,12 +155,27 @@ def main(argv=None):
                 region = regions[key]
                 if admin_tables and region.country_code not in (None, "CN"):
                     raise ValueError(f"{region.id} 的国家代码是 {region.country_code}，请选择中国区域")
+                logger.info("准备 %s 的 OSM 数据", region.id)
                 print(f"准备 {region.id} 的 OSM 数据", file=sys.stderr, flush=True)
                 path = download_extract(session, settings, region, args.refresh)
-                print(convert_extract(args, settings, path, key, region.url, region.country_code), flush=True)
+                result = convert_extract(args, settings, path, key, region.url, region.country_code)
+                logger.info("采集完成 %s", result)
+                print(result, flush=True)
         return 0
     except (OSError, ValueError, RuntimeError, ImportError, KeyError, requests.RequestException) as exc:
+        logger.error("采集失败：%s", exc)
         print(f"采集失败：{exc}", file=sys.stderr)
+        return 1
+
+
+# 为命令打开按日期命名的日志，命令结束后释放句柄。
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    try:
+        with run_logger(PROJECT_ROOT / "logs") as logger:
+            return _run_command(args, logger)
+    except OSError as exc:
+        print(f"日志初始化失败：{exc}", file=sys.stderr)
         return 1
 
 

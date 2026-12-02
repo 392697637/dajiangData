@@ -5,14 +5,14 @@ import sys
 from pathlib import Path
 
 from ..processing.extract import extract_features
-from ..storage.geojson import export_run
+from .geojson import export_run
 
 
 # 将一次 OSM 转换写入选定的成果位置。
 def export_features(path, output, region, country_hint, levels, layers, categories, wanted_levels,
                     source_url, location_index, database=None, admin_tables=False):
     if admin_tables:
-        from ..storage.admin import save_admin_to_database
+        from ..storage.storage import save_admin_to_database
 
         # 同时提取上级区划，供下级记录填写所属省、市信息。
         def collect_admin(writer):
@@ -27,7 +27,7 @@ def export_features(path, output, region, country_hint, levels, layers, categori
                                 wanted_levels, location_index)
 
     if database is not None:
-        from ..storage.postgis import save_to_database
+        from ..storage.storage import save_to_database
 
         return save_to_database(database, region, collect)
 
