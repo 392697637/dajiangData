@@ -1,4 +1,5 @@
 """加载本机数据库连接，定义大疆接口、区域预设和禁飞区入库配置。"""
+import json
 import os
 from pathlib import Path
 
@@ -35,17 +36,9 @@ DATABASE_CONFIG = {
     "password": _setting("DAJIANG_DB_PASSWORD", ""),
 }
 
-# 区域边界查询不到匹配记录时，从这里查找预设范围。
-REGION_CONFIG = {
-    "china": {
-        "name": "中国",
-        "lat_min": 18.0,
-        "lat_max": 54.0,
-        "lng_min": 73.0,
-        "lng_max": 135.0,
-        "grid_size_km": 1000,  # 使用此区域预设时的网格边长，单位千米
-    },
-}
+# 从随软件包分发的 JSON 加载区域预设。
+with (Path(__file__).parent / "data" / "regions.json").open(encoding="utf-8-sig") as region_file:
+    REGION_CONFIG = json.load(region_file)
 
 # 大疆接口、默认机型、飞行区筛选级别和入库表配置。
 DJI_CONFIG = {

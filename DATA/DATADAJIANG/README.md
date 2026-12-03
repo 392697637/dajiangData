@@ -45,6 +45,8 @@ DATADAJIANG/                        # 大疆禁飞区采集项目根目录
 │       ├── __init__.py             # 标记可导入的项目包
 │       ├── main.py                 # 解析参数并运行采集或查询任务
 │       ├── config.py               # 加载数据库配置、预设区域和大疆接口参数
+│       ├── data/                   # 随采集程序分发的静态数据
+│       │   └── regions.json        # 区域预设的经纬度范围
 │       └── core/                   # 禁飞区采集、几何处理和入库逻辑
 │           ├── __init__.py         # 标记可导入的业务子包
 │           ├── base.py             # 封装 HTTP 请求和数据库连接
@@ -74,7 +76,7 @@ DATADAJIANG/                        # 大疆禁飞区采集项目根目录
 
 在项目根目录的 `.env` 中填写下表变量，每行使用 `变量名=值` 格式。Git 忽略该文件。
 
-程序对每个字段按「大疆环境变量 → `.env` → 代码默认值」的顺序取值。采集接口、默认无人机型号、预设区域及入库表名在 Python 配置中维护。[config.py](src/datadajiang/config.py)
+程序对每个字段按「大疆环境变量 → `.env` → 代码默认值」的顺序取值。采集接口、默认无人机型号及入库表名在 Python 配置中维护。[config.py](src/datadajiang/config.py)
 
 | 环境变量 | 用途 |
 |---|---|
@@ -99,7 +101,7 @@ DAJIANG_DB_PASSWORD="你的数据库密码"
 行政区网格的边长单位为千米，单点查询的半径单位为米。
 
 1. `main.py` 读取参数和项目配置，根据 `--region` 选择行政区批量采集或单点查询。[启动和参数](src/datadajiang/main.py)
-2. **行政区采集**默认从 `jc_sheng`、`jc_shi` 查找省、市边界，再按网格采集和去重。查不到边界时使用 `REGION_CONFIG` 中的区域预设。命令行默认按 1000 千米网格分块，可通过 `--grid-size` 调整。区域采集默认入库，指定 `--output-geojson` 时导出文件，匹配到区域预设时直接使用预设边界。
+2. **行政区采集**默认从 `jc_sheng`、`jc_shi` 查找省、市边界，查不到匹配记录时使用区域预设。指定 `--output-geojson` 时导出文件，命中预设即可直接使用配置。中国预设取自 DataV `areas_v3` 中国 GeoJSON 的外接矩形，支持 `--region 中国` 和 `--region china`。命令行默认按 1000 千米网格分块，可通过 `--grid-size` 调整。[区域配置](src/datadajiang/data/regions.json)
 3. **单点查询**用中心坐标和半径换算查询矩形，直接调用大疆接口并将结果保存为 GeoJSON。
 
 ### 成果

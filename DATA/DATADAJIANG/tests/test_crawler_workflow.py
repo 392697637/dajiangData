@@ -127,7 +127,8 @@ def test_geojson_serialization_error_keeps_existing_output(tmp_path):
 # 验证任一网格查询失败时，批次退出并跳过目标表写入。
 def test_failed_grid_prevents_saving_valid_features_from_other_grids(monkeypatch):
     crawler = DJIFlySafeCrawler(deepcopy(DJI_CONFIG))
-    monkeypatch.setattr(crawler, "_get_region", Mock(return_value=DJI_CONFIG["region_config"]["china"]))
+    region = {"name": "测试区域", "lat_min": 30, "lat_max": 31, "lng_min": 110, "lng_max": 112}
+    monkeypatch.setattr(crawler, "_get_region", Mock(return_value=region))
     failure = SimpleNamespace(json=lambda: {"code": 100, "message": "测试接口错误"})
     success = SimpleNamespace(
         json=lambda: {
@@ -140,6 +141,6 @@ def test_failed_grid_prevents_saving_valid_features_from_other_grids(monkeypatch
     monkeypatch.setattr(crawler, "_save_flyzones_to_db", save)
 
     with pytest.raises(RuntimeError, match="1 个网格失败"):
-        crawler.crawl_region("中国", grid_size_km=5000)
+        crawler.crawl_region("测试区域", grid_size_km=150)
 
     save.assert_not_called()
