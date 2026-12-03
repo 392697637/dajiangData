@@ -9,12 +9,16 @@ from tempfile import TemporaryDirectory
 
 from ..processing.admin import ADMIN_LEVELS
 from ..processing.geojson_features import collect_features
-from ..processing.layers import JC_TABLES, LAYER_GEOMETRIES
+from ..processing.layers import JC_TABLES, LAYERS
 from ..processing.levels import load_level_map
+from ..sources.catalog import OSM_FORMATS
 from ..sources.download import download_source
+from ..sources.download_links import resolve_boundary_url
+from ..sources.gazetteers import open_geonames, open_meteo_features, validate_geonames
 from ..sources.geofabrik.client import validate_pbf
 from ..sources.geofabrik.parser import extract_features
-from ..sources.geojson import read_geojson
+from ..sources.geojson import read_geojson, read_geojson_zip
+from ..sources.overpass import query_url, validate_osm_xml
 from ..sources.poi86 import client as poi86_client
 from ..sources.poi86.mapping import map_layer as map_poi86_layer
 from .geojson import ATTRIBUTION, LICENSE_URL, export_run
@@ -59,13 +63,15 @@ def export_features(path, output, region, country_hint, levels, layers, categori
         collect,
         {
             "source_file": path,
-            "provider": "osm",
+            "provider": dataset["provider"] if dataset is not None else "osm",
             "source_url": source_url,
             "country_code_hint": country_hint,
             "requested_layers": layers,
             "requested_geometries": categories,
             "requested_levels": sorted(set(map(str, wanted_levels))),
-            **({key: dataset[key] for key in ("source_id", "source_format", "attribution", "license", "target_table")}
+            **({key: dataset[key] for key in (
+                "source_id", "source_format", "attribution", "license", "target_table", "bbox"
+            ) if key in dataset}
                if dataset is not None else {}),
         },
         database,
@@ -75,41 +81,62 @@ def export_features(path, output, region, country_hint, levels, layers, categori
 
 # 下载清单中的一个来源，并沿用对应格式的解析和成果输出流程。
 def run_configured_source(session, settings, source, output, *, refresh=False):
-    geometries = tuple(category for category in source.geometries if category in LAYER_GEOMETRIES[source.layer])
-    if not geometries:
-        raise ValueError(f"{source.id} 的 {source.layer} 图层与所选几何类型没有交集")
-
+    geometries = source.geometries
     path = source.path
     source_url = None
     if source.provider == "poi86":
         path, source_url = poi86_client.fetch_file(session, settings, source, refresh=refresh)
     elif source.url:
-        suffix = ".osm.pbf" if source.format == "osm-pbf" else ".geojson"
-        validate = validate_pbf if source.format == "osm-pbf" else read_geojson
-        path, source_url = download_source(session, settings, source, suffix, validate, refresh=refresh)
+        suffix, validate = {
+            "osm-pbf": (".osm.pbf", validate_pbf),
+            "osm-xml": (".osm", validate_osm_xml),
+            "geojson": (".geojson", read_geojson),
+            "geojson-zip": (".zip", read_geojson_zip),
+            "geocoding-json": (".json", lambda path: open_meteo_features(path, source.country_code)),
+            "geonames-zip": (".zip", lambda path: validate_geonames(path, source.country_code)),
+        }[source.format]
+        path, source_url = download_source(
+            session, settings, source, suffix, validate, refresh=refresh,
+            url=query_url(source) if source.provider == "overpass" else None,
+            resolve_url=(
+                lambda url: resolve_boundary_url(session, settings.timeout, url)
+            ) if source.provider == "geoboundaries" else None,
+        )
     if not path.is_file():
         raise FileNotFoundError(f"找不到数据源文件：{path}")
 
     dataset = {
         "source_id": source.id, "provider": source.provider, "source_format": source.format,
-        "source_url": source_url, "layer": source.layer, "target_table": JC_TABLES[source.layer],
+        "source_url": source_url,
         "attribution": source.attribution, "license": source.license,
     }
+    if source.layer != "all":
+        dataset.update(layer=source.layer, target_table=JC_TABLES[source.layer])
+    if source.bbox is not None:
+        dataset["bbox"] = source.bbox
     admin_tables = source.admin_tables and settings.database is not None
-    if source.format == "osm-pbf":
+    if source.format in OSM_FORMATS:
         dataset["attribution"] = source.attribution or ATTRIBUTION
         dataset["license"] = source.license or LICENSE_URL
         return run_conversion({
             "path": str(path), "output": str(output), "region": source.region,
-            "country_hint": source.country_code, "levels": load_level_map(), "layers": [source.layer],
+            "country_hint": source.country_code, "levels": load_level_map(),
+            "layers": list(LAYERS) if source.layer == "all" else [source.layer],
             "categories": list(geometries), "wanted_levels": [], "source_url": source_url,
             "database": settings.database, "admin_tables": admin_tables, "dataset": dataset,
         })
 
     if source.provider == "poi86":
         dataset_context = poi86_client.open_dataset(path, source)
+    elif source.format == "geocoding-json":
+        dataset_context = nullcontext(({}, open_meteo_features(path, source.country_code), "EPSG:4326"))
+    elif source.format == "geonames-zip":
+        with open_geonames(path, source.country_code) as features:
+            return _write_geojson_source(settings, source, output, path, dataset, geometries, admin_tables,
+                                         {}, features, "EPSG:4326")
     else:
-        header, features = read_geojson(path)
+        reader = read_geojson_zip if source.format == "geojson-zip" else read_geojson
+        header, features = reader(path)
         dataset_context = nullcontext((header, features, "EPSG:4326"))
     with dataset_context as (header, features, crs):
         return _write_geojson_source(settings, source, output, path, dataset, geometries, admin_tables,
@@ -122,16 +149,25 @@ def _write_geojson_source(settings, source, output, path, dataset, geometries, a
     for key in ("attribution", "license"):
         if dataset[key] is None and isinstance(header.get(key), str):
             dataset[key] = header[key]
-    fields = {name: getattr(source, name) for name in ("layer", "id_field", "level_field", "code_field", "country_code")}
+    fields = {name: getattr(source, name) for name in (
+        "layer", "id_field", "level_field", "code_field", "country_code", "admin_level"
+    )}
     transformer = _projection(crs)
 
     def map_properties(properties):
-        return map_poi86_layer(source.layer, properties)
+        mapped = {
+            field: properties[original] for field, original in source.property_map.items()
+            if properties.get(field) is None and properties.get(original) is not None
+        }
+        if source.provider == "poi86":
+            mapped.update(map_poi86_layer(source.layer, {**properties, **mapped}))
+        return mapped
 
     def collect(writer):
         return collect_features(
             features, writer, fields, ("polygon",) if admin_tables else geometries,
-            transformer=transformer, map_properties=map_properties if source.provider == "poi86" else None,
+            transformer=transformer,
+            map_properties=map_properties if source.property_map or source.provider == "poi86" else None,
         )
 
     if admin_tables:
@@ -142,6 +178,7 @@ def _write_geojson_source(settings, source, output, path, dataset, geometries, a
     metadata = {
         "source_file": str(path), "source_url": dataset["source_url"], "source_id": source.id,
         "provider": source.provider, "source_format": source.format, "original_crs": crs,
+        "country_code_hint": source.country_code,
         "target_table": dataset["target_table"],
         "requested_layers": [source.layer], "requested_geometries": geometries,
         "attribution": dataset["attribution"], "license": dataset["license"],

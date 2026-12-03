@@ -4,7 +4,7 @@
 
 ## 1. 项目简介
 
-DATAGEO 从 OSM（Geofabrik 或 Planet）和 POI86 获取公开地理数据。OSM 读取 PBF 或本地 OSM XML，POI86 读取实际数据直链或已取得的 GeoJSON、经纬度 CSV、Shapefile。一次运行可以处理两个网站及多个图层，统一按数据类型写入 PostGIS，或按点、线、面导出 WGS 84 GeoJSON。[Geofabrik 数据下载](https://www.geofabrik.de/en/data/download.html) · [POI86 矢量数据说明](https://www.poi86.com/page/3.html)
+DATAGEO 可从多个网站采集中国境内的公开地理数据。随项目提供的 `sources.web.json` 包含 10 个网站的 API 或数据直链，覆盖下面的八类图层，包含全国级、山东、上海、武汉、香港和澳门数据。一次运行可按点、线、面导出 WGS 84 GeoJSON，或按类型写入 PostGIS。[Geofabrik 中国数据下载](https://download.geofabrik.de/asia/china/) · [POI86 中国矢量数据](https://www.poi86.com/poi/amap/province/100000.html)
 
 | 图层 | 统一目标表 | 几何类型 | 采集内容与业务字段 |
 |---|---|---|---|
@@ -17,7 +17,33 @@ DATAGEO 从 OSM（Geofabrik 或 Planet）和 POI86 获取公开地理数据。OS
 | `place` | `jc_place` | 点 | 地名类型、别名、首府标记、人口 |
 | `poi` | `jc_poi` | 点 | 兴趣点分类、分类编码、地址、运营方、营业时间 |
 
-两种来源使用同一张类型表，通过 `provider` 和 `source_id` 追溯来源。OSM 标签和 POI86 原始字段随数据保存。每个网站的图层覆盖及属性完整度取决于实际取得的数据。
+多个来源使用同一张类型表，通过 `provider` 和 `source_id` 追溯来源。OSM 标签和网站原始属性随数据保存。每个网站的图层覆盖及属性完整度取决于实际取得的数据。
+
+### 中国境内数据的 10 个网站
+
+| 网站 | 清单中的来源 ID | 采集内容 | 官方入口 |
+|---|---|---|---|
+| OpenStreetMap France | `osm-shanghai`、`osm-macau` | 上海和澳门 PBF，按 OSM 标签提取八类图层 | [中国区域 PBF 下载目录](https://download.openstreetmap.fr/extracts/asia/china/) |
+| geoBoundaries | `geoboundaries-cn-provinces` | 中国省级行政区划面 | [中国 ADM1 元数据 API](https://www.geoboundaries.org/api/current/gbOpen/CHN/ADM1/) |
+| GeoJSON.cn | `geojson-cn-shandong-cities` | 山东省各地级市边界，含聊城，固定为 WGS 84 版 1.5.1 | [中国地图接口](https://geojson.cn/data/atlas/china) |
+| GitHub China-GeoData | `china-geodata-national` | 中国国家级边界面 | [China-GeoData](https://github.com/Supeset/China-GeoData) |
+| ArcGIS Online | `arcgis-liaocheng-railway`、`arcgis-yangtze-river` | 与聊城市区范围相交的铁路线、与武汉查询范围相交的长江干流 | [国家铁路线](https://services7.arcgis.com/m6uLpqj7MgjPU371/ArcGIS/rest/services/Mainland/FeatureServer/4) · [中国河流](https://services3.arcgis.com/vQ3OYhyPnynK3Zqb/ArcGIS/rest/services/Rivers_of_China/FeatureServer/0) |
+| 香港空间数据共享平台 CSDI | `hk-csdi-place-names` | 九龙及周边样例的地名点、地名 ID 和分类，名称文本在来源的关联表 | [香港 CSDI WFS 接口](https://portal.csdi.gov.hk/csdi-webpage/doc/GeoSpatialServices/) |
+| 香港政府开放数据平台 | `hk-data-gov-tram-stops` | 香港电车站 POI，保留各线路对应的站点记录 | [公共交通路线和站点](https://data.gov.hk/tc-data/dataset/hk-td-tis_23-routes-fares-geojson) |
+| HDX / HOT | `hdx-macau-railways`、`hdx-macau-waterways` | 澳门轨道和水系 | [轨道数据](https://data.humdata.org/dataset/hotosm_mac_railways) · [水系数据](https://data.humdata.org/dataset/hotosm_mac_waterways) |
+| Open-Meteo | `open-meteo-liaocheng-place` | 聊城地名点，查询限制在中国 | [地名查询 API](https://open-meteo.com/en/docs/geocoding-api) |
+| GeoNames | `geonames-cn-places` | 中国国家包中的城市、镇、村等聚落点 | [按国家下载的说明](https://www.geonames.org/export) |
+
+可在项目目录批量运行，也可用 `--source` 选择指定数据源。清单的 `url` 字段包含完整查询地址或数据直链。上海 OSM 提取包覆盖八类图层，其它数据源按表中地区和图层补充。
+
+```powershell
+datageo run --config .\sources.web.json
+datageo run --config .\sources.web.json --source geojson-cn-shandong-cities --source arcgis-liaocheng-railway --source open-meteo-liaocheng-place
+datageo run --config .\sources.web.json --source osm-shanghai --refresh
+datageo run --config .\sources.web.json --save-to-db
+```
+
+ArcGIS REST 示例用 URL 中的 `geometry` 设置查询范围，返回与范围相交的完整要素几何。香港 WFS 示例用 URL 中的 `bbox`、`count` 和 `startIndex` 控制区域与分页。
 
 ### 行政区划分级
 
@@ -39,7 +65,7 @@ DATAGEO 从 OSM（Geofabrik 或 Planet）和 POI86 获取公开地理数据。OS
 ## 2. 环境要求
 
 - Python 3.10 或更高版本，以及 pip。
-- 在线采集需要访问 Geofabrik、OSM Planet 或 POI86 的数据地址。离线采集直接读取已有文件。
+- 在线采集需要访问清单中的数据地址。离线采集直接读取已有文件。
 - 写入数据库需要可连接的 PostgreSQL 数据库，并在该库启用 PostGIS 扩展。[PostGIS 安装说明](https://postgis.net/documentation/getting_started/)
 - 全球 Planet 和节点索引均占用大量磁盘空间。项目对全球和体积较大的提取包自动启用磁盘索引。[OSM Planet 文件列表](https://planet.openstreetmap.org/pbf/) · [Osmium 索引类型](https://docs.osmcode.org/osmium/latest/osmium-index-types.html)
 
@@ -68,6 +94,7 @@ DATAGEO/
 ├── README.md                      # 项目说明
 ├── pyproject.toml                 # 包配置、依赖声明与命令行入口
 ├── requirements.txt               # 运行依赖安装清单
+├── sources.web.json               # 10 个网站的在线采集清单
 ├── src/                           # Python 源码目录
 │   └── datageo/                   # 地理数据采集源码包
 │       ├── __init__.py            # Python 包标记
@@ -84,11 +111,14 @@ DATAGEO/
 │       │   ├── geojson.py         # 流式导出 GeoJSON 和 JSON 成果清单
 │       │   ├── logger.py          # 按日期写入命令日志
 │       │   └── workflow.py        # 选择节点索引，并调度解析、导出和入库
-│       ├── sources/               # 一级按网站，网站内按地理数据类型
+│       ├── sources/               # 数据源客户端与标签映射
 │       │   ├── __init__.py        # 数据源子包标记
 │       │   ├── catalog.py         # 读取并校验多源清单
 │       │   ├── download.py        # 下载并校验原始文件，按来源缓存
+│       │   ├── download_links.py  # 从 geoBoundaries 元数据获取下载地址
+│       │   ├── gazetteers.py       # 读取 Open-Meteo 中国查询和 GeoNames 国家包
 │       │   ├── geojson.py         # 读取并校验 GeoJSON 数据源文件
+│       │   ├── overpass.py        # 按图层与范围查询 OSM XML
 │       │   ├── geofabrik/         # OSM 区域提取包和 Planet 文件
 │       │   │   ├── __init__.py    # Geofabrik 子包标记
 │       │   │   ├── client.py      # 读取区域目录并下载、校验 PBF
@@ -165,17 +195,20 @@ DATAGEO/
 
 ### 多源采集清单
 
-运行 `datageo run` 时，用 `--config` 指定自己的 JSON 清单。`sources` 每项填写一个网站、一个数据类型及其文件位置，并使用独立 ID。把需要采集的类型列入同一份清单，运行一次即可逐项入库或逐项导出。
+运行 `datageo run` 时，用 `--config` 指定 JSON 清单。`sources` 每项填写一个网站、数据类型和数据位置，并使用独立 ID。把需要采集的类型列入同一份清单，运行一次即可逐项入库或逐项导出。
 
 | 字段 | 用途 |
 |---|---|
 | `id`、`region` | 来源 ID 与地区 ID，使用小写字母、数字、连字符或下划线 |
-| `provider` | `osm` 为 Geofabrik 或 OSM Planet，`poi86` 为 POI86，`geojson` 为通用 GeoJSON。导入本地 POI86 文件时填写 `poi86` |
-| `format` | OSM 使用 `osm-pbf`。POI86 支持 `geojson`、`csv` 和 `shapefile` |
+| `provider` | `osm` 为 Geofabrik 或 OSM Planet，`poi86` 为 POI86，`geojson` 为通用 GeoJSON。其它网站使用 `sources.web.json` 中对应的值 |
+| `format` | 支持 `osm-pbf`、`osm-xml`、`geojson` 和 `geojson-zip`。Open-Meteo 使用 `geocoding-json`，GeoNames 使用 `geonames-zip`。POI86 另支持 `csv` 和 `shapefile` |
 | `url` 或 `path` | 填写实际数据文件直链或本地文件，两者选择其一。相对路径以清单所在目录为基准。POI86 下载说明页上的文件需先取得，再填写其 `path` 或实际文件 `url` |
-| `layer`、`geometries` | 一个图层，以及需要的点、线、面。省略 `geometries` 时用该图层支持的全部几何类型 |
+| `layer`、`geometries` | 图层与需要的点、线、面。OSM 可用 `"layer": "all"` 一次提取八类。省略 `geometries` 时处理所选图层支持的全部几何类型 |
+| `bbox` | Overpass 查询范围，格式为 `[西经度, 南纬度, 东经度, 北纬度]`，每项为数值 |
 | `id_field` | 属性中的稳定要素编号。省略时读取要素 `id`，缺失时使用内容哈希 |
+| `property_map` | 源字段到统一业务字段的映射，填写为 `{"统一字段名": "原始字段名"}`。例如 `{"name": "shapeName"}` |
 | `country_code`、`level_field`、`code_field` | 国家代码提示，以及 GeoJSON 的级别、区划编码字段，后两项默认 `level` 和 `admin_code_cn` |
+| `admin_level` | GeoJSON 行政级别缺失或无法识别时使用的默认级别，如 `province` |
 | `crs` | POI86 原始坐标系，可填 `EPSG:4326` 等已知坐标系。Shapefile 可从 `.prj` 读取。高德 GCJ-02 数据请选用来源提供的 WGS 84 版本或坐标列 |
 | `longitude_field`、`latitude_field` | POI86 CSV 的经纬度列。程序优先识别明确标为 WGS84 的经纬度列，普通列需填写 `crs` |
 | `encoding` | POI86 CSV 或 Shapefile 的文本编码。Shapefile 可从 `.cpg` 读取 |
@@ -279,8 +312,8 @@ datageo regions --parent asia
 # 下载中国提取包，输出各级行政区划的点、线和面
 datageo fetch --region china --country-code CN
 
-# 采集同一地区的行政区划和建筑
-datageo fetch --region liechtenstein --layer admin --layer building
+# 采集中国提取包的行政区划和建筑
+datageo fetch --region china --country-code CN --layer admin --layer building
 
 # 只输出县级和村级的点、面图层
 datageo fetch --region china --country-code CN --geometry polygon --geometry point --level county --level village
@@ -297,8 +330,8 @@ datageo fetch --region china --save-admin-to-db
 # 使用已有的中国 OSM PBF，只写入县级区划
 datageo convert --input D:/osm/china-latest.osm.pbf --region china --level county --save-admin-to-db
 
-# 转换已有的全球 Planet 文件，输出国家级几何
-datageo convert --input D:/osm/planet-latest.osm.pbf --region world --level country
+# 从已有中国提取包导出国家级几何
+datageo convert --input D:/osm/china-latest.osm.pbf --region china --level country
 ```
 
 `fetch` 和 `convert` 都接受 `--save-to-db` 和 `--save-admin-to-db`。使用 `--save-admin-to-db` 时，可用 `--level province`、`--level city` 或 `--level county` 筛选写入级别。默认导出 GeoJSON，可用 `--output` 指定文件目录。入库成功后终端显示成果表、地区和处理条数。

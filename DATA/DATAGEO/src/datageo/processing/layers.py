@@ -1,4 +1,4 @@
-"""两个来源共用的图层、几何类型和目标表。"""
+"""各数据来源共用的图层、几何类型和目标表。"""
 
 GEOMETRIES = ("point", "line", "polygon")
 LAYER_GEOMETRIES = {

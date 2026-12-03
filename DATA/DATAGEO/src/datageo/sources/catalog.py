@@ -2,11 +2,31 @@
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from ..processing.layers import JC_TABLES, LAYER_GEOMETRIES, LAYERS
+from ..processing.layers import GEOMETRIES, JC_TABLES, LAYER_GEOMETRIES, LAYERS
+from ..processing.levels import LEVEL_NAMES
+
+
+OSM_FORMATS = ("osm-pbf", "osm-xml")
+FORMATS_BY_PROVIDER = {
+    "osm": OSM_FORMATS,
+    "osm-fr": ("osm-pbf",),
+    "overpass": ("osm-xml",),
+    "poi86": ("geojson", "csv", "shapefile"),
+    "geoboundaries": ("geojson",),
+    "geojson": ("geojson",),
+    "geojson-cn": ("geojson",),
+    "arcgis-online": ("geojson",),
+    "hk-csdi": ("geojson",),
+    "hk-data-gov": ("geojson",),
+    "china-geodata": ("geojson",),
+    "hdx": ("geojson-zip",),
+    "open-meteo": ("geocoding-json",),
+    "geonames": ("geonames-zip",),
+}
 
 
 @dataclass(frozen=True)
@@ -32,6 +52,9 @@ class Source:
     admin_tables: bool
     attribution: str | None
     license: str | None
+    bbox: tuple[float, float, float, float] | None = None
+    property_map: dict[str, str] = field(default_factory=dict)
+    admin_level: str | None = None
 
 
 # 验证用于原始数据缓存和成果路径的来源或区域 ID。
@@ -49,14 +72,25 @@ def _text(row, field, default=None):
     return value
 
 
+def _overpass_bbox(value):
+    if not isinstance(value, list) or len(value) != 4 or any(
+        type(coordinate) not in (int, float) for coordinate in value
+    ):
+        raise ValueError("Overpass 的 bbox 须填写 [西经度, 南纬度, 东经度, 北纬度]")
+    west, south, east, north = value
+    if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+        raise ValueError("bbox 须为有效的 WGS 84 范围且西、南坐标小于东、北坐标")
+    return tuple(map(float, value))
+
+
 # 根据数据源配置文件所在的目录定位本地原始数据。
 def _source(row, root):
     source_id = region_key(_text(row, "id") or "")
     region = region_key(_text(row, "region") or "")
-    data_format = row.get("format")
-    layer = row.get("layer")
-    if data_format not in ("osm-pbf", "geojson", "csv", "shapefile") or layer not in LAYERS:
-        raise ValueError("format 须为 osm-pbf、geojson、csv 或 shapefile，layer 须为已支持的地理图层")
+    data_format = _text(row, "format")
+    layer = _text(row, "layer")
+    if layer not in LAYERS and not (layer == "all" and data_format in OSM_FORMATS):
+        raise ValueError("layer 须为已支持的地理图层，OSM 数据也可填写 all")
     url = _text(row, "url")
     source_path = _text(row, "path")
     if bool(url) == bool(source_path):
@@ -66,34 +100,57 @@ def _source(row, root):
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise ValueError("url 须为 HTTP 或 HTTPS 数据地址")
     host = (parts.hostname or "").lower() if parts else ""
-    default_provider = "osm" if data_format == "osm-pbf" else "geojson"
+    default_provider = "osm" if data_format in OSM_FORMATS else "geojson"
     if host == "poi86.com" or host.endswith(".poi86.com"):
         default_provider = "poi86"
     provider = _text(row, "provider", default_provider)
     if provider == "geofabrik":
         provider = "osm"
-    formats_by_provider = {"osm": ("osm-pbf",), "poi86": ("geojson", "csv", "shapefile"), "geojson": ("geojson",)}
-    if provider not in formats_by_provider or data_format not in formats_by_provider[provider]:
-        raise ValueError("provider 和 format 不匹配，可用来源为 osm、poi86 和 geojson")
+    if provider not in FORMATS_BY_PROVIDER:
+        raise ValueError(f"未知 provider：{provider}")
+    if data_format not in FORMATS_BY_PROVIDER[provider]:
+        raise ValueError(f"{provider} 的 format 须从 {', '.join(FORMATS_BY_PROVIDER[provider])} 中选择")
+    bbox = None
+    if provider == "overpass":
+        if not url:
+            raise ValueError("Overpass 须填写 API 的 url")
+        bbox = _overpass_bbox(row.get("bbox"))
+    elif "bbox" in row:
+        raise ValueError("bbox 用于 Overpass，其他服务的范围通过 url 指定")
 
-    supported = LAYER_GEOMETRIES[layer]
+    supported = GEOMETRIES if layer == "all" else LAYER_GEOMETRIES[layer]
     geometries = row.get("geometries", list(supported))
     if not isinstance(geometries, list) or not geometries or any(item not in supported for item in geometries):
         raise ValueError(f"{layer} 的 geometries 须从 {', '.join(supported)} 中选择")
-    if ("table" in row and row["table"] != JC_TABLES[layer]) or "tables" in row:
-        raise ValueError(f"{layer} 的目标表统一为 {JC_TABLES[layer]}，请移除自定义 table 或 tables")
+    if ("table" in row and (layer == "all" or row["table"] != JC_TABLES[layer])) or "tables" in row:
+        raise ValueError("目标表由图层决定，请移除自定义 table 或 tables")
     if data_format == "csv" and "point" not in geometries:
         raise ValueError("CSV 只支持包含经纬度的点数据")
+    if data_format in ("geocoding-json", "geonames-zip") and layer != "place":
+        raise ValueError(f"{data_format} 用于 place 地名点图层")
 
     country = _text(row, "country_code")
     if country and not re.fullmatch(r"[A-Za-z]{2}", country):
         raise ValueError("country_code 须为两位 ISO 国家代码")
     country = country.upper() if country else None
+    if data_format in ("geocoding-json", "geonames-zip") and country is None:
+        raise ValueError(f"{data_format} 须填写 country_code")
     admin_tables = row.get("admin_tables", False)
     if not isinstance(admin_tables, bool) or (admin_tables and (
         layer != "admin" or country not in (None, "CN") or "polygon" not in geometries
     )):
         raise ValueError("admin_tables 须为布尔值，启用时需选择中国 admin 图层的面数据")
+    property_map = row.get("property_map", {})
+    if not isinstance(property_map, dict) or any(
+        not target.strip() or not isinstance(original, str) or not original.strip()
+        for target, original in property_map.items()
+    ):
+        raise ValueError("property_map 须为统一字段名到原始字段名的对象")
+    admin_level = _text(row, "admin_level")
+    if (property_map or admin_level) and data_format in OSM_FORMATS:
+        raise ValueError("OSM 数据使用内置的标签规则")
+    if admin_level and (layer != "admin" or admin_level not in LEVEL_NAMES):
+        raise ValueError("admin_level 须为 admin 图层的行政级别名")
     return Source(
         id=source_id, provider=provider, format=data_format, region=region, layer=layer, url=url,
         path=(root / source_path).resolve() if source_path else None,
@@ -103,6 +160,7 @@ def _source(row, root):
         crs=_text(row, "crs"), longitude_field=_text(row, "longitude_field"), latitude_field=_text(row, "latitude_field"),
         encoding=_text(row, "encoding"),
         admin_tables=admin_tables, attribution=_text(row, "attribution"), license=_text(row, "license"),
+        bbox=bbox, property_map=property_map, admin_level=admin_level,
     )
 
 

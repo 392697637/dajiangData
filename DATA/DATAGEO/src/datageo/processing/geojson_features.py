@@ -33,6 +33,8 @@ def _admin_fields(properties, source):
     level = str(raw_level) if raw_level is not None else "unclassified"
     if level not in LEVEL_NAMES and not re.fullmatch(r"admin_level_[0-9]{2}", level):
         level = CHINA_LEVELS.get(int(level), "unclassified") if re.fullmatch(r"[0-9]{1,2}", level) else "unclassified"
+    if level == "unclassified":
+        level = source.get("admin_level") or level
     code = properties.get(source["code_field"])
     properties.update(
         level=level, name=properties.get("name"), name_zh=properties.get("name_zh") or properties.get("name:zh"),

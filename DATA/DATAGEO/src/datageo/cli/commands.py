@@ -80,6 +80,7 @@ def run_command(args, logger):
             if args.command == "run":
                 from ..core.workflow import run_configured_source
 
+                session.headers["User-Agent"] = "DATAGEO/0.1 (public geospatial data import CLI)"
                 output = (args.output or settings.output_dir).resolve()
                 sources = load_sources(args.config, args.source or ())
                 failed = False
