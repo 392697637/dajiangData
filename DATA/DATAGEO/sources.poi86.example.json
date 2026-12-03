@@ -1,0 +1,15 @@
+{
+  "sources": [
+    {
+      "id": "poi86-liaocheng-poi",
+      "provider": "poi86",
+      "format": "csv",
+      "region": "liaocheng",
+      "country_code": "CN",
+      "layer": "poi",
+      "path": "data/inputs/poi86-liaocheng-poi.csv",
+      "source_page": "https://www.poi86.com/poi/amap/city/371500.html",
+      "attribution": "POI86"
+    }
+  ]
+}

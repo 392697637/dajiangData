@@ -15,6 +15,7 @@ from ..sources.catalog import OSM_FORMATS
 from ..sources.download import download_source
 from ..sources.download_links import resolve_boundary_url
 from ..sources.gazetteers import open_geonames, open_meteo_features, validate_geonames
+from ..sources.geofabrik import shapefile as geofabrik_shapes
 from ..sources.geofabrik.client import validate_pbf
 from ..sources.geofabrik.parser import extract_features
 from ..sources.geojson import read_geojson, read_geojson_zip
@@ -90,6 +91,7 @@ def run_configured_source(session, settings, source, output, *, refresh=False):
         suffix, validate = {
             "osm-pbf": (".osm.pbf", validate_pbf),
             "osm-xml": (".osm", validate_osm_xml),
+            "shapefile": (".zip", lambda path: geofabrik_shapes.validate_zip(path, source)),
             "geojson": (".geojson", read_geojson),
             "geojson-zip": (".zip", read_geojson_zip),
             "geocoding-json": (".json", lambda path: open_meteo_features(path, source.country_code)),
@@ -103,6 +105,8 @@ def run_configured_source(session, settings, source, output, *, refresh=False):
             ) if source.provider == "geoboundaries" else None,
         )
     if not path.is_file():
+        if source.source_page:
+            raise FileNotFoundError(f"找不到数据文件 {path}，数据获取入口：{source.source_page}")
         raise FileNotFoundError(f"找不到数据源文件：{path}")
 
     dataset = {
@@ -112,9 +116,13 @@ def run_configured_source(session, settings, source, output, *, refresh=False):
     }
     if source.layer != "all":
         dataset.update(layer=source.layer, target_table=JC_TABLES[source.layer])
+    if source.source_page:
+        dataset["source_page"] = source.source_page
     if source.bbox is not None:
         dataset["bbox"] = source.bbox
     admin_tables = source.admin_tables and settings.database is not None
+    if source.provider == "osm" and source.format == "shapefile":
+        return _write_geofabrik_shapes(settings, source, output, path, dataset)
     if source.format in OSM_FORMATS:
         dataset["attribution"] = source.attribution or ATTRIBUTION
         dataset["license"] = source.license or LICENSE_URL
@@ -141,6 +149,24 @@ def run_configured_source(session, settings, source, output, *, refresh=False):
     with dataset_context as (header, features, crs):
         return _write_geojson_source(settings, source, output, path, dataset, geometries, admin_tables,
                                      header, features, crs)
+
+
+def _write_geofabrik_shapes(settings, source, output, path, dataset):
+    crs = source.crs or "EPSG:4326"
+    transformer = _projection(crs)
+    dataset["attribution"] = source.attribution or ATTRIBUTION
+    dataset["license"] = source.license or LICENSE_URL
+
+    def collect(writer):
+        return geofabrik_shapes.collect_shapefiles(path, source, writer, transformer)
+
+    metadata = {
+        **dataset, "source_file": str(path), "original_crs": crs,
+        "country_code_hint": source.country_code,
+        "requested_layers": list(LAYERS) if source.layer == "all" else [source.layer],
+        "requested_geometries": source.geometries,
+    }
+    return _write_collection(output, source.region, collect, metadata, settings.database, dataset)
 
 
 def _write_geojson_source(settings, source, output, path, dataset, geometries, admin_tables,
@@ -176,6 +202,7 @@ def _write_geojson_source(settings, source, output, path, dataset, geometries, a
         return save_admin_to_database(settings.database, source.region, [], collect)
 
     metadata = {
+        **({"source_page": source.source_page} if source.source_page else {}),
         "source_file": str(path), "source_url": dataset["source_url"], "source_id": source.id,
         "provider": source.provider, "source_format": source.format, "original_crs": crs,
         "country_code_hint": source.country_code,

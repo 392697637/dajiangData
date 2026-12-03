@@ -1,173 +1,22 @@
-﻿{
+{
   "sources": [
     {
-      "id": "osm-shanghai",
-      "provider": "osm-fr",
+      "id": "geofabrik-china-pbf",
+      "provider": "geofabrik",
       "format": "osm-pbf",
-      "region": "shanghai",
-      "layer": "all",
-      "country_code": "CN",
-      "url": "https://download.openstreetmap.fr/extracts/asia/china/shanghai-latest.osm.pbf"
-    },
-    {
-      "id": "osm-macau",
-      "provider": "osm-fr",
-      "format": "osm-pbf",
-      "region": "macau",
-      "layer": "all",
-      "country_code": "CN",
-      "url": "https://download.openstreetmap.fr/extracts/asia/china/macau.osm.pbf"
-    },
-    {
-      "id": "geoboundaries-cn-provinces",
-      "provider": "geoboundaries",
-      "format": "geojson",
       "region": "china",
-      "layer": "admin",
       "country_code": "CN",
-      "admin_level": "province",
-      "id_field": "shapeID",
-      "property_map": {
-        "name": "shapeName"
-      },
-      "url": "https://www.geoboundaries.org/api/current/gbOpen/CHN/ADM1/",
-      "attribution": "geoBoundaries, Wikimedia Commons",
-      "license": "Public Domain"
+      "layer": "all",
+      "url": "https://download.geofabrik.de/asia/china/china-latest.osm.pbf"
     },
     {
-      "id": "geojson-cn-shandong-cities",
-      "provider": "geojson-cn",
-      "format": "geojson",
+      "id": "geofabrik-shandong-shp",
+      "provider": "geofabrik",
+      "format": "shapefile",
       "region": "shandong",
-      "layer": "admin",
       "country_code": "CN",
-      "id_field": "code",
-      "code_field": "code",
-      "property_map": {
-        "name_zh": "fullname"
-      },
-      "url": "https://geojson.cn/api/china/1.5.1/370000.json",
-      "attribution": "GeoJSON.cn"
-    },
-    {
-      "id": "china-geodata-national",
-      "provider": "china-geodata",
-      "format": "geojson",
-      "region": "china",
-      "layer": "admin",
-      "country_code": "CN",
-      "admin_level": "country",
-      "id_field": "adcode",
-      "code_field": "adcode",
-      "url": "https://raw.githubusercontent.com/Supeset/China-GeoData/refs/heads/main/geojson/china_province.geojson",
-      "attribution": "Supeset/China-GeoData",
-      "license": "https://github.com/Supeset/China-GeoData"
-    },
-    {
-      "id": "arcgis-liaocheng-railway",
-      "provider": "arcgis-online",
-      "format": "geojson",
-      "region": "liaocheng",
-      "layer": "railway",
-      "country_code": "CN",
-      "id_field": "OBJECTID",
-      "property_map": {
-        "name": "Name",
-        "operator": "Opaerator",
-        "railway_type": "ServiceType"
-      },
-      "url": "https://services7.arcgis.com/m6uLpqj7MgjPU371/ArcGIS/rest/services/Mainland/FeatureServer/4/query?where=1%3D1&f=geojson&outFields=%2A&outSR=4326&inSR=4326&geometryType=esriGeometryEnvelope&geometry=115.94%2C36.39%2C116.04%2C36.50",
-      "attribution": "ArcGIS Online · 国家铁路线"
-    },
-    {
-      "id": "arcgis-yangtze-river",
-      "provider": "arcgis-online",
-      "format": "geojson",
-      "region": "wuhan",
-      "layer": "water",
-      "country_code": "CN",
-      "id_field": "FID",
-      "property_map": {
-        "name": "NAME"
-      },
-      "url": "https://services3.arcgis.com/vQ3OYhyPnynK3Zqb/ArcGIS/rest/services/Rivers_of_China/FeatureServer/0/query?where=1%3D1&f=geojson&outFields=%2A&outSR=4326&inSR=4326&geometryType=esriGeometryEnvelope&geometry=113.9%2C30.4%2C114.55%2C30.8",
-      "attribution": "ArcGIS Online · Rivers of China"
-    },
-    {
-      "id": "hk-csdi-place-names",
-      "provider": "hk-csdi",
-      "format": "geojson",
-      "region": "hk-kowloon",
-      "layer": "place",
-      "country_code": "CN",
-      "id_field": "GmlID",
-      "property_map": {
-        "place_type": "PLACE_TYPE"
-      },
-      "url": "https://portal.csdi.gov.hk/server/services/common/landsd_rcd_1648571595120_89752/MapServer/WFSServer?service=WFS&version=2.0.0&request=GetFeature&typeNames=GEO_PLACE_NAME&outputFormat=GeoJSON&srsName=EPSG:4326&bbox=22.262474243164064,114.1035038986206,22.32152575683594,114.25302095794677&count=100&resultType=results&startIndex=0",
-      "attribution": "香港地政总署"
-    },
-    {
-      "id": "hk-data-gov-tram-stops",
-      "provider": "hk-data-gov",
-      "format": "geojson",
-      "region": "hong-kong",
-      "layer": "poi",
-      "country_code": "CN",
-      "property_map": {
-        "name_zh": "stopNameS",
-        "name": "stopNameE",
-        "operator": "companyCode"
-      },
-      "url": "https://static.data.gov.hk/td/routes-fares-geojson/JSON_TRAM.json",
-      "attribution": "香港运输署"
-    },
-    {
-      "id": "hdx-macau-railways",
-      "provider": "hdx",
-      "format": "geojson-zip",
-      "region": "macau",
-      "layer": "railway",
-      "country_code": "CN",
-      "url": "https://production-raw-data-api.s3.amazonaws.com/ISO3/MAC/railways/hotosm_mac_railways_osm_geojson.zip",
-      "attribution": "Humanitarian OpenStreetMap Team, © OpenStreetMap contributors",
-      "license": "https://opendatacommons.org/licenses/odbl/1-0/"
-    },
-    {
-      "id": "hdx-macau-waterways",
-      "provider": "hdx",
-      "format": "geojson-zip",
-      "region": "macau",
-      "layer": "water",
-      "country_code": "CN",
-      "url": "https://production-raw-data-api.s3.amazonaws.com/ISO3/MAC/waterways/hotosm_mac_waterways_osm_geojson.zip",
-      "attribution": "Humanitarian OpenStreetMap Team, © OpenStreetMap contributors",
-      "license": "https://opendatacommons.org/licenses/odbl/1-0/"
-    },
-    {
-      "id": "open-meteo-liaocheng-place",
-      "provider": "open-meteo",
-      "format": "geocoding-json",
-      "region": "liaocheng",
-      "layer": "place",
-      "country_code": "CN",
-      "property_map": {
-        "place_type": "feature_code"
-      },
-      "url": "https://geocoding-api.open-meteo.com/v1/search?name=Liaocheng&count=10&language=zh&countryCode=CN",
-      "attribution": "GeoNames via Open-Meteo",
-      "license": "https://creativecommons.org/licenses/by/4.0/"
-    },
-    {
-      "id": "geonames-cn-places",
-      "provider": "geonames",
-      "format": "geonames-zip",
-      "region": "china",
-      "layer": "place",
-      "country_code": "CN",
-      "url": "https://download.geonames.org/export/dump/CN.zip",
-      "attribution": "GeoNames",
-      "license": "https://creativecommons.org/licenses/by/4.0/"
+      "layer": "all",
+      "url": "https://download.geofabrik.de/asia/china/shandong/shandong-latest-free.shp.zip"
     }
   ]
 }

@@ -12,7 +12,7 @@ from ..processing.levels import LEVEL_NAMES
 
 OSM_FORMATS = ("osm-pbf", "osm-xml")
 FORMATS_BY_PROVIDER = {
-    "osm": OSM_FORMATS,
+    "osm": (*OSM_FORMATS, "shapefile"),
     "osm-fr": ("osm-pbf",),
     "overpass": ("osm-xml",),
     "poi86": ("geojson", "csv", "shapefile"),
@@ -55,6 +55,7 @@ class Source:
     bbox: tuple[float, float, float, float] | None = None
     property_map: dict[str, str] = field(default_factory=dict)
     admin_level: str | None = None
+    source_page: str | None = None
 
 
 # 验证用于原始数据缓存和成果路径的来源或区域 ID。
@@ -89,9 +90,14 @@ def _source(row, root):
     region = region_key(_text(row, "region") or "")
     data_format = _text(row, "format")
     layer = _text(row, "layer")
-    if layer not in LAYERS and not (layer == "all" and data_format in OSM_FORMATS):
+    if layer not in LAYERS and layer != "all":
         raise ValueError("layer 须为已支持的地理图层，OSM 数据也可填写 all")
     url = _text(row, "url")
+    source_page = _text(row, "source_page")
+    if source_page:
+        page = urlsplit(source_page)
+        if page.scheme not in ("http", "https") or not page.hostname:
+            raise ValueError("source_page 须为 HTTP 或 HTTPS 数据说明页")
     source_path = _text(row, "path")
     if bool(url) == bool(source_path):
         raise ValueError("url 和 path 需要填写一项")
@@ -100,7 +106,7 @@ def _source(row, root):
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise ValueError("url 须为 HTTP 或 HTTPS 数据地址")
     host = (parts.hostname or "").lower() if parts else ""
-    default_provider = "osm" if data_format in OSM_FORMATS else "geojson"
+    default_provider = "osm" if data_format in OSM_FORMATS or host == "download.geofabrik.de" else "geojson"
     if host == "poi86.com" or host.endswith(".poi86.com"):
         default_provider = "poi86"
     provider = _text(row, "provider", default_provider)
@@ -110,6 +116,10 @@ def _source(row, root):
         raise ValueError(f"未知 provider：{provider}")
     if data_format not in FORMATS_BY_PROVIDER[provider]:
         raise ValueError(f"{provider} 的 format 须从 {', '.join(FORMATS_BY_PROVIDER[provider])} 中选择")
+    if layer == "all" and not (data_format in OSM_FORMATS or (provider == "osm" and data_format == "shapefile")):
+        raise ValueError("layer=all 适用于 OSM 提取包和 Geofabrik Shapefile ZIP")
+    if provider == "poi86" and url and re.fullmatch(r"/poi/[^?#]+\.html?", parts.path, re.IGNORECASE):
+        raise ValueError("POI86 的 url 须为数据文件地址，说明页可填写 source_page")
     bbox = None
     if provider == "overpass":
         if not url:
@@ -136,6 +146,8 @@ def _source(row, root):
     if data_format in ("geocoding-json", "geonames-zip") and country is None:
         raise ValueError(f"{data_format} 须填写 country_code")
     admin_tables = row.get("admin_tables", False)
+    if admin_tables is True and provider == "osm" and data_format == "shapefile":
+        raise ValueError("Geofabrik SHP 用于统一 jc_admin 表，省市县业务基础表请使用 PBF")
     if not isinstance(admin_tables, bool) or (admin_tables and (
         layer != "admin" or country not in (None, "CN") or "polygon" not in geometries
     )):
@@ -160,7 +172,7 @@ def _source(row, root):
         crs=_text(row, "crs"), longitude_field=_text(row, "longitude_field"), latitude_field=_text(row, "latitude_field"),
         encoding=_text(row, "encoding"),
         admin_tables=admin_tables, attribution=_text(row, "attribution"), license=_text(row, "license"),
-        bbox=bbox, property_map=property_map, admin_level=admin_level,
+        bbox=bbox, property_map=property_map, admin_level=admin_level, source_page=source_page,
     )
 
 

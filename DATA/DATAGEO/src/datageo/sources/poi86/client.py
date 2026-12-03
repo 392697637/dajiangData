@@ -3,12 +3,12 @@
 import csv
 import math
 from contextlib import ExitStack, contextmanager
-from datetime import date
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile, is_zipfile
 
 from ..download import download_source
 from ..geojson import read_geojson
+from ..shapefile import shape_features
 
 
 _SUFFIXES = {"geojson": ".geojson", "csv": ".csv", "shapefile": ".zip"}
@@ -21,7 +21,7 @@ def _check_file(path, file_format):
     with path.open("rb") as stream:
         beginning = stream.read(512).removeprefix(b"\xef\xbb\xbf").lstrip().lower()
     if beginning.startswith(b"<"):
-        raise ValueError("POI86 地址返回了网页。请配置实际数据直链，或用 path 导入已取得的文件")
+        raise ValueError("POI86 返回了说明页或验证页。请填写已取得的数据直链，或用 path 导入文件")
     if file_format == "shapefile" and not is_zipfile(path):
         raise ValueError("POI86 的远程 Shapefile 需要提供包含 .shp 和 .dbf 的 ZIP 数据文件")
     if file_format == "geojson":
@@ -68,15 +68,6 @@ def _csv_features(rows, coordinate_fields):
         yield {"type": "Feature", "id": feature_id, "properties": row, "geometry": point}
 
 
-def _shape_features(reader):
-    """逐条读取形状和 DBF 属性。"""
-    for item in reader.iterShapeRecords():
-        fields = {key: val.isoformat() if isinstance(val, date) else val
-                  for key, val in item.record.as_dict().items()}
-        geometry = item.shape.__geo_interface__ if item.shape.shapeType else None
-        yield {"type": "Feature", "id": fields.get("id"), "geometry": geometry, "properties": fields}
-
-
 @contextmanager
 def _open_shape(path, source):
     """读取本地 Shapefile 或 ZIP 内的一个图层，无需解压到磁盘。"""
@@ -114,7 +105,7 @@ def _open_shape(path, source):
             reader = stack.enter_context(shapefile.Reader(str(path), encoding=_shape_encoding(encoding)))
         if not crs:
             raise ValueError("Shapefile 缺少 .prj，请在清单中声明 crs")
-        yield {}, _shape_features(reader), crs
+        yield {}, shape_features(reader), crs
 
 
 def _shape_encoding(encoding):

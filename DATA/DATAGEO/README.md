@@ -4,7 +4,7 @@
 
 ## 1. 项目简介
 
-DATAGEO 可从多个网站采集中国境内的公开地理数据。随项目提供的 `sources.web.json` 包含 10 个网站的 API 或数据直链，覆盖下面的八类图层，包含全国级、山东、上海、武汉、香港和澳门数据。一次运行可按点、线、面导出 WGS 84 GeoJSON，或按类型写入 PostGIS。[Geofabrik 中国数据下载](https://download.geofabrik.de/asia/china/) · [POI86 中国矢量数据](https://www.poi86.com/poi/amap/province/100000.html)
+DATAGEO 通过 Geofabrik 和 POI86 采集中国境内地理数据，按点、线、面导出 WGS 84 GeoJSON，或按类型写入 PostGIS。
 
 | 图层 | 统一目标表 | 几何类型 | 采集内容与业务字段 |
 |---|---|---|---|
@@ -19,31 +19,24 @@ DATAGEO 可从多个网站采集中国境内的公开地理数据。随项目提
 
 多个来源使用同一张类型表，通过 `provider` 和 `source_id` 追溯来源。OSM 标签和网站原始属性随数据保存。每个网站的图层覆盖及属性完整度取决于实际取得的数据。
 
-### 中国境内数据的 10 个网站
+### 中国数据来源
 
-| 网站 | 清单中的来源 ID | 采集内容 | 官方入口 |
-|---|---|---|---|
-| OpenStreetMap France | `osm-shanghai`、`osm-macau` | 上海和澳门 PBF，按 OSM 标签提取八类图层 | [中国区域 PBF 下载目录](https://download.openstreetmap.fr/extracts/asia/china/) |
-| geoBoundaries | `geoboundaries-cn-provinces` | 中国省级行政区划面 | [中国 ADM1 元数据 API](https://www.geoboundaries.org/api/current/gbOpen/CHN/ADM1/) |
-| GeoJSON.cn | `geojson-cn-shandong-cities` | 山东省各地级市边界，含聊城，固定为 WGS 84 版 1.5.1 | [中国地图接口](https://geojson.cn/data/atlas/china) |
-| GitHub China-GeoData | `china-geodata-national` | 中国国家级边界面 | [China-GeoData](https://github.com/Supeset/China-GeoData) |
-| ArcGIS Online | `arcgis-liaocheng-railway`、`arcgis-yangtze-river` | 与聊城市区范围相交的铁路线、与武汉查询范围相交的长江干流 | [国家铁路线](https://services7.arcgis.com/m6uLpqj7MgjPU371/ArcGIS/rest/services/Mainland/FeatureServer/4) · [中国河流](https://services3.arcgis.com/vQ3OYhyPnynK3Zqb/ArcGIS/rest/services/Rivers_of_China/FeatureServer/0) |
-| 香港空间数据共享平台 CSDI | `hk-csdi-place-names` | 九龙及周边样例的地名点、地名 ID 和分类，名称文本在来源的关联表 | [香港 CSDI WFS 接口](https://portal.csdi.gov.hk/csdi-webpage/doc/GeoSpatialServices/) |
-| 香港政府开放数据平台 | `hk-data-gov-tram-stops` | 香港电车站 POI，保留各线路对应的站点记录 | [公共交通路线和站点](https://data.gov.hk/tc-data/dataset/hk-td-tis_23-routes-fares-geojson) |
-| HDX / HOT | `hdx-macau-railways`、`hdx-macau-waterways` | 澳门轨道和水系 | [轨道数据](https://data.humdata.org/dataset/hotosm_mac_railways) · [水系数据](https://data.humdata.org/dataset/hotosm_mac_waterways) |
-| Open-Meteo | `open-meteo-liaocheng-place` | 聊城地名点，查询限制在中国 | [地名查询 API](https://open-meteo.com/en/docs/geocoding-api) |
-| GeoNames | `geonames-cn-places` | 中国国家包中的城市、镇、村等聚落点 | [按国家下载的说明](https://www.geonames.org/export) |
+| 网站 | 清单 | 获取方式 |
+|---|---|---|
+| Geofabrik | `sources.web.json` | 中国全量 PBF 支持八类图层。山东最新版 SHP ZIP 导出包内图层。 [中国 PBF 直链](https://download.geofabrik.de/asia/china/china-latest.osm.pbf) · [山东 SHP 直链](https://download.geofabrik.de/asia/china/shandong/shandong-latest-free.shp.zip) |
+| POI86 | `sources.poi86.example.json` | 将取得的 GeoJSON、CSV 或 Shapefile 填入 `path`，也可用 `url` 填已取得的实际数据直链。 [全国入口](https://www.poi86.com/poi/amap/province/100000.html) · [聊城入口](https://www.poi86.com/poi/amap/city/371500.html) |
 
-可在项目目录批量运行，也可用 `--source` 选择指定数据源。清单的 `url` 字段包含完整查询地址或数据直链。上海 OSM 提取包覆盖八类图层，其它数据源按表中地区和图层补充。
+Geofabrik 的中国下载页已撤下全国最新版 SHP，页面仍提供历史 SHP。示例清单使用当前的山东 SHP，包内缺少的图层会写入 `manifest.json`。 [Geofabrik 中国下载目录](https://download.geofabrik.de/asia/china/) · [Geofabrik SHP 字段说明](https://download.geofabrik.de/static/osm-data-in-gis-formats-free.pdf)
+
+POI86 目录会向程序返回浏览器验证页。先从网站取得文件或数据直链，再填写 POI86 清单。示例 CSV 使用明确标记为 WGS 84 的经纬度列。更换图层时按实际数据修改 `layer` 和 `format`。 [POI86 数据获取说明](https://www.poi86.com/page/3.html)
 
 ```powershell
-datageo run --config .\sources.web.json
-datageo run --config .\sources.web.json --source geojson-cn-shandong-cities --source arcgis-liaocheng-railway --source open-meteo-liaocheng-place
-datageo run --config .\sources.web.json --source osm-shanghai --refresh
-datageo run --config .\sources.web.json --save-to-db
-```
+datageo run --config .\sources.web.json --source geofabrik-china-pbf
+datageo run --config .\sources.web.json --source geofabrik-shandong-shp
 
-ArcGIS REST 示例用 URL 中的 `geometry` 设置查询范围，返回与范围相交的完整要素几何。香港 WFS 示例用 URL 中的 `bbox`、`count` 和 `startIndex` 控制区域与分页。
+# 取得 POI86 数据后，填写清单中的 path 或 url
+datageo run --config .\sources.poi86.example.json
+```
 
 ### 行政区划分级
 
@@ -94,7 +87,8 @@ DATAGEO/
 ├── README.md                      # 项目说明
 ├── pyproject.toml                 # 包配置、依赖声明与命令行入口
 ├── requirements.txt               # 运行依赖安装清单
-├── sources.web.json               # 10 个网站的在线采集清单
+├── sources.web.json               # Geofabrik 中国 PBF 和山东 SHP 下载清单
+├── sources.poi86.example.json     # POI86 聊城数据导入示例
 ├── src/                           # Python 源码目录
 │   └── datageo/                   # 地理数据采集源码包
 │       ├── __init__.py            # Python 包标记
@@ -115,13 +109,12 @@ DATAGEO/
 │       │   ├── __init__.py        # 数据源子包标记
 │       │   ├── catalog.py         # 读取并校验多源清单
 │       │   ├── download.py        # 下载并校验原始文件，按来源缓存
-│       │   ├── download_links.py  # 从 geoBoundaries 元数据获取下载地址
-│       │   ├── gazetteers.py       # 读取 Open-Meteo 中国查询和 GeoNames 国家包
 │       │   ├── geojson.py         # 读取并校验 GeoJSON 数据源文件
-│       │   ├── overpass.py        # 按图层与范围查询 OSM XML
+│       │   ├── shapefile.py       # 统一 Shapefile 要素读取
 │       │   ├── geofabrik/         # OSM 区域提取包和 Planet 文件
 │       │   │   ├── __init__.py    # Geofabrik 子包标记
 │       │   │   ├── client.py      # 读取区域目录并下载、校验 PBF
+│       │   │   ├── shapefile.py   # 读取 Geofabrik 免费 SHP ZIP 的各个图层
 │       │   │   ├── parser.py      # 读取 OSM 节点、路径及关系并生成几何
 │       │   │   ├── mapping.py     # 汇总各类型的 OSM 标签规则
 │       │   │   ├── admin.py       # 行政区划几何与属性
@@ -200,11 +193,11 @@ DATAGEO/
 | 字段 | 用途 |
 |---|---|
 | `id`、`region` | 来源 ID 与地区 ID，使用小写字母、数字、连字符或下划线 |
-| `provider` | `osm` 为 Geofabrik 或 OSM Planet，`poi86` 为 POI86，`geojson` 为通用 GeoJSON。其它网站使用 `sources.web.json` 中对应的值 |
-| `format` | 支持 `osm-pbf`、`osm-xml`、`geojson` 和 `geojson-zip`。Open-Meteo 使用 `geocoding-json`，GeoNames 使用 `geonames-zip`。POI86 另支持 `csv` 和 `shapefile` |
+| `provider` | `geofabrik`（兼容 `osm`）用于 Geofabrik，`poi86` 用于 POI86 |
+| `format` | Geofabrik 支持 `osm-pbf` 和 `shapefile` ZIP。POI86 支持 `geojson`、`csv` 和 `shapefile` |
 | `url` 或 `path` | 填写实际数据文件直链或本地文件，两者选择其一。相对路径以清单所在目录为基准。POI86 下载说明页上的文件需先取得，再填写其 `path` 或实际文件 `url` |
-| `layer`、`geometries` | 图层与需要的点、线、面。OSM 可用 `"layer": "all"` 一次提取八类。省略 `geometries` 时处理所选图层支持的全部几何类型 |
-| `bbox` | Overpass 查询范围，格式为 `[西经度, 南纬度, 东经度, 北纬度]`，每项为数值 |
+| `layer`、`geometries` | 图层与需要的点、线、面。Geofabrik 可用 `"layer": "all"` 一次提取文件包含的图层。省略 `geometries` 时处理所选图层支持的全部几何类型 |
+| `source_page` | 可选的数据说明页，供追溯和缺文件时提示访问 |
 | `id_field` | 属性中的稳定要素编号。省略时读取要素 `id`，缺失时使用内容哈希 |
 | `property_map` | 源字段到统一业务字段的映射，填写为 `{"统一字段名": "原始字段名"}`。例如 `{"name": "shapeName"}` |
 | `country_code`、`level_field`、`code_field` | 国家代码提示，以及 GeoJSON 的级别、区划编码字段，后两项默认 `level` 和 `admin_code_cn` |
