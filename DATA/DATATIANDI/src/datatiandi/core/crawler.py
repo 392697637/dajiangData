@@ -1,467 +1,233 @@
-# -*- coding: utf-8 -*-
-"""
-天地图POI爬虫
+"""天地图地名搜索、网格采集和 POI 输出。"""
 
-支持三种搜索模式:
-1. 视野内搜索 (queryType=2) - mapBound 矩形范围
-2. 多边形搜索 (queryType=10) - polygon 多边形/矩形范围
-3. 周边搜索 (queryType=3) - 中心点 + 半径
-4. 区域分块搜索 - 按省份/自定义区域网格化爬取
-"""
-
+from contextlib import closing
+from datetime import datetime
 import json
+from math import isfinite
+from pathlib import Path
 import time
-import warnings
 
+from ..config import DEFAULT_GRID_SIZE_M, DEFAULT_LAT, DEFAULT_LNG, DEFAULT_RADIUS_M, DEFAULT_REGION
 from .base import BaseCrawler
-from .geo import (
-    generate_grid_points,
-    bounds_to_map_bound,
-    bounds_to_tianditu_polygon,
-    latlng_to_rectangle,
-)
+from .geo import bounds_to_map_bound, bounds_to_tianditu_polygon, generate_grid_rectangles
+from .regions import find_region
 
-warnings.filterwarnings("ignore", message="Unverified HTTPS request")
+
+MAX_START = 300
 
 
 class TiandituPOICrawler(BaseCrawler):
-    """
-    天地图POI爬虫类
+    """按行政区、中心点或矩形范围采集天地图 POI。"""
 
-    支持四种搜索模式：
-    1. 视野内搜索 (queryType=2) - mapBound 矩形范围
-    2. 多边形搜索 (queryType=10) - polygon 多边形/矩形范围
-    3. 周边搜索 (queryType=3) - 中心点 + 半径
-    4. 区域分块搜索 - 按省份/自定义区域网格化爬取
-
-    主要特性：
-    - 支持从数据库动态获取区域边界（优先）
-    - 支持按区域级别过滤数据
-    - 网格大小单位为米
-    """
-
-    QUERY_MAPBOUND = 2  # 视野内搜索
-    QUERY_AROUND = 3  # 周边搜索
-    QUERY_POLYGON = 10  # 多边形搜索
-
+    # 加载搜索服务和分页配置。
     def __init__(self, config):
-        """
-        初始化天地图POI爬虫
-
-        Args:
-            config (dict): 配置字典，包含以下关键字段：
-                - api_url: 天地图API地址
-                - api_key: 天地图搜索服务Key
-                - data_types: 数据类型过滤
-                - level: 地图级别（默认12）
-                - page_size: 每页条数（默认100）
-                - default_keyword: 默认搜索关键词
-                - show: 返回结果格式
-                - request_delay: 请求间隔（秒）
-                - region_config: 区域配置字典
-                - db_config: 数据库连接配置
-        """
         super().__init__(config)
-
         self.api_url = config["api_url"]
         self.api_key = config.get("api_key", "")
         self.data_types = config.get("data_types", "")
         self.level = config.get("level", 12)
         self.page_size = config.get("page_size", 100)
-        self.default_keyword = config.get("default_keyword", "POI")
+        self.default_keyword = config.get("default_keyword", "学校")
         self.show = config.get("show", "2")
         self.request_delay = config.get("request_delay", 0.2)
         self.region_config = config.get("region_config", {})
 
+    # 验证搜索服务 Key 和分页大小。
     def _check_api_key(self):
-        """
-        检查API密钥是否已配置
-
-        Raises:
-            Exception: 如果API密钥未配置或为默认值
-        """
         if not self.api_key or self.api_key == "your_tianditu_api_key":
-            raise Exception("请先在DATATIANDI/.env中配置天地图API Key")
+            raise ValueError("请先在 DATATIANDI/.env 中配置天地图搜索服务 Key")
+        if not 1 <= self.page_size <= 300:
+            raise ValueError("天地图分页大小须为 1 到 300")
 
-    def _sleep(self):
-        """
-        根据配置的请求间隔进行休眠
+    # 从当前库查找省、市或区县的边界。
+    def _get_region_bounds_from_db(self, region_name):
+        with closing(self._get_db_connection()) as connection:
+            return find_region(connection, region_name)
 
-        用于控制API请求频率，避免触发限流
-        """
+    # 先匹配中国预设，再按全名、区划编码或简称从数据库查找。
+    def _get_region(self, name):
+        name = name.strip()
+        if not name:
+            raise ValueError("请输入行政区名称或编码")
+        for key, preset in self.region_config.items():
+            if name in (key, preset.get("name"), preset.get("code")):
+                return preset
+        region = self._get_region_bounds_from_db(name)
+        if region is None:
+            raise ValueError(f"找不到行政区边界：{name}，请检查 jc_sheng、jc_shi 和 jc_xian")
+        return region
+
+    # 向天地图发送一个搜索请求。
+    def _search(self, post_data):
         if self.request_delay > 0:
             time.sleep(self.request_delay)
-
-    def _search(self, post_data):
-        """发送天地图搜索请求"""
         params = {
             "postStr": json.dumps(post_data, ensure_ascii=False, separators=(",", ":")),
             "type": "query",
             "tk": self.api_key,
         }
-        resp = self._make_request(self.api_url, params=params)
-        return resp.json()
+        return self._make_request(self.api_url, params=params).json()
 
+    # 区分成功、无匹配结果和服务错误，避免把请求失败当成空页。
     def _extract_pois(self, data):
-        if not data:
-            return []
+        if not isinstance(data, dict):
+            raise ValueError("天地图接口返回了无效的响应")
+        status = data.get("status") or {}
+        code = data.get("code", status.get("infocode"))
+        if str(code) == "301012":
+            raise RuntimeError("天地图 Key 权限类型错误（301012），请配置搜索服务 V2.0 的服务端 Key")
+        if str(code) not in ("0", "1000"):
+            detail = status.get("cndesc") or data.get("msg") or data.get("message") or "未知错误"
+            raise RuntimeError(f"天地图接口返回错误：{detail}（{code}）")
 
-        status = data.get("status", {})
-        infocode = status.get("infocode", -1)
-        code = data.get("code", infocode)
-        if (infocode != 1000 and infocode != 0) or (
-            isinstance(code, int) and code != 1000 and code != 0
-        ):
-            cndesc = (
-                status.get("cndesc")
-                or data.get("msg")
-                or data.get("message")
-                or "Unknown error"
-            )
-            if code == 301012 or infocode == 301012:
-                print(
-                    "天地图 API 权限类型错误：当前 Key 可能是浏览器端或非搜索服务 Key。"
-                    "请使用天地图搜索服务 V2.0 的服务端 Key。"
-                )
-            print("API返回错误: {} ({})".format(cndesc, code))
-            return []
+        pois = data.get("pois", [])
+        if not isinstance(pois, list) or any(not isinstance(poi, dict) for poi in pois):
+            raise ValueError("天地图接口返回了无效的 POI 列表")
+        return pois
 
-        if data.get("resultType") != 1:
-            return []
-
-        return data.get("pois", [])
-
-    def _fetch_pois_paged(self, base_post_data):
-        """分页获取POI"""
-        all_results = []
+    # 按实际返回条数推进偏移，达到服务允许的偏移上限时提示截断。
+    def _fetch_pois_paged(self, criteria):
+        results = []
         start = 0
-
-        while True:
-            post_data = dict(base_post_data)
-            post_data["start"] = str(start)
-            post_data["count"] = str(self.page_size)
-
-            print(
-                "请求 queryType={}, start={}".format(post_data.get("queryType"), start)
-            )
-            data = self._search(post_data)
+        while start <= MAX_START:
+            data = self._search({**criteria, "start": str(start), "count": str(self.page_size)})
             pois = self._extract_pois(data)
-
-            if not pois:
-                break
-
-            all_results.extend(pois)
+            total = int(data["count"]) if data.get("count") is not None else None
+            results.extend(pois)
             start += len(pois)
-
-            total = data.get("count", 0)
-            if start >= total or len(pois) < self.page_size:
+            if not pois or (total is not None and start >= total):
                 break
+            if len(pois) < self.page_size and total is None:
+                break
+        if start > MAX_START and (total is None or start < total):
+            keyword = criteria["keyWord"]
+            bounds = criteria.get("polygon") or criteria.get("mapBound") or criteria.get("pointLonlat")
+            print(f"天地图搜索「{keyword}」在 {bounds} 达到分页偏移上限，结果可能截断")
+        return results
 
-            self._sleep()
+    # 将一个或多个类别名称分别作为搜索词，并传入可选的服务分类编码。
+    def _search_terms(self, query_type, keywords, **coordinates):
+        terms = [keywords or self.default_keyword] if not isinstance(keywords, list) else keywords
+        results = []
+        for term in terms:
+            criteria = {"keyWord": term, "queryType": str(query_type), **coordinates}
+            if self.data_types:
+                criteria["dataTypes"] = self.data_types
+            if self.show:
+                criteria["show"] = self.show
+            results.extend(self._fetch_pois_paged(criteria))
+        return results
 
-        return all_results
+    # 使用多边形接口查询连续网格，成功但无结果时查同范围的视野接口。
+    def _fetch_grids(self, west, south, east, north, grid_size_m, keywords):
+        total_grids, grids = generate_grid_rectangles(west, south, east, north, grid_size_m)
+        print(f"开始查询 {total_grids} 个网格，网格边长 {grid_size_m:g} 米")
+        pois = []
+        for index, bounds in enumerate(grids, 1):
+            tile = self._search_terms(10, keywords, polygon=bounds_to_tianditu_polygon(*bounds))
+            if not tile:
+                tile = self._search_terms(2, keywords, mapBound=bounds_to_map_bound(*bounds), level=str(self.level))
+            print(f"[{index}/{total_grids}] 获取 {len(tile)} 条 POI")
+            pois.extend(tile)
+        return total_grids, pois
 
-    def _dedupe_pois(self, pois):
-        seen = set()
+    # 使用天地图行政区编码过滤范围，缺少编码时匹配行政区名称。
+    def _matches_region(self, poi, region):
+        level = region.get("level")
+        if level is None:
+            return True
+        field = {"province": "province", "city": "city", "district": "county"}[level]
+        code = str(poi.get(field + "Code") or "")
+        if len(code) == 9:
+            code = code.removeprefix("156")
+        if code and region["code"]:
+            return code == region["code"]
+        name = region["name"]
+        return poi.get(field) in (name, name.removesuffix("省").removesuffix("市"))
+
+    # 兼容原 Python 周边调用的千米半径，命令行通过 crawl_point 传入米。
+    def crawl(self, lat=None, lng=None, radius=None, keywords=None, output_file=None):
+        radius_m = DEFAULT_RADIUS_M if radius is None else radius * 1000
+        return self.crawl_point(lat, lng, radius_m, keywords, output_file)
+
+    # 按中心坐标和以米为单位的半径搜索。
+    def crawl_point(self, lat=None, lng=None, radius_m=None, keywords=None, output_file=None):
+        lat = DEFAULT_LAT if lat is None else lat
+        lng = DEFAULT_LNG if lng is None else lng
+        radius_m = DEFAULT_RADIUS_M if radius_m is None else radius_m
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+            raise ValueError("中心点经纬度超出有效范围")
+        if not isfinite(radius_m) or radius_m <= 0 or int(radius_m) != radius_m:
+            raise ValueError("天地图搜索半径须为大于 0 的整数米")
+        self._check_api_key()
+        pois = self._search_terms(
+            3, keywords, pointLonlat=f"{lng},{lat}", queryRadius=str(int(radius_m)), level=str(self.level),
+        )
+        metadata = {"mode": "around", "location": {"lat": lat, "lng": lng}, "radius": radius_m, "keywords": keywords}
+        return self._build_result(pois, output_file, metadata)
+
+    # 按自定义矩形分网格，保留原有 Python 参数顺序。
+    def crawl_bounds(self, lat_min, lat_max, lng_min, lng_max, keywords=None, output_file=None, grid_size_m=None):
+        self._check_api_key()
+        bounds = {"lat_min": lat_min, "lat_max": lat_max, "lng_min": lng_min, "lng_max": lng_max}
+        grid_size_m = DEFAULT_GRID_SIZE_M if grid_size_m is None else grid_size_m
+        total_grids, pois = self._fetch_grids(lng_min, lat_min, lng_max, lat_max, grid_size_m, keywords)
+        metadata = {
+            "mode": "bounds", "bounds": bounds, "keywords": keywords, "grid_size_m": grid_size_m,
+            "total_grids": total_grids, "success_grids": total_grids, "fail_grids": 0,
+        }
+        return self._build_result(pois, output_file, metadata)
+
+    # 按行政区边界采集并筛选所选区划的结果。
+    def crawl_region(self, region_name=DEFAULT_REGION, grid_size_m=None, keywords=None, output_file=None):
+        self._check_api_key()
+        region = self._get_region(region_name)
+        if grid_size_m is None:
+            grid_size_m = region.get("grid_size_km", DEFAULT_GRID_SIZE_M / 1000) * 1000
+        total_grids, pois = self._fetch_grids(
+            region["lng_min"], region["lat_min"], region["lng_max"], region["lat_max"], grid_size_m, keywords,
+        )
+        metadata = {
+            "mode": "region", "region": region["name"], "region_code": region.get("code"),
+            "keywords": keywords, "grid_size_m": grid_size_m, "total_grids": total_grids,
+            "success_grids": total_grids, "fail_grids": 0, "total_before_dedup": len(pois),
+        }
+        return self._build_result([poi for poi in pois if self._matches_region(poi, region)], output_file, metadata)
+
+    # 去重并按选定分类过滤，随后入库或导出点 GeoJSON。
+    def _build_result(self, pois, output_file, metadata):
+        types = set(self.data_types.split(",")) if self.data_types else set()
         unique = []
+        seen = set()
         for poi in pois:
-            poi_id = poi.get("hotPointID")
-            if poi_id and poi_id in seen:
+            code = str(poi.get("typeCode") or poi.get("typecode") or "")
+            if types and code not in types:
+                continue
+            poi_id = poi.get("hotPointID") or poi.get("id")
+            if poi_id in seen:
                 continue
             if poi_id:
                 seen.add(poi_id)
             unique.append(poi)
-        return unique
 
-    def _resolve_keyword(self, keywords):
-        if isinstance(keywords, list):
-            return [keyword for keyword in keywords if keyword]
-        return keywords if keywords else self.default_keyword
+        metadata = {**metadata, "types": sorted(types), "keywords": metadata["keywords"] or self.default_keyword}
+        result = {"status": "success", "count": len(unique), "data": unique, "metadata": metadata}
+        if self.save_to_db and output_file is None:
+            saved = self._save_pois_to_db(unique, "tianditu", metadata)
+            result.update(db_table=self.db_table, db_count=saved)
+            print(f"获取 {len(unique)} 条天地图 POI，入库 {saved} 条，表名 {self.db_table}")
+            return result
 
-    def _build_post_data(self, query_type, keywords=None, **extra):
-        post_data = {
-            "queryType": str(query_type),
-        }
-
-        resolved_keyword = self._resolve_keyword(keywords)
-        if isinstance(resolved_keyword, str) and resolved_keyword:
-            post_data["keyWord"] = resolved_keyword
-
-        if self.data_types:
-            post_data["dataTypes"] = self.data_types
-        if self.show:
-            post_data["show"] = self.show
-        post_data.update(extra)
-        return post_data
-
-    def _fetch_by_map_bound(self, lng_min, lat_min, lng_max, lat_max, keywords=None):
-        map_bound = bounds_to_map_bound(lng_min, lat_min, lng_max, lat_max)
-        if isinstance(keywords, list):
-            all_pois = []
-            for keyword in keywords:
-                print(f"正在搜索关键词: {keyword}")
-                post_data = self._build_post_data(
-                    self.QUERY_MAPBOUND,
-                    keywords=keyword,
-                    mapBound=map_bound,
-                    level=str(self.level),
-                )
-                all_pois.extend(self._fetch_pois_paged(post_data))
-                self._sleep()
-            return all_pois
-
-        post_data = self._build_post_data(
-            self.QUERY_MAPBOUND,
-            keywords=keywords,
-            mapBound=map_bound,
-            level=str(self.level),
-        )
-        return self._fetch_pois_paged(post_data)
-
-    def _fetch_by_polygon(self, polygon, keywords=None):
-        if isinstance(keywords, list):
-            all_pois = []
-            for keyword in keywords:
-                print(f"正在搜索关键词: {keyword}")
-                post_data = self._build_post_data(
-                    self.QUERY_POLYGON,
-                    keywords=keyword,
-                    polygon=polygon,
-                )
-                all_pois.extend(self._fetch_pois_paged(post_data))
-                self._sleep()
-            return all_pois
-
-        post_data = self._build_post_data(
-            self.QUERY_POLYGON,
-            keywords=keywords,
-            polygon=polygon,
-        )
-        return self._fetch_pois_paged(post_data)
-
-    def _fetch_by_around(self, lat, lng, radius_m, keywords=None):
-        if isinstance(keywords, list):
-            all_pois = []
-            for keyword in keywords:
-                print(f"正在搜索关键词: {keyword}")
-                post_data = self._build_post_data(
-                    self.QUERY_AROUND,
-                    keywords=keyword,
-                    pointLonlat="{},{}".format(lng, lat),
-                    queryRadius=str(radius_m),
-                    level=str(self.level),
-                )
-                all_pois.extend(self._fetch_pois_paged(post_data))
-                self._sleep()
-            return all_pois
-
-        post_data = self._build_post_data(
-            self.QUERY_AROUND,
-            keywords=keywords,
-            pointLonlat="{},{}".format(lng, lat),
-            queryRadius=str(radius_m),
-            level=str(self.level),
-        )
-        return self._fetch_pois_paged(post_data)
-
-    def _build_result(self, pois, output_file, metadata=None):
-        result = {
-            "status": "success",
-            "count": len(pois),
-            "data": pois,
-        }
-        if metadata:
-            result["metadata"] = metadata
-
-        saved_count = self._save_pois_to_db(pois, "tianditu", metadata=metadata)
-        result["db_table"] = self.db_table
-        result["db_count"] = saved_count
-        print(
-            "\n成功！共获取 {} 个天地图POI，已入库 {} 条".format(len(pois), saved_count)
-        )
-        print("入库表: {}".format(self.db_table))
+        features = []
+        for poi in unique:
+            lng, lat = self._parse_lng_lat(poi, "tianditu")
+            geometry = None if lng is None else {"type": "Point", "coordinates": [lng, lat]}
+            features.append({"type": "Feature", "geometry": geometry, "properties": poi})
+        if not output_file:
+            output_file = f"poi_{metadata['mode']}_{datetime.now():%Y%m%d_%H%M%S_%f}.geojson"
+        path = Path(output_file)
+        if path.suffix.lower() != ".geojson":
+            path = path.with_name(path.name + ".geojson")
+        result["output_file"] = self._save_json({"type": "FeatureCollection", "features": features, "metadata": metadata}, path)
+        print(f"获取 {len(unique)} 条天地图 POI，GeoJSON 已保存到 {result['output_file']}")
         return result
-
-    def crawl(self, lat=None, lng=None, radius=None, keywords=None, output_file=None):
-        """单点周边搜索"""
-        from ..config import DEFAULT_LAT, DEFAULT_LNG
-
-        lat = lat if lat is not None else DEFAULT_LAT
-        lng = lng if lng is not None else DEFAULT_LNG
-        radius_m = int(radius * 1000) if radius else 5000
-        self._check_api_key()
-
-        if output_file is None:
-            output_file = "poi_{}_{}_{}.json".format(lat, lng, radius_m)
-
-        pois = self._fetch_by_around(lat, lng, radius_m, keywords=keywords)
-        return self._build_result(
-            pois,
-            output_file,
-            {
-                "mode": "around",
-                "location": {"lat": lat, "lng": lng},
-                "radius": radius_m,
-                "keywords": keywords,
-            },
-        )
-
-    def crawl_bounds(
-        self, lat_min, lat_max, lng_min, lng_max, keywords=None, output_file=None
-    ):
-        """按矩形范围搜索POI（优先使用多边形搜索）"""
-        self._check_api_key()
-
-        if output_file is None:
-            output_file = "poi_bounds_{}_{}_{}_{}.json".format(
-                lat_min, lat_max, lng_min, lng_max
-            )
-
-        print(
-            "矩形范围: 纬度 {:.4f}~{:.4f}, 经度 {:.4f}~{:.4f}".format(
-                lat_min, lat_max, lng_min, lng_max
-            )
-        )
-
-        polygon = bounds_to_tianditu_polygon(lng_min, lat_min, lng_max, lat_max)
-        pois = self._fetch_by_polygon(polygon, keywords=keywords)
-
-        if not pois:
-            print("多边形搜索无结果，尝试视野内搜索...")
-            pois = self._fetch_by_map_bound(
-                lng_min, lat_min, lng_max, lat_max, keywords=keywords
-            )
-
-        pois = self._dedupe_pois(pois)
-
-        return self._build_result(
-            pois,
-            output_file,
-            {
-                "mode": "bounds",
-                "bounds": {
-                    "lat_min": lat_min,
-                    "lat_max": lat_max,
-                    "lng_min": lng_min,
-                    "lng_max": lng_max,
-                },
-                "keywords": keywords,
-            },
-        )
-
-    def crawl_region(
-        self, region_name="河南省", grid_size_m=None, keywords=None, output_file=None
-    ):
-        """
-        按区域分块搜索POI（核心方法）
-
-        将指定区域按网格分块，对每个网格进行矩形范围搜索，最后合并去重。
-
-        工作流程：
-        1. 优先从数据库获取区域边界（支持省/市两级）
-        2. 根据网格大小将区域划分为多个网格点
-        3. 对每个网格点进行矩形范围搜索
-        4. 合并所有结果并去重
-
-        Args:
-            region_name (str): 区域中文名称（如"河南省"、"郑州市"），默认"河南省"
-            grid_size_m (int, optional): 网格大小（米），默认根据区域级别自动设置
-            keywords (str, optional): 搜索关键词
-            output_file (str, optional): 输出文件名
-
-        Returns:
-            dict: 包含爬取结果的字典
-
-        Notes:
-            - 区域边界优先从数据库 jc_sheng/jc_shi 表获取
-            - 网格大小单位为**米**，与DJI爬虫的千米单位不同
-        """
-        self._check_api_key()
-
-        # 优先从数据库获取区域边界信息
-        db_region_info = self._get_region_bounds_from_db(region_name)
-        region_level = None
-
-        if db_region_info:
-            print(f"✅ 从数据库获取区域边界信息: {db_region_info['name']}")
-            region_info = db_region_info
-            region_name_cn = db_region_info["name"]
-            region_name = db_region_info["name_en"]
-            region_level = db_region_info.get("level")
-        else:
-            # 数据库查询失败，回退到配置文件
-            print(f"⚠️ 数据库查询失败，使用配置文件中的区域配置")
-            region_info = self.region_config.get(region_name)
-            if not region_info:
-                raise Exception("区域配置不存在: {}".format(region_name))
-            region_name_cn = region_info.get("name", region_name)
-
-        lat_min = region_info.get("lat_min")
-        lat_max = region_info.get("lat_max")
-        lng_min = region_info.get("lng_min")
-        lng_max = region_info.get("lng_max")
-
-        # 使用传入的网格大小（米），或数据库/配置中的默认值（转换为米）
-        if grid_size_m is None:
-            grid_size_m = region_info.get("grid_size_km", 200) * 1000
-
-        print("=" * 70)
-        print("开始按区域分块爬取天地图POI")
-        print("区域: {}".format(region_name_cn))
-        print(
-            "边界: 纬度 {:.2f}~{:.2f}, 经度 {:.2f}~{:.2f}".format(
-                lat_min, lat_max, lng_min, lng_max
-            )
-        )
-        print("网格大小: {} 米".format(grid_size_m))
-        print("=" * 70)
-
-        grid_points = generate_grid_points(
-            lat_min, lat_max, lng_min, lng_max, grid_size_m
-        )
-        all_pois = []
-        success_count = 0
-        fail_count = 0
-
-        for lat, lng, index in grid_points:
-            print(
-                "\n[{}/{}] 爬取网格: ({:.4f}, {:.4f})".format(
-                    index, len(grid_points), lat, lng
-                )
-            )
-            try:
-                ltlat, ltlng, rblat, rblng = latlng_to_rectangle(
-                    lat, lng, grid_size_m / 2
-                )
-                polygon = bounds_to_tianditu_polygon(ltlng, rblat, rblng, ltlat)
-                pois = self._fetch_by_polygon(polygon, keywords=keywords)
-                if not pois:
-                    pois = self._fetch_by_map_bound(
-                        ltlng, rblat, rblng, ltlat, keywords=keywords
-                    )
-                all_pois.extend(pois)
-                success_count += 1
-                print("  成功获取 {} 个POI".format(len(pois)))
-            except Exception as e:
-                fail_count += 1
-                print("  爬取失败: {}".format(str(e)))
-
-        unique_pois = self._dedupe_pois(all_pois)
-
-        if output_file is None:
-            output_file = "poi_{}_{}m.json".format(region_name, grid_size_m)
-
-        return self._build_result(
-            unique_pois,
-            output_file,
-            {
-                "mode": "region",
-                "region": region_name_cn,
-                "grid_size_m": grid_size_m,
-                "total_grids": len(grid_points),
-                "success_grids": success_count,
-                "fail_grids": fail_count,
-                "total_before_dedup": len(all_pois),
-                "keywords": keywords,
-            },
-        )

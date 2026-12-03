@@ -19,5 +19,8 @@ datatiandi = "datatiandi.main:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+datatiandi = ["data/regions.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

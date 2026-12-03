@@ -89,6 +89,7 @@ _TIANDITU_POI_TYPES_FALLBACK = [
 ]
 
 
+# 将天地图分类清单保存到指定的数据库表。
 def _save_poi_types_to_db(types_data, provider, db_config, type_table):
     """
     将POI类型数据保存到数据库（覆盖写入，先删除旧表再重建）
@@ -208,6 +209,7 @@ def _save_poi_types_to_db(types_data, provider, db_config, type_table):
         return 0
 
 
+# 打印分类清单摘要，并记录一级和二级分类。
 def _print_poi_types(types_data, provider):
     """
     将POI类型列表输出到日志文件
@@ -245,6 +247,7 @@ def _print_poi_types(types_data, provider):
     logger.info(f"共 {len(types)} 个一级分类")
 
 
+# 从数据库读取一级分类及其子分类。
 def _read_types_from_db(db_config, table_name):
     import psycopg2
     from psycopg2 import sql
@@ -271,6 +274,7 @@ def _read_types_from_db(db_config, table_name):
 
 
 
+# 优先读取数据库分类，查不到时返回本地备用清单。
 def get_poi_types(db_config=None):
     try:
         types = _read_types_from_db(

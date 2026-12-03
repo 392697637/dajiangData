@@ -4,7 +4,7 @@
 
 ## 1. 项目简介
 
-天地图 POI 采集项目可独立运行，支持按省、市或经纬度矩形搜索公园、学校等兴趣点。
+天地图 POI 采集项目可独立运行，支持按行政区、中心点和半径或经纬度矩形搜索兴趣点，结果可写入 PostGIS 或导出 GeoJSON。
 
 ## 2. 环境要求
 
@@ -46,15 +46,19 @@ DATATIANDI/                         # 天地图 POI 采集项目根目录
 │       ├── __init__.py             # 标记可导入的项目包
 │       ├── main.py                 # 解析参数并运行采集或查询任务
 │       ├── config.py               # 加载数据库配置、API Key 和天地图采集参数
+│       ├── data/
+│       │   └── regions.json        # 中国范围预设
 │       └── core/                   # 天地图 POI 采集、分类和入库逻辑
 │           ├── __init__.py         # 标记可导入的业务子包
-│           ├── base.py             # 封装 HTTP 请求、区域边界查询和 POI 表写入
+│           ├── base.py             # 封装 HTTP 请求、GeoJSON 文件输出和 POI 表写入
 │           ├── crawler.py          # 请求天地图接口，合并、去重并入库
 │           ├── geo.py              # 计算网格并生成天地图接口所需的搜索范围
+│           ├── regions.py          # 按行政区名称或编码查询边界
 │           └── poi_types.py        # 读取和保存天地图 POI 分类清单
 ├── tests/                          # 存放自动化测试
 │   └── test_datatiandi_cli.py      # 验证帮助输出和采集操作参数
 ├── data/                           # 存放静态样例数据，按需使用
+├── output/                         # 保存导出的 GeoJSON
 └── logs/                           # 保存天地图采集进度和异常日志
 ```
 
@@ -63,7 +67,7 @@ DATATIANDI/                         # 天地图 POI 采集项目根目录
 | [main.py](src/datatiandi/main.py) | 启动项目 |
 | [core/poi_types.py](src/datatiandi/core/poi_types.py) | 读取和保存 POI 分类 |
 | [core/crawler.py](src/datatiandi/core/crawler.py) | 请求天地图搜索接口、合并结果和入库 |
-| [core/base.py](src/datatiandi/core/base.py) | HTTP 请求、读取省市边界和 POI 表写入 |
+| [core/base.py](src/datatiandi/core/base.py) | HTTP 请求、文件输出和 POI 表写入 |
 | [core/geo.py](src/datatiandi/core/geo.py) | 划分网格和生成搜索范围 |
 | [config.py](src/datatiandi/config.py) | 加载数据库连接、API Key 和采集参数 |
 | [requirements.txt](requirements.txt) | 运行依赖安装清单，可用 `python -m pip install -r requirements.txt` 单独安装 |
@@ -100,32 +104,34 @@ TIANDI_API_KEY="你的天地图搜索服务 Key"
 
 ### 采集方式和参数
 
-省略 `--action` 时默认采集 POI。
+省略 `--action` 时采集 POI，省略范围时使用中国预设，可用 `中国`、`china` 或 `100000` 显式选择。
 
-按区域采集时，程序优先读取数据库边界范围，再将其划分为矩形网格。省、市默认网格分别为 200000、100000 米，可通过 `--grid-size` 调整。采集范围按矩形网格计算，边缘网格可能覆盖邻近区域。
+- **行政区**用 `--region` 输入省、市、区县名称或行政区划编码。程序从 `jc_sheng`、`jc_shi`、`jc_xian` 读取边界。同名时可使用上级地名或编码，例如 `郑州市中原区` 或 `410102`。
+- **周边**用 `--lat`、`--lng` 和 `--radius` 指定中心和半径。半径单位为米，默认 5000。
+- **自定义矩形**用 `--bounds` 依次输入西侧经度、南侧纬度、东侧经度和北侧纬度。也可沿用四个边界选项，四项须填全。
 
-使用 `all` 或 `全部` 时，程序从类型列表提取一级、二级类型名称，去重后逐个搜索。搜索请求数量随类型数和网格数增加。省略关键词时使用项目默认搜索词 `POI`。每个搜索范围先尝试多边形搜索，无结果时再按矩形视野（`mapBound`）搜索，结果按天地图 POI 标识 `hotPointID` 去重。
+行政区和自定义矩形按连续网格采集。全国和自定义矩形默认 100 千米，省、市、区县默认分别为 200、100、50 千米。`--grid-size-km` 的单位为千米，`--grid-size` 的单位为米。
 
-- `--region` 填写省或市的名称，可配合 `--grid-size` 设置网格边长，单位为米。
-- `--lat-min`、`--lat-max`、`--lng-min`、`--lng-max` 指定经纬度矩形，四项须填全，与 `--region` 二选一。
-- `--keywords` 填写关键词，如 `公园`。
+用 `--keywords` 传搜索词，或用 `--types "学校,医院"` 逐个按类别名称搜索。`--keywords all` 或 `--keywords 全部` 会把分类清单的一、二级名称逐个作为搜索词。传天地图六位分类编码时，需同时传 `--keywords`，例如 `--keywords "大专院校" --types 160105`。省略关键词和分类时搜索 `学校`。
+
+每个网格先走多边形搜索，成功但无结果时使用同范围的视野搜索。结果按 POI 标识去重。天地图分页偏移量上限为 300。超过可查询范围时程序提示可能截断。
 
 ### POI 分类说明
 
 程序优先读取数据库中的类型表，查不到时使用本地备用分类。终端显示分类来源和数量，详细分类写入运行日志。项目内使用的分类名称见 [类型实现](src/datatiandi/core/poi_types.py)。
 
-### 入库表
+### 输出方式
 
-目标库需启用 PostGIS。程序查找本项目数据库连接中的省级表 `jc_sheng` 和市级表 `jc_shi`，也可使用配置中的预设区域范围。
+默认写入 PostGIS。用 `--export geojson` 在 `output/` 目录自动命名，也可用 `--output-geojson 文件名` 指定路径。GeoJSON 使用天地图返回的经纬度。
 
 | 操作 | 目标表 |
 |---|---|
-| 按行政区或矩形采集 POI | 配置中的 `db_table`，默认 `gis_poi_td` |
+| 按行政区、周边或矩形采集 POI | 配置中的 `db_table`，默认 `gis_poi_td` |
 | 保存类型列表 | 配置中的 `type_table`，默认 `gis_poi_type_td` |
 
 POI 默认入库，保存名称、分类、地址、经纬度、空间点位（`geom`）、原始接口数据（`raw_data`）和采集信息（`metadata`）。类型表保存分类编码、名称、上级编码和层级。
 
-采集到数据并入库时，程序删除并重建目标表。不同区域和关键词共用配置中的 POI 目标表。保存类型列表也会重建类型表。
+不同区域和关键词共用 `gis_poi_td`。完整且非空的批次在同一事务中重建目标表并写入结果。网格请求或写入失败时保留原表。保存类型列表会重建分类表。
 
 ### 日志
 
@@ -139,17 +145,36 @@ POI 默认入库，保存名称、分类、地址、经纬度、空间点位（`
 datatiandi --help
 ```
 
-#### 采集 POI
+#### 全国采集
 
 ```powershell
-# 郑州市范围内的公园
-datatiandi --action poidata --region "郑州市" --grid-size 50000 --keywords "公园"
+datatiandi
+datatiandi --region "中国" --grid-size-km 100 --keywords "公园" --export db
+datatiandi --region "中国" --types "学校,医院" --output-geojson "全国学校医院.geojson"
+```
 
-# 郑州市指定矩形范围内的公园
-datatiandi --action poidata --lat-min 34.65 --lat-max 34.80 --lng-min 113.55 --lng-max 113.75 --keywords "公园"
+#### 按行政区采集
 
-# 按类型名称搜索郑州市范围
-datatiandi --action poidata --region "郑州市" --grid-size 50000 --keywords "all"
+```powershell
+datatiandi --region "河南省" --grid-size-km 10 --keywords "学校"
+datatiandi --region "郑州市" --grid-size-km 5 --types "学校,公园" --export geojson
+datatiandi --region "郑州市中原区" --grid-size-km 2 --output-geojson "中原区.geojson"
+datatiandi --region 410102 --grid-size 2000 --keywords "医院" --export geojson
+datatiandi --region "郑州市" --grid-size-km 5 --keywords all --export geojson
+```
+
+#### 按中心点和半径查询
+
+```powershell
+datatiandi --lat 34.72 --lng 113.62 --radius 1000 --keywords "学校" --export geojson
+datatiandi --lat 34.72 --lng 113.62 --radius 5000 --keywords "大专院校" --types 160105
+```
+
+#### 按自定义矩形采集
+
+```powershell
+datatiandi --bounds 113.55 34.65 113.75 34.80 --grid-size-km 2 --keywords "学校" --export geojson
+datatiandi --lat-min 34.65 --lat-max 34.80 --lng-min 113.55 --lng-max 113.75 --keywords "公园"
 ```
 
 #### 查询和保存 POI 类型
@@ -159,7 +184,7 @@ datatiandi --action poidata --region "郑州市" --grid-size 50000 --keywords "a
 datatiandi --action poitype
 
 # 查询分类列表并入库
-datatiandi --action poitype --save-poi-to-db
+datatiandi --action poitype --export db
 ```
 
 ## 7. 测试命令

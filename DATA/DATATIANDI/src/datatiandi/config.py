@@ -1,4 +1,5 @@
 """天地图 POI 采集配置。"""
+import json
 import os
 from pathlib import Path
 
@@ -16,15 +17,16 @@ OUTPUT_DIR = ROOT_DIR / "output"
 _local_settings = dotenv_values(ROOT_DIR / ".env", encoding="utf-8-sig", interpolate=False)
 
 
+# 优先使用系统环境变量，其次使用 .env，最后使用代码中的默认值。
 def _setting(name: str, default: str = "") -> str:
-    # 优先使用系统环境变量，其次使用 .env，最后使用代码中的默认值。
     local_value = _local_settings.get(name)
     return os.getenv(name, default if local_value is None else local_value)
 
 DEFAULT_LAT = 34.72
 DEFAULT_LNG = 113.62
-DEFAULT_RADIUS = 50
-TIMEOUT = 30
+DEFAULT_RADIUS_M = 5000
+DEFAULT_REGION = "中国"
+DEFAULT_GRID_SIZE_M = 100_000
 
 # 本机数据库连接在项目根目录的 .env 中填写，使用 TIANDI_DB_* 对应字段。
 DATABASE_CONFIG = {
@@ -35,17 +37,9 @@ DATABASE_CONFIG = {
     "password": _setting("TIANDI_DB_PASSWORD", ""),
 }
 
-# 区域边界查询不到匹配记录时，从这里查找预设范围。
-REGION_CONFIG = {
-    "china": {
-        "name": "中国",
-        "lat_min": 18.0,
-        "lat_max": 54.0,
-        "lng_min": 73.0,
-        "lng_max": 135.0,
-        "grid_size_km": 1000,
-    },
-}
+# 加载随软件包分发的行政区预设。
+with (Path(__file__).parent / "data" / "regions.json").open(encoding="utf-8-sig") as region_file:
+    REGION_CONFIG = json.load(region_file)
 
 # 天地图接口、搜索条件、分页参数和入库表配置。
 TIANDITU_CONFIG = {
@@ -55,19 +49,19 @@ TIANDITU_CONFIG = {
     "output_dir": str(OUTPUT_DIR),
     # POI数据直接入库配置
     "save_to_db": True,
-    "db_table": "gis_poi_td",  # 行政区和矩形采集共用的默认表
+    "db_table": "gis_poi_td",  # 三种查询方式共用的默认表
     "type_table": "gis_poi_type_td",  # POI 分类清单表
     "db_config": DATABASE_CONFIG,
     # 在 .env 的 TIANDI_API_KEY 中填写天地图搜索服务 Key。
     "api_key": _setting("TIANDI_API_KEY"),
     # 区域分块配置
     "region_config": REGION_CONFIG,
-    # POI数据分类（天地图分类编码/名称，多个用英文逗号分隔）
+    # POI 分类编码，多项以英文逗号分隔。
     "data_types": "",
     # 请求参数配置
     "level": 12,  # 地图级别（视野内搜索使用，1-18）
     "page_size": 100,  # 每页返回数量（最大300）
-    "default_keyword": "POI",  # 无关键词时使用的默认搜索词
+    "default_keyword": "学校",  # 天地图要求提供有效搜索词。
     "show": "2",  # 1: 基本信息, 2: 详细信息
     "request_delay": 0.2,  # 请求间隔（秒）
 }
