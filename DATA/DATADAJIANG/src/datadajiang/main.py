@@ -23,6 +23,7 @@ def setup_logging():
     return logger
 
 
+# 将逗号分隔的限制级别名称或编码转换为接口使用的去重编码列表。
 def _parse_levels(value):
     descriptions = DJI_CONFIG['level_descriptions']
     supported = {str(code): str(code) for code in descriptions}
@@ -35,6 +36,7 @@ def _parse_levels(value):
     return ','.join(dict.fromkeys(supported[item] for item in items))
 
 
+# 定义行政区、中心点、自定义矩形和结果保存方式的命令行参数。
 def build_parser():
     parser = argparse.ArgumentParser(description='大疆禁飞区数据采集')
     area = parser.add_mutually_exclusive_group()

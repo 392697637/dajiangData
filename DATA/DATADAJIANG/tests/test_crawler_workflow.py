@@ -3,6 +3,7 @@
 import json
 import logging
 from copy import deepcopy
+from itertools import groupby, pairwise
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -35,6 +36,7 @@ def test_point_query_exports_empty_result_without_database(monkeypatch, capsys, 
     connection.assert_not_called()
 
 
+# 验证单点查询默认将要素交给数据库保存流程。
 def test_point_query_saves_to_database_by_default(monkeypatch):
     save = Mock()
     response = SimpleNamespace(json=lambda: {
@@ -49,6 +51,7 @@ def test_point_query_saves_to_database_by_default(monkeypatch):
     assert save.call_args.args[0][0]["properties"]["area_id"] == 7
 
 
+# 验证自定义矩形的网格范围和级别筛选，并覆盖两种保存方式。
 @pytest.mark.parametrize("export_mode", ["db", "geojson"])
 def test_custom_bounds_use_exact_tiles_and_requested_levels(monkeypatch, tmp_path, export_mode):
     save = Mock()
@@ -152,15 +155,25 @@ def test_region_cli_saves_to_database_by_default(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "setup_logging", lambda: logging.getLogger("datadajiang.test"))
     monkeypatch.setattr(cli, "DJI_CONFIG", {**DJI_CONFIG, "output_dir": tmp_path})
     monkeypatch.setattr(DJIFlySafeCrawler, "_get_region_bounds_from_db", Mock(return_value=region))
-    monkeypatch.setattr(DJIFlySafeCrawler, "crawl", query)
+    monkeypatch.setattr(DJIFlySafeCrawler, "_query_rectangle", query)
     monkeypatch.setattr(DJIFlySafeCrawler, "_save_flyzones_to_db", save)
 
     assert cli.main([]) == 0
     save.assert_called_once_with([{"properties": {"area_id": 7}}], region)
-    assert query.call_args.kwargs["radius"] == 50_000
+    tiles = [call.args for call in query.call_args_list]
+    assert len(tiles) == 3416
+    rows = [list(row) for _, row in groupby(tiles, key=lambda tile: tile[0])]
+    assert rows[0][0][0] == region["lat_max"]
+    assert rows[-1][0][2] == region["lat_min"]
+    for row in rows:
+        assert row[0][1] == region["lng_min"]
+        assert row[-1][3] == region["lng_max"]
+        assert all(left[3] == right[1] for left, right in pairwise(row))
+    assert all(top[0][2] == bottom[0][0] for top, bottom in pairwise(rows))
     assert not list(tmp_path.iterdir())
 
 
+# 验证区县同名提示和带上级地名时的精确定位。
 @pytest.mark.parametrize(
     ("region_name", "code"),
     [("朝阳区", None), ("北京市朝阳区", "110105"), ("长春市朝阳区", "220104")],

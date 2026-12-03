@@ -51,19 +51,7 @@ def deg2rad(deg):
     return deg * (math.pi / 180.0)
 
 
-# 生成网格中心点坐标
-#
-# 将指定矩形区域按网格大小分块，返回每个网格的中心点。
-#
-# Args:
-#     lat_min (float): 最小纬度
-#     lat_max (float): 最大纬度
-#     lng_min (float): 最小经度
-#     lng_max (float): 最大经度
-#     grid_size_m (float): 网格边长（米）
-#
-# Returns:
-#     list: [(lat, lng, index), ...]
+# 校验经纬度和网格边长，按区域平均纬度估算网格行列数。
 def _grid_shape(lat_min, lat_max, lng_min, lng_max, grid_size_m):
     if not math.isfinite(grid_size_m) or grid_size_m <= 0:
         raise ValueError("网格边长必须是大于 0 的有限值")
@@ -83,13 +71,14 @@ def _grid_shape(lat_min, lat_max, lng_min, lng_max, grid_size_m):
     lng_grid_count = max(lng_grid_count, 1)
 
     print(
-        "生成网格: {} × {} = {} 个中心点".format(
+        "生成网格: {} × {} = {} 个网格".format(
             lng_grid_count, lat_grid_count, lng_grid_count * lat_grid_count
         )
     )
     return lat_grid_count, lng_grid_count
 
 
+# 按网格边长（米）分块，返回 (纬度, 经度, 序号) 中心点列表。
 def generate_grid_points(lat_min, lat_max, lng_min, lng_max, grid_size_m):
     lat_grid_count, lng_grid_count = _grid_shape(lat_min, lat_max, lng_min, lng_max, grid_size_m)
     # 取每格的中心。只分到一格时，中心就是整个范围的中点。
@@ -110,18 +99,20 @@ def generate_grid_points(lat_min, lat_max, lng_min, lng_max, grid_size_m):
     return points
 
 
+# 将输入范围分成连续的矩形，返回网格总数和 (北, 西, 南, 东) 矩形迭代器。
 def generate_grid_rectangles(west, south, east, north, grid_size_m):
-    """把自定义范围切成接口所需的 (北, 西, 南, 东) 矩形。"""
     if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
-        raise ValueError("自定义范围需要西侧经度小于东侧经度、南侧纬度小于北侧纬度，且经纬度有效")
+        raise ValueError("查询范围需要西侧经度小于东侧经度、南侧纬度小于北侧纬度，且经纬度有效")
     rows, columns = _grid_shape(south, north, west, east, grid_size_m)
+    # 相邻网格共用同一条经纬度边界，四周贴合输入矩形，避免请求范围之间出现空隙。
     latitudes = [north - (north - south) * index / rows for index in range(rows)] + [south]
     longitudes = [west + (east - west) * index / columns for index in range(columns)] + [east]
-    return [
+    rectangles = (
         (latitudes[row], longitudes[column], latitudes[row + 1], longitudes[column + 1])
         for row in range(rows)
         for column in range(columns)
-    ]
+    )
+    return rows * columns, rectangles
 
 
 # 将矩形边界转换为天地图 mapBound 格式

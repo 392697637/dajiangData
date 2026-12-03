@@ -2,13 +2,12 @@
 
 from contextlib import closing
 from datetime import datetime
-from functools import partial
 from math import isfinite
 from pathlib import Path
 
 from ..config import DEFAULT_GRID_SIZE_KM, DEFAULT_LAT, DEFAULT_LNG, DEFAULT_RADIUS, DEFAULT_REGION
 from .base import BaseCrawler
-from .geo import generate_grid_points, generate_grid_rectangles, latlng_to_rectangle, parse_dji_response
+from .geo import generate_grid_rectangles, latlng_to_rectangle, parse_dji_response
 from .storage import find_region, replace_flyzones
 
 
@@ -88,11 +87,13 @@ class DJIFlySafeCrawler(BaseCrawler):
             self._save_geojson(result, "point", output_file)
         return result
 
+    # 查询中心点周边，并按输出设置入库或保存为 GeoJSON。
     def crawl_point(self, lat=None, lng=None, radius=None, output_file=None):
         result = self.crawl(lat=lat, lng=lng, radius=radius)
         self._save_result(result, "point", output_file)
         return result
 
+    # 按矩形边界请求大疆接口，将响应转换为 GeoJSON 要素集合。
     def _query_rectangle(self, top, left, bottom, right):
         params = {
             "ltlat": top,
@@ -160,6 +161,7 @@ class DJIFlySafeCrawler(BaseCrawler):
         print(f"成功入库 {count} 条禁飞区数据，目标表：{self.db_table}")
         return count
 
+    # 根据入库开关和输出文件参数选择保存方式。
     def _save_result(self, result, mode, output_file, region_info=None):
         if self.save_to_db and output_file is None:
             self._save_flyzones_to_db(result["features"], region_info)
@@ -176,6 +178,7 @@ class DJIFlySafeCrawler(BaseCrawler):
         region = {"name": region_name, **region}
         return self._crawl_grids(region, grid_size_km, output_file, "region")
 
+    # 按西、南、东、北四条边界分网格查询自定义范围。
     def crawl_bounds(self, west, south, east, north, grid_size_km=None, output_file=None):
         region = {
             "name": "自定义范围", "lng_min": west, "lat_min": south,
@@ -183,21 +186,14 @@ class DJIFlySafeCrawler(BaseCrawler):
         }
         return self._crawl_grids(region, grid_size_km, output_file, "bounds")
 
+    # 逐格查询并按 area_id 去重，全部网格成功后保存结果。
     def _crawl_grids(self, region, grid_size_km, output_file, mode):
         label = region["name"]
         if grid_size_km is None:
             grid_size_km = region.get("grid_size_km", DEFAULT_GRID_SIZE_KM)
-        # 命令行边长以千米为单位，网格计算和单点查询以米为单位。
-        grid_size_m = grid_size_km * 1000
         south, north = region["lat_min"], region["lat_max"]
         west, east = region["lng_min"], region["lng_max"]
-        if mode == "bounds":
-            grids = generate_grid_rectangles(west, south, east, north, grid_size_m)
-            query_grid = self._query_rectangle
-        else:
-            points = generate_grid_points(south, north, west, east, grid_size_m)
-            grids = [(lat, lng) for lat, lng, _ in points]
-            query_grid = partial(self.crawl, radius=grid_size_m / 2)
+        total_grids, grids = generate_grid_rectangles(west, south, east, north, grid_size_km * 1000)
 
         print(f"开始采集 {label}，网格边长 {grid_size_km} 千米")
         unique_features = {}
@@ -206,9 +202,9 @@ class DJIFlySafeCrawler(BaseCrawler):
         last_error = None
         for index, coordinates in enumerate(grids, 1):
             position = ", ".join(f"{value:.4f}" for value in coordinates)
-            print(f"[{index}/{len(grids)}] 查询网格 ({position})")
+            print(f"[{index}/{total_grids}] 查询网格 ({position})")
             try:
-                result = query_grid(*coordinates)
+                result = self._query_rectangle(*coordinates)
                 features = result["features"]
                 total_features += len(features)
                 # 相邻矩形可能返回同一限制区，按 area_id 保留首次出现的要素。
@@ -222,7 +218,7 @@ class DJIFlySafeCrawler(BaseCrawler):
                 last_error = exc
                 print(f"网格 {index} 查询失败：{exc}")
 
-        success_count = len(grids) - fail_count
+        success_count = total_grids - fail_count
         print(f"网格汇总：成功 {success_count}，失败 {fail_count}，共获取 {len(unique_features)} 个禁飞区")
         # 只有完整批次才写入数据库或导出文件。
         if fail_count:
@@ -232,7 +228,7 @@ class DJIFlySafeCrawler(BaseCrawler):
         result["metadata"] = {
             "region": label,
             "grid_size_km": grid_size_km,
-            "total_grids": len(grids),
+            "total_grids": total_grids,
             "success_grids": success_count,
             "fail_grids": fail_count,
             "total_features_before_dedup": total_features,
