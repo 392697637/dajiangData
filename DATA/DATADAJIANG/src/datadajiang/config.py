@@ -29,7 +29,6 @@ DEFAULT_REGION = "中国"
 # 郑州、北京、珠三角和上海的抽样中，约 100 公里的矩形拆成四块后未补出新的 area_id。
 # 全国采集默认用 100 公里控制请求量，网格连续覆盖与接口数据完整性需要分别验证。
 DEFAULT_GRID_SIZE_KM = 100
-TIMEOUT = 30
 
 # 本机数据库连接在项目根目录的 .env 中填写，使用 DAJIANG_DB_* 对应字段。
 DATABASE_CONFIG = {

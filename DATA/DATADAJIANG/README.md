@@ -116,22 +116,69 @@ DAJIANG_DB_PASSWORD="你的数据库密码"
 
 ### 调用示例
 
+运行 `datadajiang --help` 可查看参数、默认值和限制级别。以下命令按需任选一条。每次成功入库且结果非空时，本次结果会替换 `wrj_jfq_dj`。
+
+#### 全国采集
+
 ```powershell
-# 查看参数
-datadajiang --help
+# 默认按 100 千米网格采集全国并入库
+datadajiang
+datadajiang --region "中国" --grid-size 100
+datadajiang --region "中国" --grid-size 100 --export db
 
-# 按行政区、网格和限制级别采集，默认写入数据库
-datadajiang --region "河南省" --grid-size 50 --levels 0,8
-
-# 默认采集中国，使用 100 千米网格并导出 GeoJSON
+# 全国采集，分别使用自动文件名和指定文件名
+datadajiang --export geojson
 datadajiang --output-geojson "中国禁飞区.geojson"
+```
 
-# 按中心坐标和半径查询，自动命名 GeoJSON
+#### 按行政区采集
+
+```powershell
+# 省全名及级别编码，默认入库
+datadajiang --region "河南省" --grid-size 50 --levels "0,8"
+
+# 市全名，自动命名 GeoJSON
+datadajiang --region "郑州市" --grid-size 10 --export geojson
+
+# 上级城市加区县名，指定文件名
+datadajiang --region "郑州市中原区" --grid-size 5 --output-geojson "中原区.geojson"
+
+# 区划编码及级别名称
+datadajiang --region 410102 --grid-size 5 --levels "机场禁飞区,军事管理区" --export geojson
+```
+
+#### 按中心点和半径查询
+
+```powershell
+# 中心点和 5000 米半径，默认入库
+datadajiang --lat 34.72 --lng 113.62 --radius 5000
+
+# 自动命名 GeoJSON
 datadajiang --lat 34.72 --lng 113.62 --radius 5000 --export geojson
 
-# 按自定义经纬度矩形查询，指定 GeoJSON 文件名
-datadajiang --bounds 113.50 34.60 113.80 34.90 --grid-size 10 --output-geojson "郑州自定义范围.geojson"
+# 指定无人机机型和文件名
+datadajiang --lat 34.72 --lng 113.62 --radius 5000 --drone dji-mavic-3 --output-geojson "郑州周边.geojson"
 ```
+
+#### 按自定义矩形采集
+
+```powershell
+# 范围按西侧经度、南侧纬度、东侧经度、北侧纬度输入，明确写入数据库
+datadajiang --bounds 113.50 34.60 113.80 34.90 --grid-size 10 --export db
+
+# 筛选限制级别，自动命名 GeoJSON
+datadajiang --bounds 113.50 34.60 113.80 34.90 --grid-size 10 --levels "0,8" --export geojson
+
+# 指定输出模式和文件名
+datadajiang --bounds 113.50 34.60 113.80 34.90 --grid-size 5 --export geojson --output-geojson "郑州范围.geojson"
+```
+
+#### 参数组合
+
+- 每次选择一种查询范围。`--region`、`--bounds` 与中心点参数 `--lat`、`--lng`、`--radius` 分属三种方式。
+- `--grid-size` 用于行政区和自定义矩形。中心点模式的范围由 `--radius` 控制。只传部分中心点参数时，其余值取默认纬度 `34.72`、经度 `113.62` 和半径 `50` 米。
+- `--levels` 和 `--drone` 可用于三种查询方式。多项限制级别用英文逗号分隔，支持编码、名称或混合输入，例如 `--levels "0,军事管理区"`。
+- `--output-geojson` 自带 GeoJSON 导出模式，可选文件名，也可与 `--export geojson` 同用。选择 `--export db` 时只写入数据库。旧选项 `--save-dji-to-db` 和 `--no-save-dji-to-db` 分别对应 `--export db` 和 `--export geojson`。
 
 ## 7. 测试命令
 

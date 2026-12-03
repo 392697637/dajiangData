@@ -4,7 +4,15 @@ import logging
 from copy import deepcopy
 from datetime import datetime
 
-from .config import DEFAULT_GRID_SIZE_KM, DEFAULT_REGION, DJI_CONFIG, LOG_DIR
+from .config import (
+    DEFAULT_GRID_SIZE_KM,
+    DEFAULT_LAT,
+    DEFAULT_LNG,
+    DEFAULT_RADIUS,
+    DEFAULT_REGION,
+    DJI_CONFIG,
+    LOG_DIR,
+)
 from .core.crawler import DJIFlySafeCrawler
 
 
@@ -38,19 +46,56 @@ def _parse_levels(value):
 
 # 定义行政区、中心点、自定义矩形和结果保存方式的命令行参数。
 def build_parser():
-    parser = argparse.ArgumentParser(description='大疆禁飞区数据采集')
+    level_choices = '、'.join(f'{code} {name}' for code, name in DJI_CONFIG['level_descriptions'].items())
+    parser = argparse.ArgumentParser(
+        description='大疆禁飞区数据采集',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=f'''调用示例（每条命令独立运行）
+
+  全国采集
+    datadajiang
+    datadajiang --region "{DEFAULT_REGION}" --grid-size {DEFAULT_GRID_SIZE_KM}
+    datadajiang --region "{DEFAULT_REGION}" --grid-size {DEFAULT_GRID_SIZE_KM} --export db
+    datadajiang --output-geojson "中国禁飞区.geojson"
+
+  按省、市、区县或区划编码采集
+    datadajiang --region "河南省" --grid-size 50 --levels "0,8"
+    datadajiang --region "郑州市" --grid-size 10 --export geojson
+    datadajiang --region "郑州市中原区" --grid-size 5 --output-geojson "中原区.geojson"
+    datadajiang --region 410102 --levels "机场禁飞区,军事管理区" --export geojson
+
+  按中心点和半径查询
+    datadajiang --lat 34.72 --lng 113.62 --radius 5000
+    datadajiang --lat 34.72 --lng 113.62 --radius 5000 --drone dji-mavic-3 --export geojson
+
+  按自定义矩形查询
+    datadajiang --bounds 113.50 34.60 113.80 34.90 --grid-size 10 --export db
+    datadajiang --bounds 113.50 34.60 113.80 34.90 --grid-size 5 --output-geojson "郑州范围.geojson"
+
+  限制级别
+    {level_choices}
+
+  参数组合
+    行政区、中心点、自定义矩形三种范围任选一种。省略范围时采集全国。
+    --grid-size 用于行政区和自定义矩形。中心点查询的半径用 --radius 指定。
+    --output-geojson 可单独指定，也可搭配 --export geojson 设置文件名。
+''',
+    )
     area = parser.add_mutually_exclusive_group()
     area.add_argument('--region', help=f'行政区名称或编码，如郑州市、中原区、410102，默认{DEFAULT_REGION}')
     area.add_argument(
         '--bounds', type=float, nargs=4, metavar=('WEST', 'SOUTH', 'EAST', 'NORTH'),
         help='自定义矩形范围，依次为西经度、南纬度、东经度、北纬度，单位为度',
     )
-    parser.add_argument('--grid-size', type=float, help=f'区域网格边长，单位千米，默认{DEFAULT_GRID_SIZE_KM}')
-    parser.add_argument('--lat', type=float, help='单点中心纬度')
-    parser.add_argument('--lng', type=float, help='单点中心经度')
-    parser.add_argument('--radius', type=float, help='单点搜索半径，单位米')
+    parser.add_argument(
+        '--grid-size', type=float,
+        help=f'行政区或自定义矩形的网格边长，单位千米，默认 {DEFAULT_GRID_SIZE_KM}',
+    )
+    parser.add_argument('--lat', type=float, help=f'单点中心纬度，默认 {DEFAULT_LAT}')
+    parser.add_argument('--lng', type=float, help=f'单点中心经度，默认 {DEFAULT_LNG}')
+    parser.add_argument('--radius', type=float, help=f'单点搜索半径，单位米，默认 {DEFAULT_RADIUS}')
     parser.add_argument('--levels', type=_parse_levels, help='飞行限制级别编码或名称，多项用逗号分隔')
-    parser.add_argument('--drone', help='无人机型号 slug')
+    parser.add_argument('--drone', help=f'无人机型号标识，默认 {DJI_CONFIG["params"]["default_drone"]}')
     output = parser.add_mutually_exclusive_group()
     output.add_argument('--export', choices=('db', 'geojson'), help='输出方式，默认 db（数据库）')
     output.add_argument(
