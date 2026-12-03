@@ -104,13 +104,13 @@ TIANDI_API_KEY="你的天地图搜索服务 Key"
 
 ### 采集方式和参数
 
-省略 `--action` 时采集 POI，省略范围时使用中国预设，可用 `中国`、`china` 或 `100000` 显式选择。
+省略 `--action` 时采集 POI。按区县采集可用 `--region` 传入区县名称或编码。运行采集命令时需指定查询范围，全国查询可用 `--region 中国`、`--region china` 或 `--region 100000`。
 
 - **行政区**用 `--region` 输入省、市、区县名称或行政区划编码。程序从 `jc_sheng`、`jc_shi`、`jc_xian` 读取边界。同名时可使用上级地名或编码，例如 `郑州市中原区` 或 `410102`。
 - **周边**用 `--lat`、`--lng` 和 `--radius` 指定中心和半径。半径单位为米，默认 5000。
 - **自定义矩形**用 `--bounds` 依次输入西侧经度、南侧纬度、东侧经度和北侧纬度。也可沿用四个边界选项，四项须填全。
 
-行政区和自定义矩形按连续网格采集。全国和自定义矩形默认 100 千米，省、市、区县默认分别为 200、100、50 千米。`--grid-size-km` 的单位为千米，`--grid-size` 的单位为米。
+行政区和自定义矩形按连续网格采集。区县网格默认 2 千米，省级默认 200 千米，市级、全国和自定义矩形默认 100 千米。`--grid-size-km` 的单位为千米，`--grid-size` 的单位为米。
 
 用 `--keywords` 传搜索词，或用 `--types "学校,医院"` 逐个按类别名称搜索。`--keywords all` 或 `--keywords 全部` 会把分类清单的一、二级名称逐个作为搜索词。传天地图六位分类编码时，需同时传 `--keywords`，例如 `--keywords "大专院校" --types 160105`。省略关键词和分类时搜索 `学校`。
 
@@ -145,22 +145,26 @@ POI 默认入库，保存名称、分类、地址、经纬度、空间点位（`
 datatiandi --help
 ```
 
-#### 全国采集
+#### 按区县采集
 
 ```powershell
-datatiandi
-datatiandi --region "中国" --grid-size-km 100 --keywords "公园" --export db
-datatiandi --region "中国" --types "学校,医院" --output-geojson "全国学校医院.geojson"
+# 按区县名称查询学校，使用默认 2 千米网格并入库
+datatiandi --region "郑州市中原区" --keywords "学校"
+
+# 按区县编码查询学校和医院，导出 GeoJSON
+datatiandi --region 410102 --types "学校,医院" --export geojson
+
+# 手动指定 1 千米网格和输出文件名
+datatiandi --region 410102 --grid-size-km 1 --keywords "公园" --output-geojson "中原区公园.geojson"
 ```
 
-#### 按行政区采集
+#### 按市、省或全国采集
 
 ```powershell
 datatiandi --region "河南省" --grid-size-km 10 --keywords "学校"
 datatiandi --region "郑州市" --grid-size-km 5 --types "学校,公园" --export geojson
-datatiandi --region "郑州市中原区" --grid-size-km 2 --output-geojson "中原区.geojson"
-datatiandi --region 410102 --grid-size 2000 --keywords "医院" --export geojson
 datatiandi --region "郑州市" --grid-size-km 5 --keywords all --export geojson
+datatiandi --region "中国" --grid-size-km 100 --keywords "公园" --export db
 ```
 
 #### 按中心点和半径查询

@@ -6,6 +6,8 @@ import sys
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import pytest
+
 from datagaode import main as cli
 from datagaode.core.crawler import AmapPOICrawler
 
@@ -21,8 +23,20 @@ def test_cli_help():
         assert flag in result.stdout
 
 
-# 验证全国采集默认入库，传入的分类编码用于每个网格请求。
-def test_nationwide_defaults_to_database(monkeypatch):
+# 验证省略范围时在初始化采集前提示区县参数。
+def test_search_requires_a_scope(monkeypatch, capsys):
+    setup = Mock()
+    monkeypatch.setattr(cli, "setup_logging", setup)
+
+    with pytest.raises(SystemExit) as error:
+        cli.main([])
+    assert error.value.code == 2
+    assert "请用 --region 指定区县名称或编码" in capsys.readouterr().err
+    setup.assert_not_called()
+
+
+# 验证显式全国采集默认入库，分类编码用于每个网格请求。
+def test_explicit_nationwide_defaults_to_database(monkeypatch):
     config = {**cli.AMAP_CONFIG, "api_key": "test-key", "request_delay": 0, "polygon_page_size": 25}
     monkeypatch.setattr(cli, "AMAP_CONFIG", config)
     monkeypatch.setattr(cli, "setup_logging", Mock())
@@ -32,7 +46,7 @@ def test_nationwide_defaults_to_database(monkeypatch):
     monkeypatch.setattr(AmapPOICrawler, "_make_request", request)
     monkeypatch.setattr(AmapPOICrawler, "_save_pois_to_db", save)
 
-    assert cli.main(["--types", "141200,090000"]) == 0
+    assert cli.main(["--region", "中国", "--types", "141200,090000"]) == 0
     assert request.call_count == 3416
     assert all(call.kwargs["params"]["types"] == "141200|090000" for call in request.call_args_list)
     assert save.call_args.kwargs["table_name"] == "gis_poi_gd_china"

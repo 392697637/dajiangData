@@ -2,13 +2,15 @@
 
 from psycopg2 import sql
 
+from ..config import DEFAULT_DISTRICT_GRID_SIZE_KM
+
 
 # 全名和编码优先匹配，简称须唯一，重名时列出上级地名和编码。
 def find_region(connection, name):
     tables = (
         ("jc_sheng", "shengname", "shengcode", "province", 200, ()),
         ("jc_shi", "shiname", "shicode", "city", 100, ("shengname",)),
-        ("jc_xian", "xianname", "xiancode", "district", 50, ("shengname", "shiname")),
+        ("jc_xian", "xianname", "xiancode", "district", DEFAULT_DISTRICT_GRID_SIZE_KM, ("shengname", "shiname")),
     )
     exact, partial = [], []
     by_code = name.isdecimal()

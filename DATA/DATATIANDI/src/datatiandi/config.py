@@ -25,7 +25,7 @@ def _setting(name: str, default: str = "") -> str:
 DEFAULT_LAT = 34.72
 DEFAULT_LNG = 113.62
 DEFAULT_RADIUS_M = 5000
-DEFAULT_REGION = "中国"
+DEFAULT_DISTRICT_GRID_SIZE_KM = 2
 DEFAULT_GRID_SIZE_M = 100_000
 
 # 本机数据库连接在项目根目录的 .env 中填写，使用 TIANDI_DB_* 对应字段。

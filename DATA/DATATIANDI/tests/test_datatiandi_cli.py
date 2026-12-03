@@ -5,6 +5,8 @@ import subprocess
 import sys
 from unittest.mock import Mock
 
+import pytest
+
 from datatiandi import main as cli
 from datatiandi.core.crawler import TiandituPOICrawler
 
@@ -48,8 +50,20 @@ def test_point_geojson_uses_radius_m_and_native_coordinates(monkeypatch, tmp_pat
     save.assert_not_called()
 
 
-# 验证全国范围默认按 100 公里网格查询，并以名称逐项搜索后去重入库。
-def test_nationwide_defaults_to_database(monkeypatch):
+# 验证省略范围时在初始化采集前提示区县参数。
+def test_search_requires_a_scope(monkeypatch, capsys):
+    setup = Mock()
+    monkeypatch.setattr(cli, "setup_logging", setup)
+
+    with pytest.raises(SystemExit) as error:
+        cli.main([])
+    assert error.value.code == 2
+    assert "请用 --region 指定区县名称或编码" in capsys.readouterr().err
+    setup.assert_not_called()
+
+
+# 验证显式全国范围按 100 公里网格查询，按名称逐项搜索后去重入库。
+def test_explicit_nationwide_defaults_to_database(monkeypatch):
     config = {**cli.TIANDITU_CONFIG, "api_key": "test-key"}
     monkeypatch.setattr(cli, "TIANDITU_CONFIG", config)
     monkeypatch.setattr(cli, "setup_logging", Mock())
@@ -58,7 +72,7 @@ def test_nationwide_defaults_to_database(monkeypatch):
     monkeypatch.setattr(TiandituPOICrawler, "_search", search)
     monkeypatch.setattr(TiandituPOICrawler, "_save_pois_to_db", save)
 
-    assert cli.main(["--types", "学校,医院"]) == 0
+    assert cli.main(["--region", "中国", "--types", "学校,医院"]) == 0
     assert search.call_count == 2 * 3416
     assert [call.args[0]["keyWord"] for call in search.call_args_list[:2]] == ["学校", "医院"]
     assert save.call_args.args[0] == [{"hotPointID": "point"}]

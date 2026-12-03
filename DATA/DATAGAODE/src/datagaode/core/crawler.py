@@ -7,7 +7,7 @@ from pathlib import Path
 import time
 
 from ..config import (
-    DEFAULT_GRID_SIZE_M, DEFAULT_LAT, DEFAULT_LNG, DEFAULT_RADIUS_M, DEFAULT_REGION, MAX_RADIUS_M,
+    DEFAULT_GRID_SIZE_M, DEFAULT_LAT, DEFAULT_LNG, DEFAULT_RADIUS_M, MAX_RADIUS_M,
 )
 from .base import BaseCrawler
 from .geo import bounds_to_amap_polygon, generate_grid_rectangles
@@ -200,7 +200,7 @@ class AmapPOICrawler(BaseCrawler):
         return self._build_result(self._dedupe_pois(pois), output_file, metadata)
 
     # 按行政区边界采集，保留现有按区划编码和关键词的分表规则。
-    def crawl_region(self, region_name=DEFAULT_REGION, grid_size_m=None, keywords=None, output_file=None):
+    def crawl_region(self, region_name, grid_size_m=None, keywords=None, output_file=None):
         self._check_api_key()
         region = self._get_region(region_name)
         if grid_size_m is None:

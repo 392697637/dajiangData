@@ -102,13 +102,13 @@ GAODE_API_KEY="你的高德 Web 服务 Key"
 
 ### 采集方式和参数
 
-省略 `--action` 时采集 POI，省略查询范围时使用中国预设。
+省略 `--action` 时采集 POI。按区县采集可用 `--region` 传入区县名称或编码。运行采集命令时需指定查询范围，全国查询可用 `--region 中国`。
 
 - **行政区**用 `--region` 输入省、市、区县名称或行政区划编码。程序从 `jc_sheng`、`jc_shi`、`jc_xian` 读取边界。简称须唯一。同名时可使用上级地名或编码，例如 `郑州市中原区` 或 `410102`。全国范围支持 `中国`、`china` 和 `100000`。
 - **周边**用 `--lat`、`--lng`、`--radius` 指定中心和半径。半径单位为米，默认 5000，最大 50000。
 - **自定义矩形**用 `--bounds` 依次输入西侧经度、南侧纬度、东侧经度、北侧纬度。原来的四个边界选项仍可使用，须填全。高德请求使用 GCJ-02 坐标。 [高德坐标说明](https://lbs.amap.com/faq/advisory/others/39838)
 
-每次选择一种范围。行政区和自定义矩形按连续矩形网格搜索，再按 POI ID 去重。全国和自定义矩形默认 100 千米，省、市、区县默认分别为 200、100、50 千米。使用 `--grid-size-km` 输入千米，或用 `--grid-size` 输入米，二者任选一个。
+每次选择一种范围。行政区和自定义矩形按连续矩形网格搜索，再按 POI ID 去重。区县网格默认 2 千米，省级默认 200 千米，市级、全国和自定义矩形默认 100 千米。使用 `--grid-size-km` 输入千米，或用 `--grid-size` 输入米，二者任选一个。
 
 所有查询方式都支持 `--keywords` 和 `--types`。关键词支持一个搜索词，`all` 或 `全部` 表示省略关键词。分类使用六位高德编码，可用逗号分隔多项。省略 `--types` 时使用项目配置中的默认分类。 [高德分类编码下载](https://lbs.amap.com/api/webservice/download)
 
@@ -146,18 +146,20 @@ POI 默认入库，保存名称、分类、地址、经纬度、空间点位（`
 datagaode --help
 ```
 
-#### 全国采集
+#### 按区县采集
 
 ```powershell
-# 默认按 100 千米网格采集全国，写入数据库
-datagaode
+# 按区县名称查询学校，使用默认 2 千米网格并入库
+datagaode --region "郑州市中原区" --keywords "学校"
 
-# 按指定分类采集全国，选择数据库或 GeoJSON
-datagaode --region "中国" --types "141200,090000" --export db
-datagaode --region "中国" --types 141200 --output-geojson "全国学校.geojson"
+# 按区县编码查询医疗类 POI，导出 GeoJSON
+datagaode --region 410102 --types 090000 --export geojson
+
+# 手动指定 1 千米网格和输出文件名
+datagaode --region 410102 --grid-size-km 1 --types 141200 --output-geojson "中原区学校.geojson"
 ```
 
-#### 按行政区采集
+#### 按市、省或全国采集
 
 ```powershell
 # 省名、网格和关键词，默认入库
@@ -166,11 +168,8 @@ datagaode --region "河南省" --grid-size-km 10 --keywords "学校"
 # 市名和分类编码，自动命名 GeoJSON
 datagaode --region "郑州市" --grid-size-km 5 --types 090000 --export geojson
 
-# 上级城市加区县名，指定 GeoJSON 文件名
-datagaode --region "郑州市中原区" --grid-size-km 2 --output-geojson "中原区.geojson"
-
-# 区县编码，网格以米传入
-datagaode --region 410102 --grid-size 2000 --keywords "医院" --export geojson
+# 指定全国范围和分类编码，默认按 100 千米网格入库
+datagaode --region "中国" --types "141200,090000" --export db
 ```
 
 #### 按中心点和半径查询

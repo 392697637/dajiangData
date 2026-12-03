@@ -8,7 +8,8 @@ from math import isfinite
 import re
 
 from .config import (
-    AMAP_CONFIG, DEFAULT_GRID_SIZE_M, DEFAULT_LAT, DEFAULT_LNG, DEFAULT_RADIUS_M, DEFAULT_REGION, LOG_DIR, MAX_RADIUS_M,
+    AMAP_CONFIG, DEFAULT_DISTRICT_GRID_SIZE_KM, DEFAULT_GRID_SIZE_M, DEFAULT_LAT, DEFAULT_LNG,
+    DEFAULT_RADIUS_M, LOG_DIR, MAX_RADIUS_M,
 )
 from .core.crawler import AmapPOICrawler
 from .core.poi_types import _print_poi_types, _save_poi_types_to_db, get_poi_types
@@ -51,16 +52,15 @@ def build_parser():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""调用示例（每条命令独立运行）
 
-  全国采集
-    datagaode
-    datagaode --region "中国" --types "141200,090000" --export db
-    datagaode --region "中国" --types 141200 --output-geojson "全国学校.geojson"
+  按区县采集
+    datagaode --region "郑州市中原区" --keywords "学校"
+    datagaode --region 410102 --types 090000 --export geojson
+    datagaode --region 410102 --grid-size-km 1 --types 141200 --output-geojson "中原区学校.geojson"
 
-  按省、市、区县或区划编码采集
-    datagaode --region "河南省" --grid-size-km 10 --keywords "学校"
+  按市、省或全国采集
     datagaode --region "郑州市" --types 090000 --export geojson
-    datagaode --region "郑州市中原区" --grid-size-km 2 --output-geojson "中原区.geojson"
-    datagaode --region 410102 --grid-size 2000 --keywords "医院" --export geojson
+    datagaode --region "河南省" --grid-size-km 10 --keywords "学校"
+    datagaode --region "中国" --types "141200,090000" --export db
 
   按中心点和半径查询
     datagaode --lat 34.72 --lng 113.62 --radius 5000 --types 090000 --export geojson
@@ -74,13 +74,13 @@ def build_parser():
     datagaode --action poitype
     datagaode --action poitype --export db
 
-  行政区、中心点和矩形范围任选一种。省略范围时采集全国。
+  采集 POI 时请选择行政区、中心点或矩形范围。区县可使用全名或编码。
   --output-geojson 可单独使用，也可搭配 --export geojson 指定文件名。
 """,
     )
     parser.add_argument("--action", choices=("poitype", "poidata"), default="poidata", help="操作，默认 poidata")
     area = parser.add_mutually_exclusive_group()
-    area.add_argument("--region", help=f"行政区名称或编码，默认{DEFAULT_REGION}")
+    area.add_argument("--region", help="行政区名称或编码，例如郑州市中原区或 410102")
     area.add_argument(
         "--bounds", type=float, nargs=4, metavar=("WEST", "SOUTH", "EAST", "NORTH"),
         help="自定义矩形，依次为西侧经度、南侧纬度、东侧经度、北侧纬度",
@@ -93,7 +93,7 @@ def build_parser():
     grid.add_argument("--grid-size", type=float, metavar="METERS", help="网格边长，单位米")
     grid.add_argument(
         "--grid-size-km", type=float, metavar="KM",
-        help=f"网格边长，单位千米，全国及自定义矩形默认 {DEFAULT_GRID_SIZE_M / 1000:g}",
+        help=f"网格边长，单位千米，区县默认 {DEFAULT_DISTRICT_GRID_SIZE_KM}，全国及矩形默认 {DEFAULT_GRID_SIZE_M / 1000:g}",
     )
     parser.add_argument("--lat", type=float, help=f"中心点纬度，默认 {DEFAULT_LAT}")
     parser.add_argument("--lng", type=float, help=f"中心点经度，默认 {DEFAULT_LNG}")
@@ -121,7 +121,10 @@ def _query_options(parser, args):
     if legacy_bounds and (args.bounds is not None or not all(value is not None for value in legacy)):
         parser.error("请使用 --bounds，或完整指定 --lat-min、--lat-max、--lng-min、--lng-max")
     bounds = legacy if legacy_bounds else args.bounds
-    if sum((args.region is not None, point, bounds is not None)) > 1:
+    mode_count = sum((args.region is not None, point, bounds is not None))
+    if args.action == "poidata" and mode_count == 0:
+        parser.error('请用 --region 指定区县名称或编码，例如 410102，也可传入中心点或矩形范围')
+    if mode_count > 1:
         parser.error("行政区、中心点和矩形范围只能选择一种")
     if args.region is not None and not args.region.strip():
         parser.error("--region 须提供名称或区划编码")
@@ -184,7 +187,7 @@ def main(argv=None):
             )
         else:
             crawler.crawl_region(
-                region_name=DEFAULT_REGION if args.region is None else args.region,
+                region_name=args.region,
                 grid_size_m=grid_size_m, keywords=keywords, output_file=output_file,
             )
         logger.info("高德采集完成")

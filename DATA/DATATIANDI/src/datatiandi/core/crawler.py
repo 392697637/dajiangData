@@ -7,7 +7,7 @@ from math import isfinite
 from pathlib import Path
 import time
 
-from ..config import DEFAULT_GRID_SIZE_M, DEFAULT_LAT, DEFAULT_LNG, DEFAULT_RADIUS_M, DEFAULT_REGION
+from ..config import DEFAULT_GRID_SIZE_M, DEFAULT_LAT, DEFAULT_LNG, DEFAULT_RADIUS_M
 from .base import BaseCrawler
 from .geo import bounds_to_map_bound, bounds_to_tianditu_polygon, generate_grid_rectangles
 from .regions import find_region
@@ -179,7 +179,7 @@ class TiandituPOICrawler(BaseCrawler):
         return self._build_result(pois, output_file, metadata)
 
     # 按行政区边界采集并筛选所选区划的结果。
-    def crawl_region(self, region_name=DEFAULT_REGION, grid_size_m=None, keywords=None, output_file=None):
+    def crawl_region(self, region_name, grid_size_m=None, keywords=None, output_file=None):
         self._check_api_key()
         region = self._get_region(region_name)
         if grid_size_m is None:
