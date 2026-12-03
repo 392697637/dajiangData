@@ -98,17 +98,17 @@ DAJIANG_DB_PASSWORD="你的数据库密码"
 
 ### 运行流程
 
-行政区网格的边长单位为千米，单点查询的半径单位为米。
+- **行政区采集**通过 `--region` 指定地名或区划编码，从 `jc_sheng`、`jc_shi`、`jc_xian` 查找省、市、县边界。简称须唯一匹配，同名时可用上级地名或区划编码。省略范围参数时采集中国。中国预设取自 DataV `areas_v3` 国家边界的外接矩形，导出 GeoJSON 时可直接使用预设。[区域配置](src/datadajiang/data/regions.json)
+- **中心点查询**使用 `--lat`、`--lng` 和 `--radius` 指定中心点与半径。半径单位为米，程序将其换算成一个矩形请求。
+- **自定义范围**通过 `--bounds WEST SOUTH EAST NORTH` 依次指定西侧经度、南侧纬度、东侧经度和北侧纬度。行政区和自定义范围支持 `--grid-size`，默认网格边长为 100 千米。
 
-1. `main.py` 读取参数和项目配置，根据 `--region` 选择行政区批量采集或单点查询。[启动和参数](src/datadajiang/main.py)
-2. **行政区采集**默认从 `jc_sheng`、`jc_shi` 查找省、市边界，查不到匹配记录时使用区域预设。指定 `--output-geojson` 时导出文件，命中预设即可直接使用配置。中国预设取自 DataV `areas_v3` 中国 GeoJSON 的外接矩形，支持 `--region 中国` 和 `--region china`。命令行默认按 1000 千米网格分块，可通过 `--grid-size` 调整。[区域配置](src/datadajiang/data/regions.json)
-3. **单点查询**用中心坐标和半径换算查询矩形，直接调用大疆接口并将结果保存为 GeoJSON。
+三种方式都可用 `--levels` 按大疆飞行限制级别筛选。支持编码或完整名称，多项用逗号分隔，例如 `--levels 0,8` 或 `--levels "机场禁飞区,军事管理区"`。[级别配置](src/datadajiang/config.py)
 
 ### 成果
 
-行政区批量采集的所有网格成功且结果非空时，程序在同一事务中重建目标表并写入结果。记录包含名称、类型、级别、行政区信息和空间范围（`geom`）。默认表名为 `wrj_jfq_dj`，目标库需启用 PostGIS。网格失败时，命令会返回失败状态。建表或写入失败会回滚整次数据库更新。
+默认使用 `--export db`，目标库需启用 PostGIS。三种查询得到非空结果后，程序在同一事务中重建目标表 `wrj_jfq_dj` 并写入本批数据。网格查询失败时整批退出，建表或写入失败时回滚。记录包含名称、类型、级别、可用的行政区信息和空间范围（`geom`）。点要素入库时保留属性，`geom` 留空。
 
-导出时，默认文件位于项目的 `output/` 目录，文件名带采集类型和时间。可用 `--output-geojson 文件名.geojson` 指定文件名，相对路径以 `output/` 为基准。全部网格成功后才写入区域文件，成功查询得到空结果时会写入空 GeoJSON 要素集合。终端会显示保存路径。
+使用 `--export geojson` 时，程序在项目的 `output/` 目录按采集方式和时间自动命名。也可用 `--output-geojson 文件名.geojson` 选择 GeoJSON 并指定文件名，相对路径以 `output/` 为基准。全部网格成功后才写入文件，成功查询得到空结果时会写入空 GeoJSON 要素集合。
 
 终端显示批量采集的成功与失败网格数、去重前后条数和入库数量。运行日志位于本项目的 `logs/crawler_YYYYMMDD.log`。
 
@@ -118,14 +118,17 @@ DAJIANG_DB_PASSWORD="你的数据库密码"
 # 查看参数
 datadajiang --help
 
-# 按行政区分网格采集
-datadajiang --region "河南省" --grid-size 200
+# 按行政区、网格和限制级别采集，默认写入数据库
+datadajiang --region "河南省" --grid-size 50 --levels 0,8
 
-# 使用区域预设采集，并保存到 output/中国禁飞区.geojson
-datadajiang --region "中国" --grid-size 1000 --output-geojson "中国禁飞区.geojson"
+# 默认采集中国，使用 100 千米网格并导出 GeoJSON
+datadajiang --output-geojson "中国禁飞区.geojson"
 
-# 按中心坐标和半径查询，GeoJSON 文件由程序自动命名
-datadajiang --lat 34.72 --lng 113.62 --radius 5000
+# 按中心坐标和半径查询，自动命名 GeoJSON
+datadajiang --lat 34.72 --lng 113.62 --radius 5000 --export geojson
+
+# 按自定义经纬度矩形查询，指定 GeoJSON 文件名
+datadajiang --bounds 113.50 34.60 113.80 34.90 --grid-size 10 --output-geojson "郑州自定义范围.geojson"
 ```
 
 ## 7. 测试命令

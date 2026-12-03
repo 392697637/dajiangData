@@ -12,6 +12,7 @@ from datadajiang import main as cli
 from datadajiang.config import DJI_CONFIG
 from datadajiang.core.crawler import DJIFlySafeCrawler
 from datadajiang.core.geo import generate_grid_points
+from datadajiang.core.storage import find_region
 
 
 # 验证单点查询将空列表保存为 GeoJSON，且数据库连接调用次数为零。
@@ -23,7 +24,7 @@ def test_point_query_exports_empty_result_without_database(monkeypatch, capsys, 
     monkeypatch.setattr(DJIFlySafeCrawler, "_get_db_connection", connection)
     monkeypatch.setattr(DJIFlySafeCrawler, "_make_request", Mock(return_value=response))
 
-    assert cli.main(["--lat", "34.72", "--lng", "113.62", "--radius", "5000"]) == 0
+    assert cli.main(["--lat", "34.72", "--lng", "113.62", "--radius", "5000", "--export", "geojson"]) == 0
     saved, = tmp_path.glob("dji_point_*.geojson")
     result = json.loads(saved.read_text(encoding="utf-8"))
     assert result["type"] == "FeatureCollection"
@@ -32,6 +33,53 @@ def test_point_query_exports_empty_result_without_database(monkeypatch, capsys, 
     assert "0 个飞行限制区" in output
     assert str(saved) in output
     connection.assert_not_called()
+
+
+def test_point_query_saves_to_database_by_default(monkeypatch):
+    save = Mock()
+    response = SimpleNamespace(json=lambda: {
+        "code": 0, "data": {"areas": [{"area_id": 7, "shape": 0, "lat": 34.72, "lng": 113.62}]},
+    })
+    monkeypatch.setattr(cli, "setup_logging", lambda: logging.getLogger("datadajiang.test"))
+    monkeypatch.setattr(DJIFlySafeCrawler, "_make_request", Mock(return_value=response))
+    monkeypatch.setattr(DJIFlySafeCrawler, "_save_flyzones_to_db", save)
+
+    assert cli.main(["--lat", "34.72", "--lng", "113.62", "--radius", "5000"]) == 0
+    save.assert_called_once()
+    assert save.call_args.args[0][0]["properties"]["area_id"] == 7
+
+
+@pytest.mark.parametrize("export_mode", ["db", "geojson"])
+def test_custom_bounds_use_exact_tiles_and_requested_levels(monkeypatch, tmp_path, export_mode):
+    save = Mock()
+    response = SimpleNamespace(json=lambda: {
+        "code": 0, "data": {"areas": [{"area_id": 7, "shape": 0, "lat": 34.72, "lng": 113.62}]},
+    })
+    request = Mock(return_value=response)
+    monkeypatch.setattr(cli, "setup_logging", lambda: logging.getLogger("datadajiang.test"))
+    monkeypatch.setattr(cli, "DJI_CONFIG", {**DJI_CONFIG, "output_dir": tmp_path})
+    monkeypatch.setattr(DJIFlySafeCrawler, "_make_request", request)
+    monkeypatch.setattr(DJIFlySafeCrawler, "_save_flyzones_to_db", save)
+
+    assert cli.main([
+        "--bounds", "113.5", "34.6", "113.8", "34.9", "--grid-size", "20",
+        "--levels", "0,军事管理区", "--export", export_mode,
+    ]) == 0
+    tiles = [call.kwargs["params"] for call in request.call_args_list]
+    assert len(tiles) == 4
+    assert all(tile["level"] == "0,8" for tile in tiles)
+    assert all(113.5 <= tile["ltlng"] < tile["rblng"] <= 113.8 for tile in tiles)
+    assert all(34.6 <= tile["rblat"] < tile["ltlat"] <= 34.9 for tile in tiles)
+    assert (tiles[0]["ltlng"], tiles[0]["ltlat"]) == (113.5, 34.9)
+    assert (tiles[-1]["rblng"], tiles[-1]["rblat"]) == (113.8, 34.6)
+    if export_mode == "geojson":
+        save.assert_not_called()
+        saved, = tmp_path.glob("dji_bounds_*.geojson")
+        features = json.loads(saved.read_text(encoding="utf-8"))["features"]
+    else:
+        save.assert_called_once()
+        features = save.call_args.args[0]
+    assert [feature["properties"]["area_id"] for feature in features] == [7]
 
 
 # 验证区域只分到一个网格时，查询点位于区域中心。
@@ -87,10 +135,11 @@ def test_region_cli_exports_file(monkeypatch, tmp_path, options, pattern):
     monkeypatch.setattr(DJIFlySafeCrawler, "_get_db_connection", connection)
     monkeypatch.setattr(DJIFlySafeCrawler, "_make_request", Mock(return_value=response))
 
-    assert cli.main(["--region", "中国", *options]) == 0
+    assert cli.main(["--region", "中国", "--grid-size", "1000", *options]) == 0
     saved, = tmp_path.glob(pattern)
     result = json.loads(saved.read_text(encoding="utf-8"))
     assert result["features"][0]["properties"]["area_id"] == 7
+    assert result["metadata"]["grid_size_km"] == 1000
     assert result["metadata"]["total_features_after_dedup"] == 1
     connection.assert_not_called()
 
@@ -106,9 +155,33 @@ def test_region_cli_saves_to_database_by_default(monkeypatch, tmp_path):
     monkeypatch.setattr(DJIFlySafeCrawler, "crawl", query)
     monkeypatch.setattr(DJIFlySafeCrawler, "_save_flyzones_to_db", save)
 
-    assert cli.main(["--region", "中国"]) == 0
+    assert cli.main([]) == 0
     save.assert_called_once_with([{"properties": {"area_id": 7}}], region)
+    assert query.call_args.kwargs["radius"] == 50_000
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    ("region_name", "code"),
+    [("朝阳区", None), ("北京市朝阳区", "110105"), ("长春市朝阳区", "220104")],
+)
+def test_county_lookup_resolves_parent_names_and_reports_ambiguity(region_name, code):
+    cursor = Mock()
+    cursor.fetchone.side_effect = [(None,), (None,), ("jc_xian",)]
+    cursor.fetchall.return_value = [
+        ("朝阳区", 39, 40, 116, 117, {"xiancode": "110105", "shengname": "北京市", "shiname": "北京市"}),
+        ("朝阳区", 43, 44, 125, 126, {"xiancode": "220104", "shengname": "吉林省", "shiname": "长春市"}),
+    ]
+    connection = Mock()
+    connection.cursor.return_value.__enter__ = Mock(return_value=cursor)
+    connection.cursor.return_value.__exit__ = Mock(return_value=False)
+
+    if code is None:
+        with pytest.raises(ValueError, match="110105.*220104"):
+            find_region(connection, region_name)
+    else:
+        region = find_region(connection, region_name)
+        assert (region["level"], region["name_en"]) == ("county", code)
 
 
 # 验证导出写入失败时保留上一次的完整文件。

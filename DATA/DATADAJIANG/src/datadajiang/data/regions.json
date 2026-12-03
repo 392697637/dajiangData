@@ -5,6 +5,6 @@
     "lat_max": 53.563269,
     "lng_min": 73.502355,
     "lng_max": 135.09567,
-    "grid_size_km": 1000
+    "grid_size_km": 100
   }
 }

@@ -25,6 +25,8 @@ def _setting(name: str, default: str = "") -> str:
 DEFAULT_LAT = 34.72
 DEFAULT_LNG = 113.62
 DEFAULT_RADIUS = 50  # 单点查询半径，单位米
+DEFAULT_REGION = "中国"
+DEFAULT_GRID_SIZE_KM = 100
 TIMEOUT = 30
 
 # 本机数据库连接在项目根目录的 .env 中填写，使用 DAJIANG_DB_* 对应字段。

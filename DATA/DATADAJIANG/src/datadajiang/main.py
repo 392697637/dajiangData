@@ -1,10 +1,10 @@
-"""解析大疆采集命令行参数，初始化日志并启动单点或区域采集。"""
+"""解析大疆采集命令行参数，启动查询并选择结果保存方式。"""
 import argparse
 import logging
 from copy import deepcopy
 from datetime import datetime
 
-from .config import DJI_CONFIG, LOG_DIR
+from .config import DEFAULT_GRID_SIZE_KM, DEFAULT_REGION, DJI_CONFIG, LOG_DIR
 from .core.crawler import DJIFlySafeCrawler
 
 
@@ -23,35 +23,48 @@ def setup_logging():
     return logger
 
 
-# 定义单点查询、区域分块、无人机型号与结果保存方式的命令行参数。
+def _parse_levels(value):
+    descriptions = DJI_CONFIG['level_descriptions']
+    supported = {str(code): str(code) for code in descriptions}
+    supported.update({name: str(code) for code, name in descriptions.items()})
+    items = [item.strip() for item in value.split(',')]
+    unknown = [item for item in items if item not in supported]
+    if unknown:
+        choices = '、'.join(f'{code} {name}' for code, name in descriptions.items())
+        raise argparse.ArgumentTypeError(f'支持的飞行限制级别为 {choices}，多项用逗号分隔')
+    return ','.join(dict.fromkeys(supported[item] for item in items))
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description='大疆禁飞区数据采集')
-    parser.add_argument('--region', help='区域名称，如河南省、郑州市、中国')
-    parser.add_argument('--grid-size', type=float, default=1000, help='区域网格边长，单位千米，默认1000')
+    area = parser.add_mutually_exclusive_group()
+    area.add_argument('--region', help=f'行政区名称或编码，如郑州市、中原区、410102，默认{DEFAULT_REGION}')
+    area.add_argument(
+        '--bounds', type=float, nargs=4, metavar=('WEST', 'SOUTH', 'EAST', 'NORTH'),
+        help='自定义矩形范围，依次为西经度、南纬度、东经度、北纬度，单位为度',
+    )
+    parser.add_argument('--grid-size', type=float, help=f'区域网格边长，单位千米，默认{DEFAULT_GRID_SIZE_KM}')
     parser.add_argument('--lat', type=float, help='单点中心纬度')
     parser.add_argument('--lng', type=float, help='单点中心经度')
     parser.add_argument('--radius', type=float, help='单点搜索半径，单位米')
+    parser.add_argument('--levels', type=_parse_levels, help='飞行限制级别编码或名称，多项用逗号分隔')
     parser.add_argument('--drone', help='无人机型号 slug')
     output = parser.add_mutually_exclusive_group()
+    output.add_argument('--export', choices=('db', 'geojson'), help='输出方式，默认 db（数据库）')
     output.add_argument(
-        '--save-dji-to-db',
-        action='store_true',
-        help='将区域采集结果写入数据库',
+        '--save-dji-to-db', dest='export', action='store_const', const='db',
+        help='将采集结果写入数据库',
     )
     output.add_argument(
+        '--no-save-dji-to-db', dest='export', action='store_const', const='geojson',
+        help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
         '--output-geojson',
         nargs='?',
         const='',
         metavar='FILE',
         help='将结果保存为 GeoJSON，省略文件名时在项目 output 目录自动命名',
-    )
-    # 旧命令同样走 GeoJSON 导出流程。
-    output.add_argument(
-        '--no-save-dji-to-db',
-        dest='output_geojson',
-        action='store_const',
-        const='',
-        help=argparse.SUPPRESS,
     )
     return parser
 
@@ -60,33 +73,40 @@ def build_parser():
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
-    # 区域模式按行政区分块，单点模式按中心和半径查询。入库开关用于区域模式。
-    if args.region and any(value is not None for value in (args.lat, args.lng, args.radius)):
-        parser.error('--region 与 --lat、--lng、--radius 对应不同查询模式')
-    if not args.region and args.save_dji_to_db:
-        parser.error('启用入库时请指定 --region')
+    point_query = any(value is not None for value in (args.lat, args.lng, args.radius))
+    if point_query and (args.region is not None or args.bounds is not None):
+        parser.error('--lat、--lng、--radius 不能与 --region 或 --bounds 同用')
+    if point_query and args.grid_size is not None:
+        parser.error('--grid-size 用于 --region 或 --bounds 的网格采集')
+    if args.export == 'db' and args.output_geojson is not None:
+        parser.error('--export db 与 --output-geojson 只能指定一个')
+
+    output_file = args.output_geojson
+    if args.export == 'geojson' and output_file is None:
+        output_file = ''
     logger = setup_logging()
-    # 每次调用复制项目配置，显式启用入库只影响本次采集。
     config = deepcopy(DJI_CONFIG)
-    if args.save_dji_to_db:
-        config['save_to_db'] = True
+    config['save_to_db'] = output_file is None
+    if args.levels is not None:
+        config['params']['levels'] = args.levels
     try:
         crawler = DJIFlySafeCrawler(config)
         if args.drone:
             crawler.set_drone_model(args.drone)
-        if args.region:
-            crawler.crawl_region(
-                region_name=args.region,
-                grid_size_km=args.grid_size,
-                output_file=args.output_geojson,
-            )
-        else:
-            # 单点查询默认导出，空字符串表示使用自动文件名。
-            crawler.crawl(
+        if point_query:
+            crawler.crawl_point(
                 lat=args.lat,
                 lng=args.lng,
                 radius=args.radius,
-                output_file=args.output_geojson or '',
+                output_file=output_file,
+            )
+        elif args.bounds is not None:
+            crawler.crawl_bounds(*args.bounds, grid_size_km=args.grid_size, output_file=output_file)
+        else:
+            crawler.crawl_region(
+                region_name=DEFAULT_REGION if args.region is None else args.region,
+                grid_size_km=args.grid_size,
+                output_file=output_file,
             )
         logger.info('大疆采集完成')
         print('SUCCESS!')

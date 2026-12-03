@@ -2,12 +2,13 @@
 
 from contextlib import closing
 from datetime import datetime
+from functools import partial
 from math import isfinite
 from pathlib import Path
 
-from ..config import DEFAULT_LAT, DEFAULT_LNG, DEFAULT_RADIUS
+from ..config import DEFAULT_GRID_SIZE_KM, DEFAULT_LAT, DEFAULT_LNG, DEFAULT_RADIUS, DEFAULT_REGION
 from .base import BaseCrawler
-from .geo import generate_grid_points, latlng_to_rectangle, parse_dji_response
+from .geo import generate_grid_points, generate_grid_rectangles, latlng_to_rectangle, parse_dji_response
 from .storage import find_region, replace_flyzones
 
 
@@ -24,7 +25,7 @@ def _feature_collection(features):
 
 
 class DJIFlySafeCrawler(BaseCrawler):
-    """按机型查询大疆飞行限制区，支持单点查询和行政区批量采集。"""
+    """按机型查询大疆飞行限制区，支持单点、行政区和自定义范围。"""
 
     # 初始化接口地址、默认机型、筛选级别和区域预设。
     def __init__(self, config):
@@ -82,7 +83,17 @@ class DJIFlySafeCrawler(BaseCrawler):
             raise ValueError("查询半径必须是大于 0 的有限值")
 
         # 大疆接口接收矩形左上角和右下角，由查询中心与半径换算。
-        top, left, bottom, right = latlng_to_rectangle(lat, lng, radius)
+        result = self._query_rectangle(*latlng_to_rectangle(lat, lng, radius))
+        if output_file is not None:
+            self._save_geojson(result, "point", output_file)
+        return result
+
+    def crawl_point(self, lat=None, lng=None, radius=None, output_file=None):
+        result = self.crawl(lat=lat, lng=lng, radius=radius)
+        self._save_result(result, "point", output_file)
+        return result
+
+    def _query_rectangle(self, top, left, bottom, right):
         params = {
             "ltlat": top,
             "ltlng": left,
@@ -94,11 +105,8 @@ class DJIFlySafeCrawler(BaseCrawler):
         }
         response = self._make_request(self.api_url, params=params)
         features = parse_dji_response(response.json())
-        result = _feature_collection(features)
-        if output_file is not None:
-            self._save_geojson(result, "point", output_file)
         print(f"查询完成，获取 {len(features)} 个飞行限制区")
-        return result
+        return _feature_collection(features)
 
     # 保存完整的 GeoJSON 要素集合，并在终端显示文件路径。
     def _save_geojson(self, result, mode, filename):
@@ -110,13 +118,16 @@ class DJIFlySafeCrawler(BaseCrawler):
         saved_path = self._save_json(result, path)
         print(f"GeoJSON 已保存到 {saved_path}")
 
-    # 用一次数据库连接查找省市边界，查询完成后关闭连接。
+    # 用一次数据库连接查找省、市、县边界，查询完成后关闭连接。
     def _get_region_bounds_from_db(self, region_name):
         with closing(self._get_db_connection()) as connection:
             return find_region(connection, region_name)
 
     # 根据区域名称和入库设置确定采集边界，找不到范围时报错。
     def _get_region(self, region_name, save_to_db):
+        region_name = region_name.strip()
+        if not region_name:
+            raise ValueError("请输入区域名称或区划编码")
         # 预设区域支持配置键和显示名称，例如 china 与中国。
         preset = self.region_config.get(region_name)
         if preset is None:
@@ -134,7 +145,7 @@ class DJIFlySafeCrawler(BaseCrawler):
             return region
         if preset is not None:
             return preset
-        raise ValueError(f"找不到区域边界：{region_name}，请检查 jc_sheng、jc_shi 或 REGION_CONFIG")
+        raise ValueError(f"找不到区域边界：{region_name}，请检查 jc_sheng、jc_shi、jc_xian 或 regions.json")
 
     # 按配置将本批次要素写入目标表，并返回实际入库条数。
     def _save_flyzones_to_db(self, features, region_info=None):
@@ -149,31 +160,55 @@ class DJIFlySafeCrawler(BaseCrawler):
         print(f"成功入库 {count} 条禁飞区数据，目标表：{self.db_table}")
         return count
 
+    def _save_result(self, result, mode, output_file, region_info=None):
+        if self.save_to_db and output_file is None:
+            self._save_flyzones_to_db(result["features"], region_info)
+        else:
+            self._save_geojson(result, mode, output_file)
+
     # 分网格查询行政区。全部网格成功后写入数据库或导出 GeoJSON。
-    def crawl_region(self, region_name="中国", grid_size_km=1000, output_file=None):
+    def crawl_region(self, region_name=DEFAULT_REGION, grid_size_km=None, output_file=None):
         if grid_size_km is not None and (not isfinite(grid_size_km) or grid_size_km <= 0):
             raise ValueError("网格边长必须是大于 0 的有限值")
 
         save_to_db = self.save_to_db and output_file is None
         region = self._get_region(region_name, save_to_db)
-        label = region.get("name", region_name)
+        region = {"name": region_name, **region}
+        return self._crawl_grids(region, grid_size_km, output_file, "region")
+
+    def crawl_bounds(self, west, south, east, north, grid_size_km=None, output_file=None):
+        region = {
+            "name": "自定义范围", "lng_min": west, "lat_min": south,
+            "lng_max": east, "lat_max": north,
+        }
+        return self._crawl_grids(region, grid_size_km, output_file, "bounds")
+
+    def _crawl_grids(self, region, grid_size_km, output_file, mode):
+        label = region["name"]
         if grid_size_km is None:
-            grid_size_km = region.get("grid_size_km", 1000)
+            grid_size_km = region.get("grid_size_km", DEFAULT_GRID_SIZE_KM)
         # 命令行边长以千米为单位，网格计算和单点查询以米为单位。
         grid_size_m = grid_size_km * 1000
-        points = generate_grid_points(
-            region["lat_min"], region["lat_max"], region["lng_min"], region["lng_max"], grid_size_m
-        )
+        south, north = region["lat_min"], region["lat_max"]
+        west, east = region["lng_min"], region["lng_max"]
+        if mode == "bounds":
+            grids = generate_grid_rectangles(west, south, east, north, grid_size_m)
+            query_grid = self._query_rectangle
+        else:
+            points = generate_grid_points(south, north, west, east, grid_size_m)
+            grids = [(lat, lng) for lat, lng, _ in points]
+            query_grid = partial(self.crawl, radius=grid_size_m / 2)
 
         print(f"开始采集 {label}，网格边长 {grid_size_km} 千米")
         unique_features = {}
         total_features = 0
         fail_count = 0
         last_error = None
-        for lat, lng, index in points:
-            print(f"[{index}/{len(points)}] 查询网格中心 ({lat:.4f}, {lng:.4f})")
+        for index, coordinates in enumerate(grids, 1):
+            position = ", ".join(f"{value:.4f}" for value in coordinates)
+            print(f"[{index}/{len(grids)}] 查询网格 ({position})")
             try:
-                result = self.crawl(lat=lat, lng=lng, radius=grid_size_m / 2)
+                result = query_grid(*coordinates)
                 features = result["features"]
                 total_features += len(features)
                 # 相邻矩形可能返回同一限制区，按 area_id 保留首次出现的要素。
@@ -187,7 +222,7 @@ class DJIFlySafeCrawler(BaseCrawler):
                 last_error = exc
                 print(f"网格 {index} 查询失败：{exc}")
 
-        success_count = len(points) - fail_count
+        success_count = len(grids) - fail_count
         print(f"网格汇总：成功 {success_count}，失败 {fail_count}，共获取 {len(unique_features)} 个禁飞区")
         # 只有完整批次才写入数据库或导出文件。
         if fail_count:
@@ -197,14 +232,11 @@ class DJIFlySafeCrawler(BaseCrawler):
         result["metadata"] = {
             "region": label,
             "grid_size_km": grid_size_km,
-            "total_grids": len(points),
+            "total_grids": len(grids),
             "success_grids": success_count,
             "fail_grids": fail_count,
             "total_features_before_dedup": total_features,
             "total_features_after_dedup": len(unique_features),
         }
-        if save_to_db:
-            self._save_flyzones_to_db(result["features"], region)
-        else:
-            self._save_geojson(result, "region", output_file)
+        self._save_result(result, mode, output_file, region)
         return result

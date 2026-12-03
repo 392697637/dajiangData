@@ -1,4 +1,4 @@
-"""从 PostgreSQL 读取省市边界，并在 PostGIS 中原子替换禁飞区结果表。"""
+"""从 PostgreSQL 读取省、市、县边界，并在 PostGIS 中原子替换禁飞区结果表。"""
 
 import json
 
@@ -38,51 +38,71 @@ _FEATURE_FIELDS = (
 )
 
 
-# 按省、市顺序读取边界，兼容缺少附加区划字段的历史表。
+# 在可用的区划表中收集匹配项，全名及编码优先，同名时列出候选。
 def find_region(connection, region_name):
     region_tables = (
-        ("jc_sheng", "shengname", "shengcode", "province", 200),
-        ("jc_shi", "shiname", "shicode", "city", 100),
+        ("jc_sheng", "shengname", "shengcode", "province", ()),
+        ("jc_shi", "shiname", "shicode", "city", ("shengname",)),
+        ("jc_xian", "xianname", "xiancode", "county", ("shengname", "shiname")),
     )
+    exact_matches = []
+    partial_matches = []
+    lookup_by_code = region_name.isdecimal()
     with connection.cursor() as cursor:
-        for table_name, name_column, code_column, level, grid_size_km in region_tables:
-            # 历史数据库可能只部署了其中一张边界表，先检查表是否存在。
+        for table_name, name_column, code_column, level, parent_columns in region_tables:
+            # 跳过历史库中尚未部署的行政区表。
             cursor.execute("SELECT to_regclass(%s)", (table_name,))
             if cursor.fetchone()[0] is None:
                 continue
 
+            name_field = sql.Identifier(name_column)
+            if lookup_by_code:
+                # 通过 JSON 取可选编码列，兼容缺少该列的历史表。
+                condition = sql.SQL("(to_jsonb(region) ->> %s) = %s")
+                parameters = (code_column, region_name)
+            else:
+                # 第一项查简称，第二项保留带上级地名的输入供后续核对。
+                condition = sql.SQL("(strpos({name}, %s) > 0 OR strpos(%s, {name}) > 0)").format(name=name_field)
+                parameters = (region_name, region_name)
             query = sql.SQL(
                 """
                 SELECT {name}, ST_YMin(geom), ST_YMax(geom),
-                       ST_XMin(geom), ST_XMax(geom), to_jsonb(region)
+                       ST_XMin(geom), ST_XMax(geom), to_jsonb(region) - 'geom'
                 FROM {table} AS region
-                WHERE ({name} = %s OR {name} LIKE %s)
+                WHERE {condition} AND {name} <> ''
                   AND geom IS NOT NULL AND NOT ST_IsEmpty(geom)
-                ORDER BY ({name} = %s) DESC, {name}
-                LIMIT 1
                 """
-            ).format(name=sql.Identifier(name_column), table=sql.Identifier(table_name))
-            cursor.execute(query, (region_name, f"%{region_name}%", region_name))
-            row = cursor.fetchone()
-            if row is None:
-                continue
+            ).format(name=name_field, table=sql.Identifier(table_name), condition=condition)
+            cursor.execute(query, parameters)
+            for name, lat_min, lat_max, lng_min, lng_max, attributes in cursor.fetchall():
+                code = attributes.get(code_column)
+                parents = dict.fromkeys(
+                    attributes[column] for column in parent_columns if attributes.get(column)
+                )
+                full_name = "".join((*parents, name))
+                exact_names = {name, full_name, *(parent + name for parent in parents)}
+                label = f"{full_name}（{code}）" if code else full_name
+                region = {
+                    "name": name,
+                    "name_en": str(code).lower() if code else region_name,
+                    "lat_min": lat_min,
+                    "lat_max": lat_max,
+                    "lng_min": lng_min,
+                    "lng_max": lng_max,
+                    "level": level,
+                    "province_name": attributes.get("shengname"),
+                    **{field: attributes.get(field) for field, _ in _AREA_FIELDS},
+                }
+                if lookup_by_code or region_name in exact_names:
+                    exact_matches.append((label, region))
+                elif region_name in name:
+                    partial_matches.append((label, region))
 
-            # 通过整行 JSON 读取可选的行政区代码和 ID，兼容缺少这些列的历史表。
-            name, lat_min, lat_max, lng_min, lng_max, attributes = row
-            code = attributes.get(code_column)
-            return {
-                "name": name,
-                "name_en": str(code).lower() if code else region_name,
-                "lat_min": lat_min,
-                "lat_max": lat_max,
-                "lng_min": lng_min,
-                "lng_max": lng_max,
-                "grid_size_km": grid_size_km,
-                "level": level,
-                "province_name": attributes.get("shengname"),
-                **{field: attributes.get(field) for field, _ in _AREA_FIELDS},
-            }
-    return None
+    matches = exact_matches or partial_matches
+    if len(matches) > 1:
+        labels = "、".join(sorted(label for label, _ in matches))
+        raise ValueError(f"区域名称有多个匹配：{region_name}。请指定上级地名或区划编码。候选：{labels}")
+    return matches[0][1] if matches else None
 
 
 # 使用传入事务的游标重建目标表、GiST 空间索引和字段注释。

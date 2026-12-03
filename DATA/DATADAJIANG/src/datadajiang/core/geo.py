@@ -64,7 +64,7 @@ def deg2rad(deg):
 #
 # Returns:
 #     list: [(lat, lng, index), ...]
-def generate_grid_points(lat_min, lat_max, lng_min, lng_max, grid_size_m):
+def _grid_shape(lat_min, lat_max, lng_min, lng_max, grid_size_m):
     if not math.isfinite(grid_size_m) or grid_size_m <= 0:
         raise ValueError("网格边长必须是大于 0 的有限值")
     if not (-90 <= lat_min <= lat_max <= 90 and -180 <= lng_min <= lng_max <= 180):
@@ -87,7 +87,11 @@ def generate_grid_points(lat_min, lat_max, lng_min, lng_max, grid_size_m):
             lng_grid_count, lat_grid_count, lng_grid_count * lat_grid_count
         )
     )
+    return lat_grid_count, lng_grid_count
 
+
+def generate_grid_points(lat_min, lat_max, lng_min, lng_max, grid_size_m):
+    lat_grid_count, lng_grid_count = _grid_shape(lat_min, lat_max, lng_min, lng_max, grid_size_m)
     # 取每格的中心。只分到一格时，中心就是整个范围的中点。
     lat_step = (lat_max - lat_min) / lat_grid_count
     lng_step = (lng_max - lng_min) / lng_grid_count
@@ -104,6 +108,20 @@ def generate_grid_points(lat_min, lat_max, lng_min, lng_max, grid_size_m):
             index += 1
 
     return points
+
+
+def generate_grid_rectangles(west, south, east, north, grid_size_m):
+    """把自定义范围切成接口所需的 (北, 西, 南, 东) 矩形。"""
+    if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+        raise ValueError("自定义范围需要西侧经度小于东侧经度、南侧纬度小于北侧纬度，且经纬度有效")
+    rows, columns = _grid_shape(south, north, west, east, grid_size_m)
+    latitudes = [north - (north - south) * index / rows for index in range(rows)] + [south]
+    longitudes = [west + (east - west) * index / columns for index in range(columns)] + [east]
+    return [
+        (latitudes[row], longitudes[column], latitudes[row + 1], longitudes[column + 1])
+        for row in range(rows)
+        for column in range(columns)
+    ]
 
 
 # 将矩形边界转换为天地图 mapBound 格式
