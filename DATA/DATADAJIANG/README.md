@@ -126,6 +126,9 @@ datadajiang
 datadajiang --region "中国" --grid-size 100
 datadajiang --region "中国" --grid-size 100 --export db
 
+# 按 0（机场禁飞区）和 8（军事管理区）请求全国数据，默认入库
+datadajiang --region "中国" --levels "0,8"
+
 # 全国采集，分别使用自动文件名和指定文件名
 datadajiang --export geojson
 datadajiang --output-geojson "中国禁飞区.geojson"

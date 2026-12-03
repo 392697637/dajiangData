@@ -56,6 +56,7 @@ def build_parser():
     datadajiang
     datadajiang --region "{DEFAULT_REGION}" --grid-size {DEFAULT_GRID_SIZE_KM}
     datadajiang --region "{DEFAULT_REGION}" --grid-size {DEFAULT_GRID_SIZE_KM} --export db
+    datadajiang --region "{DEFAULT_REGION}" --levels "0,8"
     datadajiang --output-geojson "中国禁飞区.geojson"
 
   按省、市、区县或区划编码采集
