@@ -153,6 +153,7 @@ _AMAP_POI_TYPES_FALLBACK = [
 ]
 
 
+# 请求在线分类清单，失败时使用本地备用分类。
 def _fetch_amap_poi_types_from_api(api_key):
     """
     从高德API获取POI类型列表（备用方法），失败时返回本地备用数据
@@ -190,6 +191,7 @@ def _fetch_amap_poi_types_from_api(api_key):
         }
 
 
+# 写入指定平台的分级 POI 分类清单。
 def _save_poi_types_to_db(types_data, provider, db_config, type_table):
     """
     将POI类型数据保存到数据库（覆盖写入，先删除旧表再重建）
@@ -309,6 +311,7 @@ def _save_poi_types_to_db(types_data, provider, db_config, type_table):
         return 0
 
 
+# 输出分类清单及来源。
 def _print_poi_types(types_data, provider):
     """
     将POI类型列表输出到日志文件
@@ -346,6 +349,7 @@ def _print_poi_types(types_data, provider):
     logger.info(f"共 {len(types)} 个一级分类")
 
 
+# 读取数据库中的分类编码，并按层级组织结果。
 def _read_types_from_db(db_config, table_name):
     import psycopg2
     from psycopg2 import sql
@@ -372,6 +376,7 @@ def _read_types_from_db(db_config, table_name):
 
 
 
+# 根据可用配置从高德接口、数据库或本地备用数据读取分类。
 def get_poi_types(db_config=None, api_key=None):
     if api_key:
         return _fetch_amap_poi_types_from_api(api_key)

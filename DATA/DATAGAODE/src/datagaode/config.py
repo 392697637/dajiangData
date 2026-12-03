@@ -1,4 +1,5 @@
 """高德地图 POI 采集配置。"""
+import json
 import os
 from pathlib import Path
 
@@ -16,15 +17,17 @@ OUTPUT_DIR = ROOT_DIR / "output"
 _local_settings = dotenv_values(ROOT_DIR / ".env", encoding="utf-8-sig", interpolate=False)
 
 
+# 优先使用系统环境变量，其次使用 .env，最后使用代码中的默认值。
 def _setting(name: str, default: str = "") -> str:
-    # 优先使用系统环境变量，其次使用 .env，最后使用代码中的默认值。
     local_value = _local_settings.get(name)
     return os.getenv(name, default if local_value is None else local_value)
 
 DEFAULT_LAT = 34.72
 DEFAULT_LNG = 113.62
-DEFAULT_RADIUS = 50
-TIMEOUT = 30
+DEFAULT_RADIUS_M = 5000
+DEFAULT_REGION = "中国"
+DEFAULT_GRID_SIZE_M = 100_000
+MAX_RADIUS_M = 50_000
 
 # 本机数据库连接在项目根目录的 .env 中填写，使用 GAODE_DB_* 对应字段。
 DATABASE_CONFIG = {
@@ -35,17 +38,9 @@ DATABASE_CONFIG = {
     "password": _setting("GAODE_DB_PASSWORD", ""),
 }
 
-# 区域边界查询不到匹配记录时，从这里查找预设范围。
-REGION_CONFIG = {
-    "china": {
-        "name": "中国",
-        "lat_min": 18.0,
-        "lat_max": 54.0,
-        "lng_min": 73.0,
-        "lng_max": 135.0,
-        "grid_size_km": 1000,
-    },
-}
+# 加载随软件包分发的行政区预设。
+with (Path(__file__).parent / "data" / "regions.json").open(encoding="utf-8-sig") as region_file:
+    REGION_CONFIG = json.load(region_file)
 
 # 高德接口、POI 分类编码、分页参数和入库表配置。
 AMAP_CONFIG = {
@@ -63,25 +58,13 @@ AMAP_CONFIG = {
     "api_key": _setting("GAODE_API_KEY"),
     # 区域分块配置
     "region_config": REGION_CONFIG,
-    # POI类型配置（高德POI分类码）
+    # 默认查询的高德 POI 分类编码，可用 --types 覆盖。
     "poi_types": [
-        "110000",  # 交通设施服务
-        "120000",  # 金融保险服务
-        "130000",  # 科教文化服务
-        "140000",  # 体育休闲服务
-        "150000",  # 医疗保健服务
-        "160000",  # 住宿服务
-        "170000",  # 餐饮服务
-        "180000",  # 购物服务
-        "200000",  # 商务住宅
-        "210000",  # 地名地址信息
-        "220000",  # 公共设施
-        "230000",  # 行政区域
-        "970000",  # 风景名胜
-        "980000",  # 商务大厦
+        "110000", "120000", "130000", "140000", "150000", "160000", "170000",
+        "180000", "200000", "210000", "220000", "230000", "970000", "980000",
     ],
     # 请求参数配置
-    "radius": 5000,  # 周边搜索半径（米）
+    "radius": DEFAULT_RADIUS_M,
     "page_size": 20,  # v3 每页返回数量
     "polygon_page_size": 25,  # v5 多边形搜索每页数量（最大25）
     "extensions": "all",  # 返回信息类型（base: 基础信息, all: 详细信息）

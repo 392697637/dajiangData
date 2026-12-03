@@ -4,7 +4,7 @@
 
 ## 1. 项目简介
 
-高德 POI 采集项目可独立运行，支持按省、市、区县或经纬度矩形采集学校、医院等兴趣点。
+高德 POI 采集项目可独立运行，支持按行政区、中心点和半径或经纬度矩形采集兴趣点，结果可写入 PostGIS 或导出 GeoJSON。
 
 ## 2. 环境要求
 
@@ -46,15 +46,19 @@ DATAGAODE/                          # 高德 POI 采集项目根目录
 │       ├── __init__.py             # 标记可导入的项目包
 │       ├── main.py                 # 解析参数并运行采集或查询任务
 │       ├── config.py               # 加载数据库配置、API Key 和高德采集参数
+│       ├── data/
+│       │   └── regions.json        # 中国范围预设
 │       └── core/                   # 高德 POI 采集、分类和入库逻辑
 │           ├── __init__.py         # 标记可导入的业务子包
 │           ├── base.py             # 封装 HTTP 请求、数据库连接和 POI 表写入
 │           ├── crawler.py          # 读取行政区边界，查询、筛选、去重并分表入库
 │           ├── geo.py              # 计算网格并生成高德接口所需的搜索范围
+│           ├── regions.py          # 按行政区名称或编码查询边界
 │           └── poi_types.py        # 读取和保存高德 POI 分类清单
 ├── tests/                          # 存放自动化测试
 │   └── test_datagaode_cli.py       # 验证帮助输出和采集操作参数
 ├── data/                           # 存放静态样例数据，按需使用
+├── output/                         # 保存导出的 GeoJSON
 └── logs/                           # 保存高德采集进度和异常日志
 ```
 
@@ -98,36 +102,41 @@ GAODE_API_KEY="你的高德 Web 服务 Key"
 
 ### 采集方式和参数
 
-省略 `--action` 时默认采集 POI。
+省略 `--action` 时采集 POI，省略查询范围时使用中国预设。
 
-按区域采集时，程序读取边界范围并分块搜索，再按返回的行政区信息筛选、按高德 POI ID 去重。区县优先用行政代码匹配，返回记录缺少行政代码时用区县名称匹配。省、市、区县默认网格大小分别为 200000、100000、50000 米，可通过 `--grid-size` 调整。用 `all` 或 `全部` 清除关键词条件后，仍按 `AMAP_CONFIG["poi_types"]` 中的分类代码查询。
+- **行政区**用 `--region` 输入省、市、区县名称或行政区划编码。程序从 `jc_sheng`、`jc_shi`、`jc_xian` 读取边界。简称须唯一。同名时可使用上级地名或编码，例如 `郑州市中原区` 或 `410102`。全国范围支持 `中国`、`china` 和 `100000`。
+- **周边**用 `--lat`、`--lng`、`--radius` 指定中心和半径。半径单位为米，默认 5000，最大 50000。
+- **自定义矩形**用 `--bounds` 依次输入西侧经度、南侧纬度、东侧经度、北侧纬度。原来的四个边界选项仍可使用，须填全。高德请求使用 GCJ-02 坐标。 [高德坐标说明](https://lbs.amap.com/faq/advisory/others/39838)
 
-- `--region` 填写行政区名称，可配合 `--grid-size` 设置网格边长，单位为米。
-- `--lat-min`、`--lat-max`、`--lng-min`、`--lng-max` 指定经纬度矩形，四项须填全，与 `--region` 二选一。
-- `--keywords` 填写关键词，如 `学校`。
+每次选择一种范围。行政区和自定义矩形按连续矩形网格搜索，再按 POI ID 去重。全国和自定义矩形默认 100 千米，省、市、区县默认分别为 200、100、50 千米。使用 `--grid-size-km` 输入千米，或用 `--grid-size` 输入米，二者任选一个。
+
+所有查询方式都支持 `--keywords` 和 `--types`。关键词支持一个搜索词，`all` 或 `全部` 表示省略关键词。分类使用六位高德编码，可用逗号分隔多项。省略 `--types` 时使用项目配置中的默认分类。 [高德分类编码下载](https://lbs.amap.com/api/webservice/download)
 
 ### POI 分类说明
 
 已配置 Key 时，程序优先从接口获取类型，失败后使用本地备用分类。未配置 Key 时，程序先查类型表，查不到时使用本地备用分类。终端显示分类来源和数量，详细的一级、二级分类写入运行日志。项目内使用的分类编码及名称见 [类型实现](src/datagaode/core/poi_types.py)。
 
-### 入库表
+### 输出方式
 
-目标库需启用 PostGIS。程序查找本项目数据库连接中的省级表 `jc_sheng`、市级表 `jc_shi` 和区县表 `jc_xian`，也可使用配置中的预设区域范围。按东昌府区采集时，`jc_xian` 中应有 `xianname = '东昌府区'`、行政代码为 `371502` 的边界记录。
+POI 默认写入 PostGIS。使用 `--export geojson` 可在 `output/` 目录生成 GeoJSON，也可用 `--output-geojson 文件名` 指定路径。GeoJSON 坐标保留高德返回的 GCJ-02，`metadata.coordinate_system` 标明坐标系。
 
 | 采集方式 | 目标表 |
 |---|---|
-| 矩形范围 | 配置中的 `db_table`，默认 `gis_poi_gd` |
+| 周边或矩形范围 | 配置中的 `db_table`，默认 `gis_poi_gd` |
+| 全国范围 | `gis_poi_gd_china`，指定关键词时为 `gis_poi_gd_china_keywords` |
 | 按行政区采集指定关键词 | `gis_poi_gd_<行政代码>_keywords`，例如 `gis_poi_gd_371502_keywords` |
-| 按行政区采集全部配置类型 | `gis_poi_gd_<行政代码>`，例如 `gis_poi_gd_371502` |
+| 按行政区采集且省略关键词 | `gis_poi_gd_<行政代码>`，例如 `gis_poi_gd_371502` |
 | 保存类型列表 | 配置中的 `type_table`，默认 `gis_poi_type_gd` |
 
 POI 默认入库，保存名称、分类、地址、经纬度、空间点位（`geom`）、原始接口数据（`raw_data`）和采集信息（`metadata`）。类型表保存分类编码、名称、上级编码和层级。
 
-采集到数据并入库时，程序删除并重建目标表。同一行政区的不同关键词使用同一张 `_keywords` 表。保存类型列表也会重建类型表。
+非空批次成功后，程序在同一事务内重建 POI 表并写入本次结果。区划和关键词模式相同的任务共用目标表，分类筛选的结果也会替换对应表。采集或写入失败会保留原表。
 
 ### 日志和限流
 
-终端显示各网格采集数量、去重后的总数、耗时和入库表。运行日志写入本项目的 `logs/crawler_YYYYMMDD.log`。请求默认超时为 30 秒，间隔为 0.2 秒。遇到 `CUQPS_HAS_EXCEEDED_THE_LIMIT` 时按递增间隔等待，并记录限流情况。
+终端显示各网格采集数量、去重后的总数和输出位置。运行日志写入 `logs/crawler_YYYYMMDD.log`。请求默认超时 30 秒，间隔 0.2 秒。遇到 `CUQPS_HAS_EXCEEDED_THE_LIMIT` 时递增等待并重试。
+
+高德地点搜索对同组请求参数最多返回 200 条。达到上限时程序会提示可能截断，密集区域可缩小网格或半径，或指定更细的分类。 [高德地点搜索文档](https://lbs.amap.com/api/webservice/guide/api-advanced/newpoisearch)
 
 ### 调用示例
 
@@ -137,26 +146,48 @@ POI 默认入库，保存名称、分类、地址、经纬度、空间点位（`
 datagaode --help
 ```
 
-#### 采集 POI
+#### 全国采集
 
 ```powershell
-# 郑州市的学校
-datagaode --action poidata --region "郑州市" --grid-size 50000 --keywords "学校"
+# 默认按 100 千米网格采集全国，写入数据库
+datagaode
 
-# 聊城市东昌府区的学校
-datagaode --action poidata --region "东昌府区" --grid-size 50000 --keywords "学校"
+# 按指定分类采集全国，选择数据库或 GeoJSON
+datagaode --region "中国" --types "141200,090000" --export db
+datagaode --region "中国" --types 141200 --output-geojson "全国学校.geojson"
+```
 
-# 聊城市东昌府区的全部配置类型
-datagaode --action poidata --region "东昌府区" --grid-size 50000 --keywords "all"
+#### 按行政区采集
 
-# 河南省的全部配置类型
-datagaode --action poidata --region "河南省" --grid-size 200000 --keywords "all"
+```powershell
+# 省名、网格和关键词，默认入库
+datagaode --region "河南省" --grid-size-km 10 --keywords "学校"
 
-# 郑州市指定矩形内的医院
-datagaode --action poidata --lat-min 34.65 --lat-max 34.80 --lng-min 113.55 --lng-max 113.75 --keywords "医院"
+# 市名和分类编码，自动命名 GeoJSON
+datagaode --region "郑州市" --grid-size-km 5 --types 090000 --export geojson
 
-# 郑州高新区示例矩形内的全部配置类型，经纬度为近似范围
-datagaode --action poidata --lat-min 34.70 --lat-max 34.78 --lng-min 113.56 --lng-max 113.66 --keywords "all"
+# 上级城市加区县名，指定 GeoJSON 文件名
+datagaode --region "郑州市中原区" --grid-size-km 2 --output-geojson "中原区.geojson"
+
+# 区县编码，网格以米传入
+datagaode --region 410102 --grid-size 2000 --keywords "医院" --export geojson
+```
+
+#### 按中心点和半径查询
+
+```powershell
+datagaode --lat 34.72 --lng 113.62 --radius 1000 --keywords "学校"
+datagaode --lat 34.72 --lng 113.62 --radius 5000 --types 090000 --output-geojson "附近医疗.geojson"
+```
+
+#### 按自定义矩形采集
+
+```powershell
+# 郑州高新区示例矩形，经纬度为近似范围
+datagaode --bounds 113.56 34.70 113.66 34.78 --grid-size-km 2 --types 141200 --export geojson
+
+# 四个原有边界参数
+datagaode --lat-min 34.65 --lat-max 34.80 --lng-min 113.55 --lng-max 113.75 --keywords "医院"
 ```
 
 #### 查询和保存 POI 类型
@@ -166,7 +197,7 @@ datagaode --action poidata --lat-min 34.70 --lat-max 34.78 --lng-min 113.56 --ln
 datagaode --action poitype
 
 # 查询分类列表并入库
-datagaode --action poitype --save-poi-to-db
+datagaode --action poitype --export db
 ```
 
 ## 7. 测试命令
