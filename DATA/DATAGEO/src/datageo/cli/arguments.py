@@ -44,7 +44,14 @@ def add_export_options(parser):
 def build_parser():
     parser = argparse.ArgumentParser(description="从多个数据源采集公开地理数据，导出 GeoJSON 或写入 PostGIS")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("init-db", help="创建全部 jc_ 图层表和省、市、县基础表")
+    for command, description in (
+        ("init-db", "创建 jc_ 图层表，默认也创建省、市、县基础表"),
+        ("backup-db", "按时间备份 jc_ 图层表"),
+        ("clear-db", "按时间备份并清空 jc_ 图层表"),
+        ("reset-db", "按时间备份并重建 jc_ 图层表"),
+    ):
+        database = commands.add_parser(command, help=description)
+        database.add_argument("--layer", action="append", choices=LAYERS, help="选择图层，可重复，默认全部八类")
     catalog = commands.add_parser("regions", help="查看 Geofabrik 下载区域 ID")
     catalog.add_argument("--parent", help="只显示指定父区域的直接下级")
 

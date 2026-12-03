@@ -13,23 +13,37 @@ _KEYS = ("provider", "source_id", "region", "geometry_type", "layer", "feature_i
 _METADATA = ("source_url", "attribution", "license")
 
 
-def prepare_schema(cursor, schema):
+def prepare_schema(cursor, schema, *, create=True):
     """创建配置所指定的成果 schema，并串行处理同一 schema 的建表。"""
     lock_storage(cursor, f"datageo:jc:{schema}")
+    if not create:
+        return
     cursor.execute("SELECT pg_catalog.to_regnamespace(%s)", (sql.Identifier(schema).as_string(cursor),))
     if cursor.fetchone()[0] is None:
         cursor.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
 
 
 def prepare_table(cursor, schema, postgis_schema, layer):
-    """为图层创建对应的表和空间索引。"""
+    """创建图层表和空间索引，已有表补齐新业务字段。"""
     table = sql.Identifier(schema, JC_TABLES[layer])
-    cursor.execute("SELECT pg_catalog.to_regclass(%s)", (table.as_string(cursor),))
-    if cursor.fetchone()[0] is not None:
+    field_types = {name: "text" for name in TEXT_FIELDS[layer]}
+    field_types.update({name: "double precision" for name in NUMBER_FIELDS.get(layer, {})})
+    cursor.execute("SELECT pg_catalog.to_regclass(%s)::oid", (table.as_string(cursor),))
+    oid = cursor.fetchone()[0]
+    if oid is not None:
+        cursor.execute("""
+            SELECT attname FROM pg_catalog.pg_attribute
+            WHERE attrelid = %s AND attnum > 0 AND NOT attisdropped
+        """, (oid,))
+        existing = {row[0] for row in cursor.fetchall()}
+        changes = [sql.SQL("ADD COLUMN IF NOT EXISTS {} {}").format(sql.Identifier(name), sql.SQL(field_type))
+                   for name, field_type in field_types.items() if name not in existing]
+        if changes:
+            cursor.execute(sql.SQL("ALTER TABLE {} {}").format(table, sql.SQL(", ").join(changes)))
         return table
     fields = [
-        *(sql.SQL("{} text").format(sql.Identifier(name)) for name in TEXT_FIELDS[layer]),
-        *(sql.SQL("{} double precision").format(sql.Identifier(name)) for name in NUMBER_FIELDS.get(layer, {})),
+        sql.SQL("{} {}").format(sql.Identifier(name), sql.SQL(field_type))
+        for name, field_type in field_types.items()
     ]
     cursor.execute(sql.SQL("""
         CREATE TABLE {table} (

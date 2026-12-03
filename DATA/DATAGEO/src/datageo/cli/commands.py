@@ -53,14 +53,22 @@ def run_command(args, logger):
                 raise ValueError("--save-admin-to-db 写入 polygon 行政面")
             if not set(args.level or []).issubset(ADMIN_LEVEL_OPTIONS):
                 raise ValueError("--save-admin-to-db 的 --level 支持 province、city、county 或 4、5、6")
+        maintenance = args.command in {"backup-db", "clear-db", "reset-db"}
         settings = load_settings(
-            save_to_db=args.command == "init-db" or admin_tables or getattr(args, "save_to_db", False),
+            save_to_db=maintenance or args.command == "init-db" or admin_tables or getattr(args, "save_to_db", False),
             database_schema="public" if admin_tables else None,
         )
         if args.command == "init-db":
             from ..storage.storage import initialize_database
 
-            print(initialize_database(settings.database))
+            print(initialize_database(settings.database, args.layer))
+            return 0
+        if maintenance:
+            from ..storage.maintenance import maintain_tables
+
+            result = maintain_tables(settings.database, args.layer, args.command.removesuffix("-db"))
+            logger.info("%s 完成\n%s", args.command, result)
+            print(result)
             return 0
         if args.command == "convert":
             result = convert_extract(args, settings, args.input, region_key(args.region))

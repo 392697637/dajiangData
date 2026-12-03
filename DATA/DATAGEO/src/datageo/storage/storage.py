@@ -11,20 +11,23 @@ from .admin import prepare_admin_tables, save_admin_to_database
 __all__ = ["initialize_database", "save_admin_to_database", "save_source_to_database"]
 
 
-def initialize_database(database):
-    """一次创建八张统一图层表和三张行政业务基础表。"""
+def initialize_database(database, layers=None):
+    """创建选定的图层表。未指定图层时也创建三张行政业务基础表。"""
     schema = database["schema"]
+    selected = [layer for layer in JC_TABLES if not layers or layer in layers]
     try:
         with database_transaction(database) as cursor:
             postgis_schema = get_postgis_schema(cursor)
             features.prepare_schema(cursor, schema)
-            for layer in JC_TABLES:
+            for layer in selected:
                 features.prepare_table(cursor, schema, postgis_schema, layer)
-            prepare_admin_tables(cursor, postgis_schema)
+            if not layers:
+                prepare_admin_tables(cursor, postgis_schema)
     except psycopg2.Error as exc:
         raise RuntimeError(f"建表失败：{exc}") from exc
-    tables = [f"{schema}.{table}" for table in JC_TABLES.values()]
-    tables.extend(("public.jc_sheng", "public.jc_shi", "public.jc_xian"))
+    tables = [f"{schema}.{JC_TABLES[layer]}" for layer in selected]
+    if not layers:
+        tables.extend(("public.jc_sheng", "public.jc_shi", "public.jc_xian"))
     return "已准备表：" + "、".join(tables)
 
 

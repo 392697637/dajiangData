@@ -4,18 +4,64 @@ import math
 
 
 TEXT_FIELDS = {
-    "admin": {"admin_code": ("admin_code_cn", "admin_code"), "admin_level": ("level", "admin_level"),
-              "parent_code": ("parent_code",), "country_code": ("country_code",)},
-    "building": {"building_type": ("building_type", "building")},
-    "water": {"water_type": ("water_type", "water", "waterway", "natural")},
-    "place": {"place_type": ("place_type", "place", "natural"), "aliases": ("aliases", "alt_name")},
-    "poi": {"category": ("category", "amenity", "shop", "tourism", "leisure", "office", "healthcare", "craft"),
-            "address": ("address", "addr:full")},
-    "road": {"road_class": ("road_class", "highway"), "route_ref": ("route_ref", "ref")},
-    "railway": {"railway_type": ("railway_type", "railway"), "route_ref": ("route_ref", "ref")},
-    "landuse": {"landuse_type": ("landuse_type", "landuse")},
+    "admin": {
+        "admin_code": ("admin_code_cn", "admin_code"),
+        "admin_level": ("level", "admin_level"),
+        "parent_code": ("parent_code",),
+        "country_code": ("country_code",),
+        "representation": ("representation",),
+    },
+    "building": {
+        "building_type": ("building_type", "building"),
+        "building_use": ("building_use", "building:use"),
+        "material": ("material", "building:material"),
+        "address": ("address", "addr:full"),
+    },
+    "road": {
+        "road_class": ("road_class", "highway"),
+        "route_ref": ("route_ref", "ref"),
+        "surface": ("surface",),
+        "oneway": ("oneway",),
+        "maxspeed": ("maxspeed",),
+        "bridge": ("bridge",),
+        "tunnel": ("tunnel",),
+    },
+    "railway": {
+        "railway_type": ("railway_type", "railway"),
+        "route_ref": ("route_ref", "ref"),
+        "gauge": ("gauge",),
+        "electrified": ("electrified",),
+        "operator": ("operator",),
+    },
+    "water": {
+        "water_type": ("water_type", "water", "waterway", "natural"),
+        "intermittent": ("intermittent",),
+    },
+    "landuse": {
+        "landuse_type": ("landuse_type", "landuse"),
+        "surface": ("surface",),
+        "operator": ("operator",),
+    },
+    "place": {
+        "place_type": ("place_type", "place", "natural"),
+        "aliases": ("aliases", "alt_name"),
+        "capital": ("capital",),
+    },
+    "poi": {
+        "category": ("category", "amenity", "shop", "tourism", "leisure", "office", "healthcare", "craft"),
+        "category_code": ("category_code", "typecode"),
+        "address": ("address", "addr:full"),
+        "operator": ("operator",),
+        "opening_hours": ("opening_hours",),
+    },
 }
-NUMBER_FIELDS = {"building": {"height_m": ("height_m", "height"), "levels": ("levels", "building:levels")}}
+NUMBER_FIELDS = {
+    "building": {"height_m": ("height_m", "height"), "levels": ("levels", "building:levels")},
+    "road": {"lanes": ("lanes",), "width_m": ("width_m", "width")},
+    "railway": {"tracks": ("tracks",)},
+    "water": {"width_m": ("width_m", "width")},
+    "place": {"population": ("population",)},
+}
 
 
 def _value(properties, tags, names):
@@ -28,12 +74,14 @@ def _value(properties, tags, names):
     return None
 
 
-def _number(value):
-    """保留能确认为数字的属性。建筑高度允许省略单位或使用米。"""
+def _number(value, metres):
+    """读取数值，米制字段也接受以 m 或米标注的值。"""
     if value is None:
         return None
+    if metres:
+        value = value.removesuffix("m").removesuffix("米").strip()
     try:
-        number = float(value.removesuffix(" m"))
+        number = float(value)
     except ValueError:
         return None
     return number if math.isfinite(number) else None
@@ -50,5 +98,5 @@ def normalized_fields(layer, properties):
     if layer == "water" and fields["water_type"] is None and tags.get("landuse") == "reservoir":
         fields["water_type"] = "reservoir"
     for key, aliases in NUMBER_FIELDS.get(layer, {}).items():
-        fields[key] = _number(_value(properties, tags, aliases))
+        fields[key] = _number(_value(properties, tags, aliases), metres=key.endswith("_m"))
     return fields

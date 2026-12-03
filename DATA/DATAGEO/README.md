@@ -1,6 +1,6 @@
 # DATAGEO · 公开地理数据采集
 
-**整理日期** 2026-12-02
+**整理日期** 2026-12-03
 
 ## 1. 项目简介
 
@@ -8,14 +8,14 @@ DATAGEO 从 OSM（Geofabrik 或 Planet）和 POI86 获取公开地理数据。OS
 
 | 图层 | 统一目标表 | 几何类型 | 采集内容与业务字段 |
 |---|---|---|---|
-| `admin` | `jc_admin` | 点、线、面 | 区划边界和代表点，保存区划编码、级别、上级编码和国家代码 |
-| `building` | `jc_building` | 点、面 | 建筑点与建筑轮廓，保存建筑类型、楼层与高度 |
-| `road` | `jc_road` | 线 | 道路、步道和环岛，保存道路等级与路线编号 |
-| `railway` | `jc_railway` | 线 | 铁路、地铁、轻轨和有轨电车，保存轨道类型与路线编号 |
-| `water` | `jc_water` | 线、面 | 河流、溪流、运河的中心线，以及湖泊、河道和水库的水面，保存水系类型 |
-| `landuse` | `jc_landuse` | 面 | 居住、工业、商业、农业等用地，保存土地利用类型 |
-| `place` | `jc_place` | 点 | 城市、乡镇、村庄等地名点，保存地名类型与别名 |
-| `poi` | `jc_poi` | 点 | 学校、医院、商店等兴趣点，保存分类与地址 |
+| `admin` | `jc_admin` | 点、线、面 | 区划编码、级别、上级编码、国家代码、边界或代表点的表现形式 |
+| `building` | `jc_building` | 点、面 | 建筑类型、用途、材质、地址、楼层与高度（米） |
+| `road` | `jc_road` | 线 | 道路等级、路线编号、路面、单行、限速、桥梁、隧道、车道数、路宽（米） |
+| `railway` | `jc_railway` | 线 | 轨道类型、线路编号、轨距、电气化、运营方、轨道数 |
+| `water` | `jc_water` | 线、面 | 河流、溪流、运河的中心线和湖泊、水库等水面，保留水系类型、季节性、宽度（米） |
+| `landuse` | `jc_landuse` | 面 | 居住、工业、商业、农业等用地，保留用地类型、地表类型、管理方 |
+| `place` | `jc_place` | 点 | 地名类型、别名、首府标记、人口 |
+| `poi` | `jc_poi` | 点 | 兴趣点分类、分类编码、地址、运营方、营业时间 |
 
 两种来源使用同一张类型表，通过 `provider` 和 `source_id` 追溯来源。OSM 标签和 POI86 原始字段随数据保存。每个网站的图层覆盖及属性完整度取决于实际取得的数据。
 
@@ -75,8 +75,8 @@ DATAGEO/
 │       ├── config.py              # 加载项目 .env 和系统环境变量
 │       ├── cli/                   # 命令行参数与命令执行
 │       │   ├── __init__.py        # 命令行子包标记
-│       │   ├── arguments.py       # 定义 init-db、run、regions、fetch、convert 的参数
-│       │   └── commands.py        # 执行建表、区域查询、采集和本地转换
+│       │   ├── arguments.py       # 定义采集、转换和数据库维护命令的参数
+│       │   └── commands.py        # 执行建表、备份、清空、重建、区域查询、采集和转换
 │       ├── core/                  # 坐标转换、数据写入、文件导出和日志
 │       │   ├── __init__.py        # 核心模块子包标记
 │       │   ├── coordinates.py     # 转换 OSM 几何，生成 PostGIS 坐标转换表达式
@@ -125,6 +125,7 @@ DATAGEO/
 │           ├── __init__.py        # 存储子包标记
 │           ├── admin.py           # 省、市、县三张业务表的字段、映射和入库
 │           ├── features.py        # 八张统一图层表的建表、索引和批量写入
+│           ├── maintenance.py     # 图层表的带时间备份、清空和重建
 │           └── storage.py         # 建表及入库入口，负责按类型分发表和事务
 ├── data/                           # 本地样例和下载数据
 │   ├── cache/                      # 在线采集时创建的原始数据缓存
@@ -143,6 +144,22 @@ DATAGEO/
 命令进度、成果位置或入库条数、失败原因写入 `logs/datageo_YYYYMMDD.log`。坐标模块支持用 PostGIS 按目标 SRID 重投影。当前采集成果使用 WGS 84（EPSG:4326）。[PostGIS ST_Transform 文档](https://postgis.net/docs/ST_Transform.html)
 
 `init-db` 一次建立八张统一图层表和三张省、市、县业务表。`run`、`fetch` 和 `convert` 的 `--save-to-db` 都写入对应的 `jc_` 图层表，首次写入时也会创建缺少的图层表。每张图层表带有空间索引，保存 `provider`、`source_id`、`feature_id`、`region`、`geometry_type`、`layer`、`geom`、`properties` 和业务字段。用同一份清单重复入库时，按网站、清单来源 ID、地区、几何类型、图层和要素编号更新记录。
+
+再次运行 `init-db` 可为已有图层表补齐新增列。新列的值在重新导入数据时填入，缺少对应原始属性的记录留空。限速和轨距保留来源写法，方便区分单位或多个值。
+
+### 备份、清空与新增
+
+每种地理数据使用一张 `jc_` 图层表。维护命令读取 `.env` 的 `DATAGEO_DB_SCHEMA`，用 `--layer` 选择一种数据，可重复指定以处理多种数据，省略时处理全部八类。
+
+| 操作 | 命令 | 执行结果 |
+|---|---|---|
+| 备份 | `backup-db` | 复制数据、字段和索引到同一 schema 的备份表，原表可继续使用 |
+| 清空 | `clear-db` | 先备份再清空原表记录，保留表结构、索引和引用该表的视图 |
+| 新增表 | `init-db` | 创建缺少的表，已有表补齐新增字段 |
+| 新增数据 | `run --config .\sources.json --save-to-db` | 把清单里的数据写入相应图层表，同来源、同编号的记录按入库规则更新 |
+| 重建 | `reset-db` | 先备份旧表，再用原名创建新版空表。缺失的表直接创建 |
+
+备份名使用北京时间，例如 `jc_road_bak_20261203_093000_123456`。终端显示备份表名和行数。清空、重建都把备份和变更放在同一个事务里。清空时若被其他表的外键引用阻止，或重建时若被视图等依赖阻止，整批回滚。[PostgreSQL 清空表说明](https://www.postgresql.org/docs/17/sql-truncate.html) · [PostgreSQL 删除表说明](https://www.postgresql.org/docs/17/sql-droptable.html)
 
 `run` 导出的目录为 `data/output/<来源>/<地区>/<批次>/<几何类型>/`，每批的 `manifest.json` 记录来源和各文件条数。GeoJSON 适配器按实际几何区分点、线、面，拆分混合几何集合，统一为二维 WGS 84，经度在前。来源署名和许可可填写在清单里。某个来源失败时，命令继续处理其余来源，并在结束时返回退出码 `1`。
 
@@ -231,6 +248,24 @@ datageo run --config .\sources.json
 
 # 使用 .env 中的连接建立全部 11 张表
 datageo init-db
+
+# 单独备份道路表
+datageo backup-db --layer road
+
+# 自动备份道路表后清空其记录
+datageo clear-db --layer road
+
+# 只建立道路表或补齐它的新增字段
+datageo init-db --layer road
+
+# 备份并重建道路表
+datageo reset-db --layer road
+
+# 同时备份并重建道路表和铁路表
+datageo reset-db --layer road --layer railway
+
+# 备份并重建全部八张图层表
+datageo reset-db
 
 # 将清单中的所有来源按类型写入统一 jc_ 表
 datageo run --config .\sources.json --save-to-db
