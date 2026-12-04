@@ -53,6 +53,7 @@ def build_parser():
         epilog="""调用示例（每条命令独立运行）
 
   按区县采集
+    datagaode --region "聊城市东昌府区"
     datagaode --region "郑州市中原区" --keywords "学校"
     datagaode --region 410102 --types 090000 --export geojson
     datagaode --region 410102 --grid-size-km 1 --types 141200 --output-geojson "中原区学校.geojson"

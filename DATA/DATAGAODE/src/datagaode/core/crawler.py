@@ -7,10 +7,11 @@ from pathlib import Path
 import time
 
 from ..config import (
-    DEFAULT_GRID_SIZE_M, DEFAULT_LAT, DEFAULT_LNG, DEFAULT_RADIUS_M, MAX_RADIUS_M,
+    DEFAULT_DISTRICT_GRID_SIZE_KM, DEFAULT_GRID_SIZE_M, DEFAULT_LAT, DEFAULT_LNG, DEFAULT_RADIUS_M, MAX_RADIUS_M,
 )
 from .base import BaseCrawler
 from .geo import bounds_to_amap_polygon, generate_grid_rectangles
+from .region_cache import reuse_district
 from .regions import find_region
 
 
@@ -49,6 +50,8 @@ class AmapPOICrawler(BaseCrawler):
         name = name.strip()
         if not name:
             raise ValueError("请输入行政区名称或编码")
+        if name in ("东昌区", "聊城市东昌区"):
+            name = "371502"
         for key, preset in self.region_config.items():
             if name in (key, preset.get("name"), preset.get("code")):
                 return {**preset, "name_en": key}
@@ -201,34 +204,51 @@ class AmapPOICrawler(BaseCrawler):
 
     # 按行政区边界采集，保留现有按区划编码和关键词的分表规则。
     def crawl_region(self, region_name, grid_size_m=None, keywords=None, output_file=None):
-        self._check_api_key()
         region = self._get_region(region_name)
         if grid_size_m is None:
-            grid_size_m = region.get("grid_size_km", DEFAULT_GRID_SIZE_M / 1000) * 1000
-        total_grids, pois = self._fetch_grids(
-            region["lng_min"], region["lat_min"], region["lng_max"], region["lat_max"], grid_size_m, keywords,
-        )
-        region_id = region["name_en"]
+            default_km = DEFAULT_DISTRICT_GRID_SIZE_KM if region.get("level") == "district" else DEFAULT_GRID_SIZE_M / 1000
+            grid_size_m = region.get("grid_size_km", default_km) * 1000
         suffix = "_keywords" if keywords else ""
-        table_name = f"gis_poi_gd_{region_id}{suffix}"
-        metadata = {
-            "mode": "region", "region": region["name"], "region_code": region.get("code"),
-            "keywords": keywords, "grid_size_m": grid_size_m, "grid_size_km": grid_size_m / 1000,
-            "total_grids": total_grids, "success_grids": total_grids, "fail_grids": 0,
-            "total_before_dedup": len(pois),
+        table_name = f"gis_poi_gd_{region['name_en']}{suffix}"
+        query = {
+            "mode": "region", "region_code": region.get("code"), "keywords": keywords,
+            "grid_size_m": float(grid_size_m), "types": sorted(set(self.poi_types)),
         }
-        matched = [poi for poi in self._dedupe_pois(pois) if self._matches_region(poi, region)]
-        return self._build_result(matched, output_file, metadata, table_name)
+
+        # 查询网格并保留本区县的记录，全部成功后才返回采集结果。
+        def fetch():
+            self._check_api_key()
+            total_grids, pois = self._fetch_grids(
+                region["lng_min"], region["lat_min"], region["lng_max"], region["lat_max"], grid_size_m, keywords,
+            )
+            metadata = {
+                **query, "region": region["name"], "grid_size_km": grid_size_m / 1000,
+                "total_grids": total_grids, "success_grids": total_grids, "fail_grids": 0,
+                "total_before_dedup": len(pois),
+            }
+            matched = [poi for poi in self._dedupe_pois(pois) if self._matches_region(poi, region)]
+            return matched, metadata
+
+        stored = False
+        if region.get("level") == "district" and query["region_code"]:
+            pois, metadata, stored = reuse_district(
+                self, table_name, query, fetch, database_output=self.save_to_db and output_file is None,
+            )
+        else:
+            pois, metadata = fetch()
+        return self._build_result(pois, output_file, metadata, table_name, stored=stored)
 
     # 按选择保存数据库或点 GeoJSON，并返回本次采集结果。
-    def _build_result(self, pois, output_file, metadata, table_name=None):
+    def _build_result(self, pois, output_file, metadata, table_name=None, *, stored=False):
         metadata = {**metadata, "types": self.poi_types, "coordinate_system": "GCJ-02"}
         result = {"status": "success", "count": len(pois), "data": pois, "metadata": metadata}
         if self.save_to_db and output_file is None:
             target = table_name or self.db_table
             comment = f"高德 POI 表（{metadata['region']}）" if table_name and not metadata["keywords"] else None
-            saved = self._save_pois_to_db(pois, "amap", metadata, table_name=target, table_comment=comment)
-            print(f"获取 {len(pois)} 条高德 POI，入库 {saved} 条，表名 {target}")
+            saved = len(pois)
+            if not stored:
+                saved = self._save_pois_to_db(pois, "amap", metadata, table_name=target, table_comment=comment)
+                print(f"获取 {len(pois)} 条高德 POI，入库 {saved} 条，表名 {target}")
             result.update(db_table=target, db_count=saved, tables=[{"table": target, "count": saved}])
             return result
 
