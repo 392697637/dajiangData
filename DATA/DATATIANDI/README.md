@@ -131,7 +131,7 @@ TIANDI_PROJECT_ID="2c95908e958f3b75019593551f520126"
 
 | 操作 | 目标表 |
 |---|---|
-| 采集 POI | `gis_poi_td_<项目ID>`，项目 ID 由 `--project-id` 或 `TIANDI_PROJECT_ID` 提供 |
+| 采集 POI | `gis_poi_td_<项目ID>`，项目 ID 由 `--project-id`、区县项目映射或 `TIANDI_PROJECT_ID` 提供 |
 | 保存类型列表 | 配置中的 `type_table`，默认 `gis_poi_type_td` |
 
 POI 默认入库，保存名称、分类、地址、经纬度、空间点位（`geom`）、原始接口数据（`raw_data`）和采集信息（`metadata`）。类型表保存分类编码、名称、上级编码和层级。
@@ -155,6 +155,9 @@ datatiandi --help
 ```powershell
 # 聊城市东昌府区，已有同条件结果时直接复用
 datatiandi --region "聊城市东昌府区"
+
+# 东昌府区自动使用项目 ID d10326d5a9894cd6b8b5bd365a103394
+datatiandi --region "聊城市东昌府区" --export db
 
 # 按区县名称查询学校，使用默认 2 千米网格并入库
 datatiandi --region "郑州市中原区" --keywords "学校"

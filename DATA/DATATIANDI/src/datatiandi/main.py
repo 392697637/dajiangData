@@ -203,6 +203,10 @@ def main(argv=None):
         config["save_to_db"] = output_file is None
         if args.project_id is not None:
             config["project_id"] = args.project_id
+        elif args.region is not None:
+            region_project_id = config.get("region_project_ids", {}).get(args.region.strip())
+            if region_project_id:
+                config["project_id"] = region_project_id
         if codes:
             config["data_types"] = ",".join(args.types)
         elif args.types:

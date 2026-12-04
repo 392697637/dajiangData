@@ -125,7 +125,7 @@ def test_district_cache_reuses_successful_result(monkeypatch, tmp_path):
     save.assert_not_called()
 
     assert cli.main(["--region", "371502"]) == 0
-    target_table = f"gis_poi_td_{config['project_id']}"
+    target_table = f"gis_poi_td_{config['region_project_ids']['371502']}"
     assert save.call_args.kwargs["table_name"] == target_table
     assert save.call_args.args[2]["grid_size_m"] == 2000
     config["api_key"] = ""

@@ -29,6 +29,15 @@ DEFAULT_DISTRICT_GRID_SIZE_KM = 2
 DEFAULT_GRID_SIZE_M = 100_000
 # 未通过命令行传入项目 ID 时使用的默认项目，与历史查询 SQL 示例保持一致，可在 .env 中覆盖。
 DEFAULT_PROJECT_ID = _setting("TIANDI_PROJECT_ID", "2c95908e958f3b75019593551f520126")
+# 东昌府区使用独立的项目表。名称别名与 crawler 对行政区的兼容输入保持一致。
+DONGCHANGFU_PROJECT_ID = "d10326d5a9894cd6b8b5bd365a103394"
+REGION_PROJECT_IDS = {
+    "371502": DONGCHANGFU_PROJECT_ID,
+    "东昌府区": DONGCHANGFU_PROJECT_ID,
+    "东昌区": DONGCHANGFU_PROJECT_ID,
+    "聊城市东昌府区": DONGCHANGFU_PROJECT_ID,
+    "聊城市东昌区": DONGCHANGFU_PROJECT_ID,
+}
 
 # 本机数据库连接在项目根目录的 .env 中填写，使用 TIANDI_DB_* 对应字段。
 DATABASE_CONFIG = {
@@ -52,6 +61,7 @@ TIANDITU_CONFIG = {
     # POI数据直接入库配置
     "save_to_db": True,
     "project_id": DEFAULT_PROJECT_ID,
+    "region_project_ids": REGION_PROJECT_IDS,
     "db_table": "gis_poi_td",  # 未配置项目 ID 时使用的兼容表名
     "type_table": "gis_poi_type_td",  # POI 分类清单表
     "db_config": DATABASE_CONFIG,
