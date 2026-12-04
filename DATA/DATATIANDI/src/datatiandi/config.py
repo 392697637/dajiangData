@@ -49,7 +49,7 @@ TIANDITU_CONFIG = {
     "output_dir": str(OUTPUT_DIR),
     # POI数据直接入库配置
     "save_to_db": True,
-    "db_table": "gis_poi_td",  # 三种查询方式共用的默认表
+    "db_table": "gis_poi_td",  # POI 表名，按区县采集时作为表名前缀
     "type_table": "gis_poi_type_td",  # POI 分类清单表
     "db_config": DATABASE_CONFIG,
     # 在 .env 的 TIANDI_API_KEY 中填写天地图搜索服务 Key。

@@ -96,7 +96,7 @@ DATAGAODE/                  # 高德 POI 采集项目根目录
 
 #### 成果
 
-采集结果默认写入 `gis_poi_td`，也可以用 `--export geojson` 导出文件。完整且非空的批次会替换对应结果表。分类清单可单独写入 `gis_poi_type_td`，运行日志保存在 `DATA/DATATIANDI/logs/`。
+区县采集默认按区划编码分表，已有同条件的入库结果或本地缓存可直接复用。其他范围默认写入 `gis_poi_td`，也可以用 `--export geojson` 导出文件。分类清单可单独写入 `gis_poi_type_td`，运行日志保存在 `DATA/DATATIANDI/logs/`。
 
 ### DATAGEO · 公开地理数据
 

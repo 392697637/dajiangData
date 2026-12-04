@@ -3,12 +3,19 @@
 import json
 import subprocess
 import sys
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import pytest
 
 from datatiandi import main as cli
+from datatiandi.core import region_cache
 from datatiandi.core.crawler import TiandituPOICrawler
+
+
+DONGCHANGFU = {
+    "name": "东昌府区", "code": "371502", "level": "district", "grid_size_km": 2,
+    "lat_min": 36.26, "lat_max": 36.72, "lng_min": 115.67, "lng_max": 116.25,
+}
 
 # 验证帮助包含查询范围、筛选和导出选项。
 def test_cli_help():
@@ -60,6 +67,70 @@ def test_search_requires_a_scope(monkeypatch, capsys):
     assert error.value.code == 2
     assert "请用 --region 指定区县名称或编码" in capsys.readouterr().err
     setup.assert_not_called()
+
+
+# 验证失败后可重试，成功后同区县和搜索词可复用本地结果。
+def test_district_cache_reuses_successful_result(monkeypatch, tmp_path):
+    config = {**cli.TIANDITU_CONFIG, "api_key": "test-key", "output_dir": tmp_path}
+    monkeypatch.setattr(cli, "TIANDITU_CONFIG", config)
+    monkeypatch.setattr(cli, "setup_logging", Mock())
+    boundary = Mock(return_value=DONGCHANGFU)
+    monkeypatch.setattr(TiandituPOICrawler, "_get_region_bounds_from_db", boundary)
+    monkeypatch.setattr(TiandituPOICrawler, "_get_db_connection", MagicMock())
+    monkeypatch.setattr(region_cache, "_load_saved_pois", Mock(return_value=None))
+    poi = {"hotPointID": "point", "countyCode": "156371502", "lonlat": "115.98,36.45"}
+    fetch = Mock(side_effect=[RuntimeError("配额不足"), (1, [poi]), (1, [])])
+    save = Mock(return_value=1)
+    monkeypatch.setattr(TiandituPOICrawler, "_fetch_grids", fetch)
+    monkeypatch.setattr(TiandituPOICrawler, "_save_pois_to_db", save)
+
+    assert cli.main(["--region", "聊城市东昌区"]) == 1
+    boundary.assert_called_once_with("371502")
+    save.assert_not_called()
+
+    assert cli.main(["--region", "371502"]) == 0
+    assert save.call_args.kwargs["table_name"] == "gis_poi_td_371502"
+    assert save.call_args.args[2]["grid_size_m"] == 2000
+    config["api_key"] = ""
+    args = ["--region", "371502", "--types", "学校", "--output-geojson", "schools.geojson"]
+    assert cli.main(args) == 0
+    assert fetch.call_count == 2
+    result = json.loads((tmp_path / "schools.geojson").read_text(encoding="utf-8"))
+    assert [feature["properties"] for feature in result["features"]] == [poi]
+
+    config["api_key"] = "test-key"
+    args = ["--region", "371502", "--keywords", "医院", "--output-geojson", "hospitals.geojson"]
+    assert cli.main(args) == 0
+    assert fetch.call_count == 3
+    config["api_key"] = ""
+    assert cli.main(args) == 0
+    assert fetch.call_count == 3
+
+
+# 验证区县表和旧表的匹配结果都跳过接口，旧表数据写入区县专表。
+@pytest.mark.parametrize("legacy", [False, True])
+def test_district_database_hit_skips_fetch(monkeypatch, tmp_path, legacy):
+    crawler = TiandituPOICrawler({**cli.TIANDITU_CONFIG, "api_key": "", "output_dir": tmp_path})
+    monkeypatch.setattr(crawler, "_get_region_bounds_from_db", Mock(return_value=DONGCHANGFU))
+    monkeypatch.setattr(crawler, "_get_db_connection", MagicMock())
+    poi = {"hotPointID": "point", "countyCode": "156371502"}
+    stored = ([poi], {"region": "东昌府区", "keywords": "医院"})
+    load = Mock(side_effect=[None, stored] if legacy else [stored])
+    monkeypatch.setattr(region_cache, "_load_saved_pois", load)
+    fetch, save = Mock(), Mock(return_value=1)
+    monkeypatch.setattr(crawler, "_fetch_grids", fetch)
+    monkeypatch.setattr(crawler, "_save_pois_to_db", save)
+
+    result = crawler.crawl_region("聊城市东昌府区", keywords="医院")
+    assert result["db_count"] == 1
+    assert result["db_table"] == "gis_poi_td_371502_keywords"
+    assert load.call_args_list[0].args[1] == "gis_poi_td_371502_keywords"
+    fetch.assert_not_called()
+    if legacy:
+        assert load.call_args.args[1] == "gis_poi_td"
+        assert save.call_args.kwargs["table_name"] == "gis_poi_td_371502_keywords"
+    else:
+        save.assert_not_called()
 
 
 # 验证显式全国范围按 100 公里网格查询，按名称逐项搜索后去重入库。

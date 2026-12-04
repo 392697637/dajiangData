@@ -60,6 +60,7 @@ def build_parser():
         epilog="""调用示例（每条命令独立运行）
 
   按区县采集
+    datatiandi --region "聊城市东昌府区"
     datatiandi --region "郑州市中原区" --keywords "学校"
     datatiandi --region 410102 --types "学校,医院" --export geojson
     datatiandi --region 410102 --grid-size-km 1 --keywords "公园" --output-geojson "中原区公园.geojson"
