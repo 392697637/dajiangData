@@ -25,6 +25,7 @@
 --      {"lon":113.531770706177,"lat":34.818162918091}
 --   5. p_radius_km 单位为公里，默认 5；内部换算为米后用 geography 计算距离。
 --   6. p_source 支持 gd、td；为空默认 gd。
+--   7. 按拼接后的完整表名在 public 下查找 p_source 对应的 POI 表，缺表时记录错误日志并返回零行。
 --
 -- 参数：
 --   p_project_id   text              项目 ID，必填；只能包含字母、数字、下划线。
@@ -51,7 +52,7 @@
 --   raw_data        jsonb             原始行 JSON，已去除原始 geom 字段。
 --
 -- 依赖：
---   PostgreSQL plpgsql；PostGIS geometry/geography。
+--   PostgreSQL 的 PL/pgSQL、PostGIS 的 geometry 和 geography 类型，以及 public.gis_error_log 日志表。
 --   建议 POI 表 geom 字段建立 GIST 索引，以提升半径查询性能。
 -- ============================================================
 
@@ -61,11 +62,14 @@
 SELECT gis_drop_function('gis_query_poi');
 
 -- =============================================================================
--- 函数介绍：gis_query_poi
--- 主要作用：按名称关键字、项目范围或指定范围查询兴趣点POI数据。
--- 入参说明：包含查询关键字、范围GeoJSON、项目ID、半径或类型等过滤条件。
--- 返回说明：返回POI名称、位置、类型、距离和几何信息，供地图搜索和周边查询使用。
--- 注意事项：依赖POI基础数据和PostGIS空间索引；范围越大、关键字越宽泛查询耗时越高。
+-- 函数介绍：gis_query_poi 查询指定项目和数据来源的兴趣点。
+-- 主要作用：按名称关键词模糊匹配，可按经纬度和半径筛选附近的兴趣点。
+-- 入参说明：p_project_id 为项目 ID，p_name 为名称关键词，两者必填。
+--   p_lng_lat 可传 lon/lat 对象或 [经度, 纬度] 数组的文本，留空时只按名称查询。
+--   p_radius_km 为搜索半径，有经纬度时默认 5 公里，指定值须大于 0。
+--   p_source 选择 POI 来源，gd 为高德（默认），td 为天地图。
+-- 返回说明：返回统一结构的 POI 记录，包括来源、名称、类型、地址、坐标、距离和原始数据。
+--   距离以公里为单位，仅按名称查询时为 0。所选来源的表缺失时写入 gis_error_log 并返回零行。
 -- =============================================================================
 CREATE OR REPLACE FUNCTION public.gis_query_poi(
     p_project_id text,
@@ -94,12 +98,12 @@ RETURNS TABLE (
 LANGUAGE plpgsql
 AS $$
 DECLARE
+    -- 去除入参首尾空格，将来源转为小写，空来源按高德处理。
     v_project_id text := btrim(p_project_id);
     v_name text := btrim(p_name);
     v_source text := lower(coalesce(nullif(btrim(p_source), ''), 'gd'));
 
-    v_gd_table text := 'gis_poi_gd_' || btrim(p_project_id);
-    v_td_table text := 'gis_poi_td_' || btrim(p_project_id);
+    v_poi_table text;
 
     v_lng_lat text := btrim(p_lng_lat);
     v_lng_lat_json jsonb;
@@ -108,15 +112,16 @@ DECLARE
     v_radius_m double precision := 0;
     v_center_geom geometry(Point, 4326);
 
-    v_sql_parts text[] := ARRAY[]::text[];
     v_sql text;
     v_log_sql text; -- 当前函数调用SQL，用于错误日志
     v_code integer; -- 当前错误状态码，用于错误日志
     v_msg text; -- 当前错误提示信息，用于错误日志
 BEGIN
+    -- 使用原始入参生成可复现的调用 SQL，供错误日志记录。
     v_log_sql := format('SELECT * FROM public.gis_query_poi(%L, %L, %L, %s, %L);',
         p_project_id, p_name, p_lng_lat, COALESCE(p_radius_km::text, 'NULL'), p_source);
-    -- 1. 基础参数校验。
+
+    -- 1. 校验项目 ID、名称关键词和数据来源。参数校验失败时抛出异常。
     IF v_project_id IS NULL OR v_project_id = '' THEN
         v_code := 400;
         v_msg := '参数错误：项目ID不能为空';
@@ -149,8 +154,27 @@ BEGIN
         RAISE EXCEPTION USING MESSAGE = v_msg;
     END IF;
 
-    -- 2. 解析经纬度和半径；未传经纬度时跳过空间过滤。
+    -- 2. 根据来源和项目 ID 拼出唯一目标表，按完整表名在 public 中匹配。
+    v_poi_table := 'gis_poi_' || v_source || '_' || v_project_id;
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_class AS c
+        JOIN pg_catalog.pg_namespace AS ns ON ns.oid = c.relnamespace
+        WHERE ns.nspname = 'public'
+          AND c.relname = v_poi_table
+          AND c.relkind IN ('r', 'p', 'f') -- 普通表、分区表和外部表
+    ) THEN
+        -- 缺表时写入一条 400 日志并返回零行，日志随调用事务提交。
+        v_code := 400;
+        v_msg := format('参数错误：表 public.%s 不存在', v_poi_table);
+        INSERT INTO public.gis_error_log(code, msg, sqlstring)
+        VALUES (v_code, v_msg, v_log_sql);
+        RETURN;
+    END IF;
+
+    -- 3. 解析经纬度和半径。经纬度为空时只按名称查询。
     IF v_lng_lat IS NOT NULL AND v_lng_lat <> '' THEN
+        -- 将单引号写法转换为标准 JSON，再解析对象或数组。
         BEGIN
             v_lng_lat_json := replace(v_lng_lat, '''', '"')::jsonb;
         EXCEPTION WHEN others THEN
@@ -161,6 +185,7 @@ BEGIN
             RAISE EXCEPTION USING MESSAGE = v_msg;
         END;
 
+        -- 对象按 lon 和 lat 字段读取，数组按先经度后纬度的顺序读取。
         IF jsonb_typeof(v_lng_lat_json) = 'object' THEN
             IF NOT (v_lng_lat_json ? 'lon') OR NOT (v_lng_lat_json ? 'lat') THEN
                 v_code := 400;
@@ -207,6 +232,7 @@ BEGIN
             RAISE EXCEPTION USING MESSAGE = v_msg;
         END IF;
 
+        -- 校验经纬度取值范围以及有效半径是否大于零。
         IF v_lng < -180 OR v_lng > 180 THEN
             v_code := 400;
             v_msg := format('参数错误：经度必须在 -180 到 180 之间，当前值为 %s', v_lng);
@@ -231,22 +257,18 @@ BEGIN
             RAISE EXCEPTION USING MESSAGE = v_msg;
         END IF;
 
+        -- 生成 SRID 4326 的圆心点，并把默认或指定的公里半径换算成米。
         v_radius_m := coalesce(p_radius_km, 5) * 1000.0;
         v_center_geom := ST_SetSRID(ST_MakePoint(v_lng, v_lat), 4326);
     END IF;
 
-    -- 3. 按来源拼接查询 SQL。不同来源字段名不同，在这里统一映射返回结构。
+    -- 4. 按数据来源构建查询，统一字段名和返回类型。
+    -- 半径查询使用 ST_DWithin 按米筛选，并以公里返回距离。
+    -- 仅按名称查询时允许 geom 为空，距离字段固定为 0。
     IF v_source = 'gd' THEN
-        IF to_regclass(format('%I.%I', 'public', v_gd_table)) IS NULL THEN
-            IF v_source = 'gd' THEN
-                v_code := 400;
-                v_msg := format('参数错误：表 public.%s 不存在', v_gd_table);
-                INSERT INTO public.gis_error_log(code, msg, sqlstring)
-                VALUES (v_code, v_msg, v_log_sql);
-                RAISE EXCEPTION USING MESSAGE = v_msg;
-            END IF;
-        ELSIF v_radius_m > 0 THEN
-            v_sql_parts := array_append(v_sql_parts, format($sql$
+        -- 高德使用 typecode、type 等字段，经纬度从 geom 提取。
+        IF v_radius_m > 0 THEN
+            v_sql := format($sql$
                 SELECT
                     'gd'::text AS source_platform,
                     p.id::bigint AS id,
@@ -267,9 +289,9 @@ BEGIN
                 WHERE p.geom IS NOT NULL
                   AND p.name LIKE ('%%' || $1 || '%%')
                   AND ST_DWithin(p.geom::geography, $2::geography, $3)
-            $sql$, v_gd_table));
+            $sql$, v_poi_table);
         ELSE
-            v_sql_parts := array_append(v_sql_parts, format($sql$
+            v_sql := format($sql$
                 SELECT
                     'gd'::text AS source_platform,
                     p.id::bigint AS id,
@@ -288,21 +310,12 @@ BEGIN
                     (to_jsonb(p) - 'geom') AS raw_data
                 FROM public.%I p
                 WHERE p.name LIKE ('%%' || $1 || '%%')
-            $sql$, v_gd_table));
+            $sql$, v_poi_table);
         END IF;
-    END IF;
-
-    IF v_source = 'td' THEN
-        IF to_regclass(format('%I.%I', 'public', v_td_table)) IS NULL THEN
-            IF v_source = 'td' THEN
-                v_code := 400;
-                v_msg := format('参数错误：表 public.%s 不存在', v_td_table);
-                INSERT INTO public.gis_error_log(code, msg, sqlstring)
-                VALUES (v_code, v_msg, v_log_sql);
-                RAISE EXCEPTION USING MESSAGE = v_msg;
-            END IF;
-        ELSIF v_radius_m > 0 THEN
-            v_sql_parts := array_append(v_sql_parts, format($sql$
+    ELSE
+        -- 天地图优先读取 lng、lat 字段，字段为空时从 geom 提取。
+        IF v_radius_m > 0 THEN
+            v_sql := format($sql$
                 SELECT
                     'td'::text AS source_platform,
                     p.id::bigint AS id,
@@ -323,9 +336,9 @@ BEGIN
                 WHERE p.geom IS NOT NULL
                   AND p.name LIKE ('%%' || $1 || '%%')
                   AND ST_DWithin(p.geom::geography, $2::geography, $3)
-            $sql$, v_td_table));
+            $sql$, v_poi_table);
         ELSE
-            v_sql_parts := array_append(v_sql_parts, format($sql$
+            v_sql := format($sql$
                 SELECT
                     'td'::text AS source_platform,
                     p.id::bigint AS id,
@@ -344,21 +357,11 @@ BEGIN
                     (to_jsonb(p) - 'geom') AS raw_data
                 FROM public.%I p
                 WHERE p.name LIKE ('%%' || $1 || '%%')
-            $sql$, v_td_table));
+            $sql$, v_poi_table);
         END IF;
     END IF;
 
-    IF array_length(v_sql_parts, 1) IS NULL THEN
-        v_code := 400;
-        v_msg := format('参数错误：项目 %s 未找到可查询的 POI 表', v_project_id);
-        INSERT INTO public.gis_error_log(code, msg, sqlstring)
-        VALUES (v_code, v_msg, v_log_sql);
-        RAISE EXCEPTION USING MESSAGE = v_msg;
-    END IF;
-
-    -- 4. 生成最终 SQL、排序并执行。
-    v_sql := array_to_string(v_sql_parts, E'\nUNION ALL\n');
-
+    -- 5. 半径查询按距离优先排序，再按来源和 ID 排序。名称查询按来源和 ID 排序。
     IF v_radius_m > 0 THEN
         v_sql := format(
             'SELECT q.* FROM (%s) q ORDER BY q.distance_km NULLS LAST, q.source_platform, q.id',
@@ -371,6 +374,7 @@ BEGIN
         );
     END IF;
 
+    -- 表名通过 format 的 %I 引用，名称、圆心和半径通过 USING 绑定。
     IF v_radius_m > 0 THEN
         RETURN QUERY EXECUTE v_sql USING v_name, v_center_geom, v_radius_m;
     ELSE
