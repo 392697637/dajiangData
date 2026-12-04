@@ -211,8 +211,11 @@ class TiandituPOICrawler(BaseCrawler):
         table_name = None
         stored = False
         if region.get("level") == "district" and query["region_code"]:
-            suffix = "" if terms == self.default_keyword else "_keywords"
-            table_name = f"{self.db_table}_{query['region_code']}{suffix}" if self.db_table else None
+            if self.project_id:
+                table_name = self.db_table
+            else:
+                suffix = "" if terms == self.default_keyword else "_keywords"
+                table_name = f"{self.db_table}_{query['region_code']}{suffix}" if self.db_table else None
             pois, metadata, stored = reuse_district(
                 self, table_name, query, fetch, database_output=self.save_to_db and output_file is None,
             )

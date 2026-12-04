@@ -25,7 +25,7 @@ def test_cli_help():
         capture_output=True,
     )
     assert b"usage:" in result.stdout
-    for flag in (b"--action", b"--bounds", b"--radius", b"--types", b"--output-geojson"):
+    for flag in (b"--action", b"--bounds", b"--radius", b"--types", b"--project-id", b"--output-geojson"):
         assert flag in result.stdout
 
 
@@ -55,6 +55,42 @@ def test_point_geojson_uses_radius_m_and_native_coordinates(monkeypatch, tmp_pat
     assert result["type"] == "FeatureCollection"
     assert [feature["geometry"]["coordinates"] for feature in result["features"]] == [[113.60, 34.70]]
     save.assert_not_called()
+
+
+# 验证配置中的项目 ID会生成项目专属表名，命令行项目 ID覆盖配置值。
+def test_project_id_from_config_and_cli_override(monkeypatch, tmp_path):
+    config = {**cli.TIANDITU_CONFIG, "api_key": "test-key", "output_dir": tmp_path, "project_id": "configured"}
+    monkeypatch.setattr(cli, "TIANDITU_CONFIG", config)
+    monkeypatch.setattr(cli, "setup_logging", Mock())
+    search = Mock(return_value={"status": {"infocode": 1000}, "count": 0, "pois": []})
+    monkeypatch.setattr(TiandituPOICrawler, "_search", search)
+
+    created = []
+    original = cli.TiandituPOICrawler
+
+    class RecordingCrawler(original):
+        def __init__(self, crawler_config):
+            created.append(crawler_config.copy())
+            super().__init__(crawler_config)
+
+    monkeypatch.setattr(cli, "TiandituPOICrawler", RecordingCrawler)
+    assert cli.main(["--lat", "34.72", "--lng", "113.62", "--output-geojson", "configured"]) == 0
+    assert created[-1]["project_id"] == "configured"
+    assert RecordingCrawler(created[-1]).db_table == "gis_poi_td_configured"
+
+    assert cli.main([
+        "--lat", "34.72", "--lng", "113.62", "--project-id", "from_cli", "--output-geojson", "override",
+    ]) == 0
+    assert created[-1]["project_id"] == "from_cli"
+    assert RecordingCrawler(created[-1]).db_table == "gis_poi_td_from_cli"
+
+
+# 验证项目 ID的字符约束，避免生成无法查询的表名。
+def test_project_id_validation():
+    parser = cli.build_parser()
+    with pytest.raises(SystemExit) as error:
+        parser.parse_args(["--project-id", "bad-id"])
+    assert error.value.code == 2
 
 
 # 验证省略范围时在初始化采集前提示区县参数。
@@ -89,7 +125,8 @@ def test_district_cache_reuses_successful_result(monkeypatch, tmp_path):
     save.assert_not_called()
 
     assert cli.main(["--region", "371502"]) == 0
-    assert save.call_args.kwargs["table_name"] == "gis_poi_td_371502"
+    target_table = f"gis_poi_td_{config['project_id']}"
+    assert save.call_args.kwargs["table_name"] == target_table
     assert save.call_args.args[2]["grid_size_m"] == 2000
     config["api_key"] = ""
     args = ["--region", "371502", "--types", "学校", "--output-geojson", "schools.geojson"]
@@ -110,7 +147,8 @@ def test_district_cache_reuses_successful_result(monkeypatch, tmp_path):
 # 验证区县表和旧表的匹配结果都跳过接口，旧表数据写入区县专表。
 @pytest.mark.parametrize("legacy", [False, True])
 def test_district_database_hit_skips_fetch(monkeypatch, tmp_path, legacy):
-    crawler = TiandituPOICrawler({**cli.TIANDITU_CONFIG, "api_key": "", "output_dir": tmp_path})
+    config = {**cli.TIANDITU_CONFIG, "api_key": "", "output_dir": tmp_path, "project_id": None}
+    crawler = TiandituPOICrawler(config)
     monkeypatch.setattr(crawler, "_get_region_bounds_from_db", Mock(return_value=DONGCHANGFU))
     monkeypatch.setattr(crawler, "_get_db_connection", MagicMock())
     poi = {"hotPointID": "point", "countyCode": "156371502"}

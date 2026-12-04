@@ -52,6 +52,14 @@ def _parse_types(value):
     return list(dict.fromkeys(values))
 
 
+# 校验项目 ID，确保它可以安全地拼接为 POI 表名。
+def _parse_project_id(value):
+    value = value.strip()
+    if not value or not re.fullmatch(r"[A-Za-z0-9_]+", value):
+        raise argparse.ArgumentTypeError("项目 ID 只能包含字母、数字、下划线，且不能为空")
+    return value
+
+
 # 定义查询范围、分类条件、输出模式和常用示例。
 def build_parser():
     parser = argparse.ArgumentParser(
@@ -83,6 +91,7 @@ def build_parser():
     datatiandi --action poitype --export db
 
   采集 POI 时请选择行政区、中心点或矩形范围。省略分类和搜索词时查询学校。
+  --project-id 优先于 TIANDI_PROJECT_ID，POI 写入 gis_poi_td_<项目ID>。
   --types 传名称时按名称逐个搜索，传编码时搭配 --keywords。
   --output-geojson 可单独使用，也可搭配 --export geojson 指定文件名。
 """,
@@ -109,6 +118,10 @@ def build_parser():
     parser.add_argument("--radius", type=int, help=f"搜索半径，单位米，默认 {DEFAULT_RADIUS_M}")
     parser.add_argument("--keywords", help="搜索词，all 或全部会逐项搜索分类清单")
     parser.add_argument("--types", type=_parse_types, help="分类名称或六位天地图编码，多项用逗号分隔")
+    parser.add_argument(
+        "--project-id", type=_parse_project_id,
+        help="项目 ID，用于生成 gis_poi_td_<项目ID>，未传入时使用配置中的 TIANDI_PROJECT_ID",
+    )
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--export", choices=("db", "geojson"), help="输出方式，POI 数据默认入库")
     output.add_argument(
@@ -188,6 +201,8 @@ def main(argv=None):
             return 0
 
         config["save_to_db"] = output_file is None
+        if args.project_id is not None:
+            config["project_id"] = args.project_id
         if codes:
             config["data_types"] = ",".join(args.types)
         elif args.types:

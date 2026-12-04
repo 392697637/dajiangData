@@ -4,6 +4,7 @@ from contextlib import closing
 import json
 from math import isfinite
 from pathlib import Path
+import re
 from tempfile import NamedTemporaryFile
 
 from psycopg2 import connect, sql
@@ -18,7 +19,16 @@ class BaseCrawler:
         self.timeout = config.get("timeout", 30)
         self.output_dir = config.get("output_dir", "output")
         self.save_to_db = config.get("save_to_db", False)
-        self.db_table = config.get("db_table")
+        self.project_id = config.get("project_id")
+        if self.project_id is not None:
+            self.project_id = str(self.project_id).strip()
+            if not self.project_id:
+                raise ValueError("项目 ID 不能为空")
+            if not re.fullmatch(r"[A-Za-z0-9_]+", self.project_id):
+                raise ValueError("项目 ID 只能包含字母、数字、下划线")
+            self.db_table = f"gis_poi_td_{self.project_id}"
+        else:
+            self.db_table = config.get("db_table")
         self.db_config = config.get("db_config", {})
 
     # 发送 HTTP 请求，错误消息避免包含带 Key 的完整请求地址。

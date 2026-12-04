@@ -89,6 +89,7 @@ DATATIANDI/                         # 天地图 POI 采集项目根目录
 | `TIANDI_DB_USER` | 数据库用户名 |
 | `TIANDI_DB_PASSWORD` | 数据库密码 |
 | `TIANDI_API_KEY` | 天地图搜索接口 Key |
+| `TIANDI_PROJECT_ID` | 未传入命令行参数时使用的项目 ID |
 
 ```dotenv
 TIANDI_DB_HOST=127.0.0.1
@@ -97,6 +98,7 @@ TIANDI_DB_NAME=wrj_ky
 TIANDI_DB_USER=postgres
 TIANDI_DB_PASSWORD="你的数据库密码"
 TIANDI_API_KEY="你的天地图搜索服务 Key"
+TIANDI_PROJECT_ID="2c95908e958f3b75019593551f520126"
 ```
 
 本项目调用天地图 V2.0 搜索接口。遇到 `301012` 或浏览器端权限提示时，检查当前 Key 是否具备搜索服务权限。
@@ -129,14 +131,12 @@ TIANDI_API_KEY="你的天地图搜索服务 Key"
 
 | 操作 | 目标表 |
 |---|---|
-| 按区县使用默认搜索词采集 | `gis_poi_td_<区划编码>`，例如 `gis_poi_td_371502` |
-| 按区县使用自定义搜索词采集 | `gis_poi_td_<区划编码>_keywords` |
-| 按市、省、全国、周边或矩形采集 POI | 配置中的 `db_table`，默认 `gis_poi_td` |
+| 采集 POI | `gis_poi_td_<项目ID>`，项目 ID 由 `--project-id` 或 `TIANDI_PROJECT_ID` 提供 |
 | 保存类型列表 | 配置中的 `type_table`，默认 `gis_poi_type_td` |
 
 POI 默认入库，保存名称、分类、地址、经纬度、空间点位（`geom`）、原始接口数据（`raw_data`）和采集信息（`metadata`）。类型表保存分类编码、名称、上级编码和层级。
 
-区县表可以复用旧 `gis_poi_td` 中条件吻合的结果。完整且非空的批次在同一事务中重建对应的目标表并写入结果。网格请求或写入失败时保留原表。保存类型列表会重建分类表。
+区县采集会复用当前项目表中条件吻合的结果。完整且非空的批次在同一事务中重建对应的目标表并写入结果。网格请求或写入失败时保留原表。保存类型列表会重建分类表。
 
 ### 日志
 
@@ -173,6 +173,9 @@ datatiandi --region "河南省" --grid-size-km 10 --keywords "学校"
 datatiandi --region "郑州市" --grid-size-km 5 --types "学校,公园" --export geojson
 datatiandi --region "郑州市" --grid-size-km 5 --keywords all --export geojson
 datatiandi --region "中国" --grid-size-km 100 --keywords "公园" --export db
+
+# 命令行项目 ID 优先于 TIANDI_PROJECT_ID，写入 gis_poi_td_demo_project
+datatiandi --region "郑州市" --keywords "学校" --project-id demo_project
 ```
 
 #### 按中心点和半径查询
