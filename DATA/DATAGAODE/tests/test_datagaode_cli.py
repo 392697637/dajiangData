@@ -86,7 +86,7 @@ def test_district_database_hit_skips_fetch_and_save(monkeypatch, tmp_path):
     assert result["db_table"] == "gis_poi_gd_371502"
     assert result["db_count"] == 1
     assert load.call_args.args[2]["region_code"] == "371502"
-    assert load.call_args.args[2]["grid_size_m"] == 2000
+    assert load.call_args.args[2]["grid_size_m"] == 3000
     fetch.assert_not_called()
     save.assert_not_called()
 

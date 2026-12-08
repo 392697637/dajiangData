@@ -108,7 +108,7 @@ GAODE_API_KEY="你的高德 Web 服务 Key"
 - **周边**用 `--lat`、`--lng`、`--radius` 指定中心和半径。半径单位为米，默认 5000，最大 50000。
 - **自定义矩形**用 `--bounds` 依次输入西侧经度、南侧纬度、东侧经度、北侧纬度。原来的四个边界选项仍可使用，须填全。高德请求使用 GCJ-02 坐标。 [高德坐标说明](https://lbs.amap.com/faq/advisory/others/39838)
 
-每次选择一种范围。行政区和自定义矩形按连续矩形网格搜索，再按 POI ID 去重。区县网格默认 2 千米，省级默认 200 千米，市级、全国和自定义矩形默认 100 千米。使用 `--grid-size-km` 输入千米，或用 `--grid-size` 输入米，二者任选一个。
+每次选择一种范围。行政区和自定义矩形按连续矩形网格搜索，再按 POI ID 去重。区县网格默认 3 千米，省级默认 200 千米，市级、全国和自定义矩形默认 100 千米。使用 `--grid-size-km` 输入千米，或用 `--grid-size` 输入米，二者任选一个。
 
 按区县采集时，程序从 `jc_xian` 读取区县范围，再检查同区县、关键词、分类和网格大小的入库结果及 `output/.poi-cache/`。命中即可入库或导出 GeoJSON，跳过高德请求。查询成功后的空结果也会缓存，失败的批次可重试。东昌府区支持名称、`371502` 和「聊城市东昌区」，以 `jc_xian.geom` 的外接矩形分网格，并按高德区划编码筛选。
 
@@ -136,7 +136,7 @@ POI 默认入库，保存名称、分类、地址、经纬度、空间点位（`
 
 ### 日志和限流
 
-终端显示各网格采集数量、去重后的总数和输出位置。运行日志写入 `logs/crawler_YYYYMMDD.log`。请求默认超时 30 秒，间隔 0.2 秒。遇到 `CUQPS_HAS_EXCEEDED_THE_LIMIT` 时递增等待并重试。
+终端显示各网格采集数量、去重后的总数和输出位置。运行日志写入 `logs/crawler_YYYYMMDD.log`。请求默认超时 30 秒，每次发送前等待 1 秒。可在项目配置中调整 `request_delay`。遇到 `CUQPS_HAS_EXCEEDED_THE_LIMIT` 时递增等待并重试。日志提示「结果可能截断」时，可用 `--grid-size-km 2` 缩小网格复查。
 
 高德地点搜索对同组请求参数最多返回 200 条。达到上限时程序会提示可能截断，密集区域可缩小网格或半径，或指定更细的分类。 [高德地点搜索文档](https://lbs.amap.com/api/webservice/guide/api-advanced/newpoisearch)
 
@@ -154,8 +154,8 @@ datagaode --help
 # 聊城市东昌府区，已有同条件结果时直接复用
 datagaode --region "聊城市东昌府区"
 
-# 按区县名称查询学校，使用默认 2 千米网格并入库
-datagaode --region "郑州市中原区" --keywords "学校"
+# 单进程按关键词试跑东昌府区，使用 3 千米网格并入库
+datagaode --region "聊城市东昌府区" --keywords "学校" --types 141200 --grid-size-km 3
 
 # 按区县编码查询医疗类 POI，导出 GeoJSON
 datagaode --region 410102 --types 090000 --export geojson

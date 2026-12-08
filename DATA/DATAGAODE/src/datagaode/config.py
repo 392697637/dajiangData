@@ -25,8 +25,10 @@ def _setting(name: str, default: str = "") -> str:
 DEFAULT_LAT = 34.72
 DEFAULT_LNG = 113.62
 DEFAULT_RADIUS_M = 5000
-DEFAULT_DISTRICT_GRID_SIZE_KM = 2
+# 区县默认目标网格边长为 3 公里，可用 --grid-size-km 或 --grid-size 覆盖。
+DEFAULT_DISTRICT_GRID_SIZE_KM = 3
 DEFAULT_GRID_SIZE_M = 100_000
+DEFAULT_REQUEST_DELAY_SECONDS = 1.0
 MAX_RADIUS_M = 50_000
 
 # 本机数据库连接在项目根目录的 .env 中填写，使用 GAODE_DB_* 对应字段。
@@ -68,5 +70,5 @@ AMAP_CONFIG = {
     "page_size": 20,  # v3 每页返回数量
     "polygon_page_size": 25,  # v5 多边形搜索每页数量（最大25）
     "extensions": "all",  # 返回信息类型（base: 基础信息, all: 详细信息）
-    "request_delay": 0.2,  # 请求间隔（秒），避免限流
+    "request_delay": DEFAULT_REQUEST_DELAY_SECONDS,  # 每次请求前等待的秒数
 }

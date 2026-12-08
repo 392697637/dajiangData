@@ -72,7 +72,7 @@ DATAGAODE/                  # 高德 POI 采集项目根目录
 
 #### 使用
 
-安装依赖后，在 `.env` 中配置数据库连接和高德 Web 服务 Key。按区县采集可用 `--region` 指定区县名称或编码，网格默认 2 千米。`--grid-size-km` 的单位为千米，`--grid-size` 的单位为米。三种查询方式都可以传入关键词和 POI 分类编码。
+安装依赖后，在 `.env` 中配置数据库连接和高德 Web 服务 Key。按区县采集可用 `--region` 指定区县名称或编码，网格默认 3 千米。`--grid-size-km` 的单位为千米，`--grid-size` 的单位为米。三种查询方式都可以传入关键词和 POI 分类编码。
 
 [高德安装、API Key 配置和查询参数](DATAGAODE/README.md)
 

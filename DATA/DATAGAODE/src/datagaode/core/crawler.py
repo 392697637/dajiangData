@@ -7,7 +7,8 @@ from pathlib import Path
 import time
 
 from ..config import (
-    DEFAULT_DISTRICT_GRID_SIZE_KM, DEFAULT_GRID_SIZE_M, DEFAULT_LAT, DEFAULT_LNG, DEFAULT_RADIUS_M, MAX_RADIUS_M,
+    DEFAULT_DISTRICT_GRID_SIZE_KM, DEFAULT_GRID_SIZE_M, DEFAULT_LAT, DEFAULT_LNG, DEFAULT_RADIUS_M,
+    DEFAULT_REQUEST_DELAY_SECONDS, MAX_RADIUS_M,
 )
 from .base import BaseCrawler
 from .geo import bounds_to_amap_polygon, generate_grid_rectangles
@@ -32,7 +33,7 @@ class AmapPOICrawler(BaseCrawler):
         self.page_size = config.get("page_size", 20)
         self.polygon_page_size = config.get("polygon_page_size", 25)
         self.extensions = config.get("extensions", "all")
-        self.request_delay = config.get("request_delay", 0.2)
+        self.request_delay = config.get("request_delay", DEFAULT_REQUEST_DELAY_SECONDS)
         self.region_config = config.get("region_config", {})
 
     # 验证已配置 Web 服务 Key。
