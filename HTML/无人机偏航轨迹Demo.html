@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>无人机航线偏航演示</title>
+  <link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.104/Build/Cesium/Widgets/widgets.css">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #182d35;
+      --muted: #51656c;
+      --line: #dce5e3;
+      --paper: #fff;
+      --teal: #066c62;
+      --red: #a93637;
+      font-family: Inter, "Microsoft YaHei", "PingFang SC", sans-serif;
+      color: var(--ink);
+      background: #edf2f0;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button, select, input { font: inherit; }
+    button, select { cursor: pointer; }
+    :focus-visible { outline: 2px solid #18a995; outline-offset: 3px; }
+    button:disabled { opacity: .55; cursor: default; }
+    .shell { padding: 18px 20px 18px; }
+    .top { display: flex; gap: 15px; align-items: center; margin-bottom: 16px; }
+    .mark {
+      width: 43px; height: 43px; border-radius: 12px; display: grid; place-items: center;
+      background: #075c54; color: #d7fcf1; font-size: 26px; flex: none;
+    }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(20px, 2.5vw, 28px); letter-spacing: -.025em; }
+    .subtitle { margin-top: 5px; color: var(--muted); font-size: 12px; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 248px; gap: 12px; align-items: start; }
+    .card { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+    .map-header { padding: 15px 17px; display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; flex-wrap: wrap; }
+    h2 { font-size: 15px; font-weight: 700; }
+    .layers { display: flex; flex-wrap: wrap; gap: 10px 15px; font-size: 12px; color: var(--muted); }
+    .layers label { display: flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap; }
+    input[type="checkbox"] { margin: 0; width: 13px; height: 13px; accent-color: var(--teal); }
+    .swatch { display: inline-block; width: 14px; height: 3px; border-radius: 3px; }
+    .swatch.plan { background: #f0444e; }
+    .swatch.buffer { height: 9px; border: 1px solid #459c87; background: #d3f0e8; }
+    .swatch.grid { height: 9px; border: 1px solid #4861a3; background: repeating-linear-gradient(90deg, #e0e9ff 0 3px, #4861a3 3px 4px); }
+    .swatch.actual { background: #267fc7; }
+    .swatch.sample { width: 7px; height: 7px; border-radius: 50%; background: #a8def8; border: 1px solid #356384; }
+    .map { position: relative; background: #10262f; height: max(480px, calc(100dvh - 185px)); }
+    .cesium-map { position: absolute; inset: 0; }
+    .scene-notice {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: min(310px, calc(100% - 40px)); text-align: center; color: #e0ebed; font-size: 13px;
+    }
+    .map-label, .map-controls button {
+      background: #152e38; color: #e0ebed; border: 1px solid #3c5660; border-radius: 8px;
+    }
+    .map-label { position: absolute; top: 14px; left: 14px; padding: 6px 9px; font-size: 11px; pointer-events: none; }
+    .map-controls { position: absolute; right: 14px; bottom: 27px; display: flex; gap: 4px; }
+    .map-controls button { min-width: 34px; height: 34px; padding: 0 8px; }
+    .map-controls button:hover { background: #254755; }
+    .control-fit { font-size: 11px; }
+    .player { padding: 15px 17px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+    .player-buttons { display: flex; align-items: center; gap: 6px; }
+    .action { border: 1px solid var(--line); border-radius: 8px; height: 35px; padding: 0 10px; color: var(--ink); background: white; white-space: nowrap; font-size: 12px; }
+    .action:hover { background: #eaf4f1; }
+    .action.primary { min-width: 61px; background: var(--teal); color: white; border-color: var(--teal); }
+    .action.primary:hover { background: #095e56; }
+    .timeline { min-width: 0; }
+    .timeline input { display: block; margin: 0; width: 100%; height: 19px; accent-color: var(--teal); }
+    .ticks { display: flex; justify-content: space-between; gap: 6px; color: var(--muted); font: 11px "IBM Plex Mono", monospace; margin-top: 3px; }
+    .rail { display: grid; gap: 14px; }
+    .panel { padding: 16px; }
+    .panel-top, .setting-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .status { border-radius: 6px; padding: 4px 7px; background: #ebf6f1; color: #17634d; font-weight: 700; font-size: 11px; white-space: nowrap; }
+    .status.alert { background: #fbecec; color: var(--red); }
+    .sample-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-top: 12px; }
+    .time { font: 700 27px/1.1 "IBM Plex Mono", Consolas, monospace; letter-spacing: -.06em; }
+    .sample-index { color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 15px 0 11px; }
+    .metric { padding: 9px 7px; border-radius: 8px; background: #f1f5f4; }
+    .metric span { display: block; color: var(--muted); font-size: 10px; white-space: nowrap; }
+    .metric strong { display: block; margin-top: 4px; font: 700 17px "IBM Plex Mono", Consolas, monospace; white-space: nowrap; }
+    .metric strong.alert { color: var(--red); }
+    .metric small { font: 11px Inter, sans-serif; }
+    .coords { color: var(--muted); font: 11px/1.6 "IBM Plex Mono", Consolas, monospace; }
+    .setting-title { margin: 13px 0 3px; color: var(--muted); font-size: 12px; }
+    .setting-title output { color: var(--teal); font-weight: 700; }
+    .range { width: 100%; accent-color: var(--teal); margin: 0; }
+    .options { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-top: 12px; color: var(--muted); font-size: 12px; }
+    .options select { min-width: 0; }
+    .grid-form { display: grid; gap: 8px; margin-top: 11px; }
+    .grid-form .options { margin: 0; }
+    .grid-altitudes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+    .grid-altitudes label { display: grid; gap: 4px; color: var(--muted); font-size: 11px; }
+    .grid-altitudes output { color: var(--ink); font: 700 15px "IBM Plex Mono", Consolas, monospace; }
+    .grid-summary { color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .grid-summary.error { color: var(--red); }
+    .event-list { list-style: none; display: grid; gap: 7px; padding: 0; margin: 12px 0 0; }
+    .event {
+      display: grid; grid-template-columns: 8px 1fr auto; align-items: center; gap: 7px; width: 100%;
+      text-align: left; padding: 8px 7px; border: 1px solid var(--line); border-radius: 8px; background: #fff;
+      color: var(--ink); font: 11px "IBM Plex Mono", Consolas, monospace;
+    }
+    .event:hover, .event[aria-current="true"] { background: #fff2f1; border-color: #f0c9c6; }
+    .event .dot { width: 6px; height: 6px; border-radius: 50%; background: #ce5c58; }
+    .event span:last-child { color: var(--muted); }
+    .map-info { padding-top: 10px; font-size: 11px; color: var(--muted); }
+    @media (max-width: 880px) {
+      .shell { padding: 16px 12px; }
+      .workspace { grid-template-columns: minmax(0, 1fr) 224px; gap: 10px; }
+      .panel { padding: 13px; }
+    }
+    @media (max-width: 720px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .rail { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .map { height: max(400px, 68dvh); }
+    }
+    @media (max-width: 460px) {
+      .shell { padding: 15px 10px; }
+      .top { margin: 0 3px 15px; }
+      .map-header, .player { padding: 11px; }
+      .player { gap: 7px; }
+      .action { padding: 0 6px; }
+      .action.primary { min-width: 45px; }
+      .rail { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <span class="mark" aria-hidden="true">⌖</span>
+      <div>
+        <h1>无人机航线偏航演示</h1>
+        <p class="subtitle">TC-Task-202612080007 · 2026-12-08 · 北京时间</p>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <section class="card" aria-labelledby="map-title">
+        <header class="map-header">
+          <h2 id="map-title">三维航迹</h2>
+          <div class="layers" aria-label="图层">
+            <label><input type="checkbox" id="showPlan" checked><i class="swatch plan" aria-hidden="true"></i>计划航线</label>
+            <label><input type="checkbox" id="showBuffer" checked><i class="swatch buffer" aria-hidden="true"></i>缓冲区</label>
+            <label><input type="checkbox" id="showGrid" checked><i class="swatch grid" aria-hidden="true"></i>立体网格</label>
+            <label><input type="checkbox" id="showActual" checked><i class="swatch actual" aria-hidden="true"></i>实飞轨迹</label>
+            <label><input type="checkbox" id="showSamples" checked><i class="swatch sample" aria-hidden="true"></i>实飞采样点</label>
+          </div>
+        </header>
+        <div class="map">
+          <div id="map" class="cesium-map" aria-label="立体网格、计划航线和无人机实飞轨迹"></div>
+          <div id="sceneNotice" class="scene-notice" role="status">正在加载 Cesium 三维场景…</div>
+          <div class="map-label" id="mapLabel">天地图 · 3D 海拔（米）</div>
+          <div class="map-controls" aria-label="视图控制">
+            <button type="button" id="zoomIn" aria-label="放大">+</button>
+            <button type="button" id="zoomOut" aria-label="缩小">−</button>
+            <button type="button" id="topView" class="control-fit">俯视</button>
+            <button type="button" id="fit" class="control-fit">三维全览</button>
+          </div>
+        </div>
+        <div class="player" aria-label="遥测回放">
+          <div class="player-buttons">
+            <button type="button" class="action primary" id="play">播放</button>
+            <button type="button" class="action" id="restart" title="回到起点" aria-label="回到起点">↺</button>
+          </div>
+          <div class="timeline">
+            <input id="timeline" type="range" min="0" value="0" step="1" aria-label="遥测回放时间">
+            <div class="ticks"><time id="startTime"></time><time id="endTime"></time></div>
+          </div>
+          <select id="speed" class="action" aria-label="回放速度">
+            <option value="1">1×</option>
+            <option value="10">10×</option>
+            <option value="30" selected>30×</option>
+            <option value="60">60×</option>
+          </select>
+        </div>
+      </section>
+
+      <aside class="rail" aria-label="遥测和缓冲设置">
+        <section class="card panel">
+          <div class="panel-top"><h2>当前遥测</h2><span class="status" id="status"></span></div>
+          <div class="sample-heading"><time class="time" id="currentTime"></time><span class="sample-index" id="sampleIndex"></span></div>
+          <div class="metrics">
+            <div class="metric"><span>三维最短距离</span><strong id="distance"></strong></div>
+            <div class="metric"><span>海拔</span><strong id="altitude"></strong></div>
+          </div>
+          <p class="coords" id="coords"></p>
+        </section>
+
+        <section class="card panel">
+          <h2>航线缓冲</h2>
+          <label class="setting-title" for="radius"><span>半径</span><output id="radiusValue" for="radius">50 m</output></label>
+          <input class="range" id="radius" type="range" min="0" max="150" value="50" step="1">
+          <div class="options">
+            <label for="scope">缓冲范围</label>
+            <select id="scope" class="action">
+              <option value="complete">完整起降航线</option>
+              <option value="plan">原始计划航段</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="card panel">
+          <h2>立体网格</h2>
+          <div class="grid-form">
+            <div class="grid-altitudes">
+              <label>航线最低海拔（米）<output id="gridMin"></output></label>
+              <label>航线最高海拔（米）<output id="gridMax"></output></label>
+            </div>
+            <div class="options">
+              <label for="gridStep">格子边长</label>
+              <select id="gridStep" class="action">
+                <option value="10">10 × 10 × 10 米</option>
+                <option value="20">20 × 20 × 20 米</option>
+                <option value="30">30 × 30 × 30 米</option>
+                <option value="40">40 × 40 × 40 米</option>
+                <option value="50">50 × 50 × 50 米</option>
+                <option value="60">60 × 60 × 60 米</option>
+                <option value="70">70 × 70 × 70 米</option>
+                <option value="80">80 × 80 × 80 米</option>
+                <option value="90">90 × 90 × 90 米</option>
+                <option value="100">100 × 100 × 100 米</option>
+                <option value="1">1 × 1 × 1 米</option>
+              </select>
+            </div>
+            <button type="button" id="focusGrid" class="action">定位网格</button>
+            <output id="gridSummary" class="grid-summary" aria-live="polite"></output>
+          </div>
+        </section>
+
+        <section class="card panel">
+          <h2>任务记录 · 偏航告警</h2>
+          <ul class="event-list" id="events"></ul>
+        </section>
+      </aside>
+    </div>
+    <p class="map-info">点击采样点查看遥测。左键拖动平移，按住滚轮拖动调整视角，滚轮缩放。虚线为补齐的起降及返航航段。</p>
+  </main>
+
+  <script type="application/json" id="flightData">
+    {
+      "route": [[113.475374,34.81574,105.0],[113.477007,34.81556,105.0]],
+      "home": [113.474638,34.813974,111.72087],
+      "groundHeight": 17.7,
+      "safeHeight": 20.0,
+      "returnHeight": 105.0,
+      "events": [["11:02:03","11:04:47"],["11:06:05","11:09:11"]],
+      "telemetry": [
+        ["10:57:09",113.474646,34.813974,118.21],
+        ["10:57:11",113.474646,34.813976,120.91],
+        ["10:57:12",113.474646,34.813975,118.31],
+        ["10:57:15",113.474638,34.813973,116.5],
+        ["10:57:15",113.474638,34.813974,116.7],
+        ["10:57:17",113.47464,34.813973,123.5],
+        ["10:57:18",113.474638,34.813974,116.7],
+        ["10:57:21",113.474639,34.813973,133.4],
+        ["10:57:21",113.474639,34.813973,143.4],
+        ["10:57:24",113.474639,34.813973,143.4],
+        ["10:57:27",113.474639,34.813973,163.3],
+        ["10:57:29",113.474638,34.813973,183.3],
+        ["10:57:33",113.474639,34.813972,203.2],
+        ["10:57:45",113.474641,34.813979,216.6],
+        ["10:57:47",113.474696,34.814113,216.6],
+        ["10:57:53",113.474798,34.814357,216.7],
+        ["10:57:57",113.474865,34.81452,216.6],
+        ["10:58:03",113.474967,34.814764,216.7],
+        ["10:58:09",113.474992,34.814826,216.6],
+        ["10:58:11",113.474992,34.814827,216.6],
+        ["10:58:17",113.474992,34.814827,216.6],
+        ["10:58:21",113.474992,34.814827,216.7],
+        ["10:58:35",113.474992,34.814827,216.6],
+        ["10:58:41",113.474993,34.814827,216.6],
+        ["10:58:45",113.474993,34.814827,216.6],
+        ["10:58:51",113.474993,34.814827,216.6],
+        ["10:58:57",113.474993,34.814827,216.6],
+        ["10:59:15",113.475022,34.8149,220.1],
+        ["10:59:21",113.475022,34.8149,222.0],
+        ["10:59:27",113.475022,34.8149,222.0],
+        ["10:59:29",113.475022,34.8149,223.1],
+        ["10:59:39",113.475021,34.8149,223.1],
+        ["10:59:45",113.475022,34.8149,223.1],
+        ["10:59:53",113.475021,34.8149,223.1],
+        ["10:59:59",113.475022,34.8149,223.1],
+        ["11:00:03",113.475022,34.8149,223.1],
+        ["11:00:15",113.475022,34.8149,223.1],
+        ["11:00:17",113.475022,34.8149,223.1],
+        ["11:00:21",113.475022,34.8149,223.1],
+        ["11:00:33",113.475022,34.814901,223.1],
+        ["11:00:42",113.47502,34.814901,223.1],
+        ["11:00:57",113.475022,34.8149,223.1],
+        ["11:01:00",113.475022,34.8149,223.1],
+        ["11:01:04",113.475022,34.8149,223.1],
+        ["11:01:06",113.475022,34.8149,223.1],
+        ["11:01:10",113.475022,34.8149,223.1],
+        ["11:01:15",113.475022,34.8149,223.1],
+        ["11:01:24",113.475022,34.8149,223.1],
+        ["11:01:34",113.475022,34.8149,223.1],
+        ["11:01:45",113.475022,34.814901,223.1],
+        ["11:01:48",113.475027,34.814897,223.1],
+        ["11:01:52",113.475359,34.814836,223.1],
+        ["11:01:58",113.476234,34.814671,223.0],
+        ["11:02:03",113.476818,34.814561,223.1],
+        ["11:02:12",113.476922,34.81454,223.0],
+        ["11:02:22",113.476923,34.81454,223.1],
+        ["11:02:27",113.476923,34.81454,223.1],
+        ["11:02:33",113.476923,34.81454,223.1],
+        ["11:02:36",113.476923,34.81454,223.0],
+        ["11:02:40",113.476923,34.814539,223.0],
+        ["11:02:53",113.476923,34.81454,223.1],
+        ["11:03:03",113.476923,34.81454,223.0],
+        ["11:03:15",113.476923,34.81454,223.1],
+        ["11:03:17",113.476923,34.81454,223.1],
+        ["11:03:23",113.476923,34.81454,223.1],
+        ["11:03:27",113.476923,34.81454,223.1],
+        ["11:03:39",113.476924,34.81454,223.1],
+        ["11:03:47",113.476922,34.81454,223.0],
+        ["11:04:05",113.476923,34.81454,223.1],
+        ["11:04:15",113.476924,34.81454,223.1],
+        ["11:04:21",113.476923,34.814541,223.0],
+        ["11:04:27",113.476923,34.81454,223.0],
+        ["11:04:29",113.476923,34.81454,223.0],
+        ["11:04:39",113.476846,34.8146,223.0],
+        ["11:04:45",113.476693,34.814717,223.0],
+        ["11:04:47",113.476541,34.814836,223.1],
+        ["11:04:57",113.476162,34.81513,223.0],
+        ["11:05:03",113.476009,34.815247,223.0],
+        ["11:05:11",113.47563,34.815541,223.1],
+        ["11:05:15",113.475489,34.81565,223.0],
+        ["11:05:21",113.475383,34.815732,223.0],
+        ["11:05:27",113.475373,34.815739,218.8],
+        ["11:05:33",113.475373,34.815738,216.7],
+        ["11:05:35",113.475569,34.815718,216.7],
+        ["11:05:41",113.475963,34.815674,216.7],
+        ["11:05:45",113.475963,34.815674,216.7],
+        ["11:05:57",113.475963,34.815675,216.7],
+        ["11:06:05",113.475911,34.816345,216.7],
+        ["11:06:09",113.475909,34.816357,216.6],
+        ["11:06:21",113.475909,34.816357,216.6],
+        ["11:06:23",113.475909,34.816357,216.7],
+        ["11:06:29",113.475909,34.816357,216.6],
+        ["11:06:33",113.47591,34.816357,216.6],
+        ["11:06:39",113.475909,34.816357,216.7],
+        ["11:06:45",113.47591,34.816357,216.7],
+        ["11:06:47",113.475908,34.816357,216.7],
+        ["11:06:51",113.47591,34.816357,216.7],
+        ["11:06:57",113.475909,34.816358,207.3],
+        ["11:07:03",113.47591,34.816357,206.5],
+        ["11:07:05",113.47591,34.816357,206.5],
+        ["11:07:15",113.475909,34.816358,205.8],
+        ["11:07:29",113.47591,34.816358,205.8],
+        ["11:07:35",113.47591,34.816357,205.4],
+        ["11:07:39",113.47591,34.816357,205.1],
+        ["11:07:45",113.47591,34.816357,202.6],
+        ["11:07:51",113.475909,34.816357,202.6],
+        ["11:07:53",113.475909,34.816357,200.6],
+        ["11:08:03",113.47591,34.816357,200.1],
+        ["11:08:09",113.475909,34.816357,200.1],
+        ["11:08:27",113.475909,34.816357,199.7],
+        ["11:08:33",113.47591,34.816357,199.7],
+        ["11:08:39",113.475909,34.816357,199.7],
+        ["11:08:41",113.47591,34.816357,199.7],
+        ["11:08:47",113.475909,34.816357,214.0],
+        ["11:08:57",113.475907,34.816285,216.7],
+        ["11:09:03",113.475902,34.816114,216.6],
+        ["11:09:11",113.475892,34.81574,216.7],
+        ["11:09:21",113.475948,34.815676,216.7],
+        ["11:09:27",113.476275,34.81564,216.7],
+        ["11:09:29",113.476623,34.815602,216.7],
+        ["11:09:35",113.477006,34.81556,216.7],
+        ["11:09:39",113.477003,34.815559,216.7],
+        ["11:09:51",113.4766,34.815289,217.1],
+        ["11:09:59",113.4756,34.814621,217.8],
+        ["11:10:03",113.475279,34.814405,217.8],
+        ["11:10:09",113.474922,34.814165,217.8],
+        ["11:10:11",113.474835,34.814107,217.8],
+        ["11:10:17",113.47467,34.813996,217.8],
+        ["11:10:21",113.474637,34.813974,216.6],
+        ["11:10:27",113.474638,34.813974,216.3],
+        ["11:10:33",113.474638,34.813974,204.7],
+        ["11:10:41",113.474638,34.813975,147.3],
+        ["11:10:45",113.474637,34.813974,132.8],
+        ["11:10:51",113.474638,34.813974,123.8],
+        ["11:10:57",113.474638,34.813975,116.6],
+        ["11:10:59",113.474638,34.813974,114.2],
+        ["11:11:15",113.474638,34.813974,112.0],
+        ["11:11:23",113.474638,34.813974,111.72],
+        ["11:11:27",113.474638,34.813974,111.73]
+      ]
+    }
+  </script>
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.104/Build/Cesium/Cesium.js"></script>
+  <script>
+    'use strict';
+
+    const get = (id) => document.getElementById(id);
+    const flight = JSON.parse(get('flightData').textContent);
+    const seconds = (time) => time.split(':').reduce((total, part) => total * 60 + Number(part), 0);
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    const radians = (degrees) => degrees * Math.PI / 180;
+
+    // WGS84 局部东、北米制坐标以机库为原点。Z 沿用遥测和航线的海拔。
+    function earthPoint(lon, lat) {
+      const lambda = radians(lon);
+      const phi = radians(lat);
+      const eccentricitySquared = 0.00669437999014;
+      const normal = 6378137 / Math.sqrt(1 - eccentricitySquared * Math.sin(phi) ** 2);
+      return [normal * Math.cos(phi) * Math.cos(lambda), normal * Math.cos(phi) * Math.sin(lambda),
+        normal * (1 - eccentricitySquared) * Math.sin(phi)];
+    }
+
+    const [homeLon, homeLat, homeGroundElevation] = flight.home;
+    const origin = earthPoint(homeLon, homeLat);
+    const sinLon = Math.sin(radians(homeLon));
+    const cosLon = Math.cos(radians(homeLon));
+    const sinLat = Math.sin(radians(homeLat));
+    const cosLat = Math.cos(radians(homeLat));
+
+    function project(lon, lat, z) {
+      const [dx, dy, dz] = earthPoint(lon, lat).map((value, index) => value - origin[index]);
+      return {
+        x: -sinLon * dx + cosLon * dy,
+        y: -sinLat * (cosLon * dx + sinLon * dy) + cosLat * dz,
+        z,
+      };
+    }
+
+    // 本任务使用垂直爬升。计划航点的 Z 是相对起飞点的高度。
+    const home = project(homeLon, homeLat, homeGroundElevation + flight.groundHeight);
+    const planned = flight.route.map(([lon, lat, height]) => project(lon, lat, home.z + height));
+    const first = planned[0];
+    const last = planned.at(-1);
+    const takeoffZ = Math.max(first.z, home.z + flight.safeHeight);
+    const returnZ = Math.max(last.z, home.z + flight.returnHeight);
+    const departure = [home, { ...home, z: takeoffZ }];
+    if (takeoffZ > first.z) departure.push({ ...first, z: takeoffZ });
+    departure.push(first);
+    const arrival = [last];
+    if (returnZ > last.z) arrival.push({ ...last, z: returnZ });
+    arrival.push({ ...home, z: returnZ }, home);
+    const complete = [...departure.slice(0, -1), ...planned, ...arrival.slice(1)];
+    const start = seconds(flight.telemetry[0][0]);
+    const samples = flight.telemetry.map(([time, lon, lat, altitude]) => ({
+      time, elapsed: seconds(time) - start, lon, lat, altitude,
+      point: project(lon, lat, altitude),
+    }));
+    const duration = samples.at(-1).elapsed;
+    const events = flight.events.map(([from, to]) => ({
+      from, to, index: samples.findIndex((sample) => sample.time === from),
+    }));
+
+    function nearestPoint(point, route) {
+      let nearest = { distance: Infinity };
+      for (let index = 1; index < route.length; index++) {
+        const a = route[index - 1];
+        const b = route[index];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dz = b.z - a.z;
+        const heightDelta = point.z - a.z;
+        const squaredLength = dx * dx + dy * dy + dz * dz;
+        const fraction = squaredLength ? clamp(((point.x - a.x) * dx + (point.y - a.y) * dy + heightDelta * dz) / squaredLength, 0, 1) : 0;
+        const x = a.x + fraction * dx;
+        const y = a.y + fraction * dy;
+        const distance = Math.hypot(point.x - x, point.y - y, heightDelta - fraction * dz);
+        if (distance < nearest.distance) nearest = { x, y, z: a.z + fraction * dz, distance };
+      }
+      return nearest;
+    }
+
+    if (!window.Cesium) {
+      get('sceneNotice').textContent = 'Cesium 加载失败，请检查网络后刷新页面。';
+      throw new Error('Cesium script unavailable');
+    }
+
+    let viewer;
+    try {
+      viewer = new Cesium.Viewer('map', {
+        sceneMode: Cesium.SceneMode.SCENE3D,
+        scene3DOnly: true,
+        animation: false,
+        timeline: false,
+        baseLayerPicker: false,
+        imageryProvider: false,
+        terrainProvider: new Cesium.EllipsoidTerrainProvider(),
+        skyBox: false,
+        skyAtmosphere: false,
+        sun: false,
+        moon: false,
+        geocoder: false,
+        homeButton: false,
+        sceneModePicker: false,
+        navigationHelpButton: false,
+        fullscreenButton: false,
+        infoBox: false,
+        selectionIndicator: false,
+        requestRenderMode: true,
+        maximumRenderTimeChange: Infinity,
+      });
+    } catch (error) {
+      get('sceneNotice').textContent = '无法启动 WebGL 三维场景。';
+      throw error;
+    }
+    get('sceneNotice').hidden = true;
+    const scene = viewer.scene;
+    scene.backgroundColor = Cesium.Color.fromCssColorString('#10262f');
+    scene.globe.baseColor = scene.backgroundColor;
+    scene.globe.showGroundAtmosphere = false;
+    scene.globe.enableLighting = false;
+
+    const tiandituKey = 'cf128e0b51efeb7df5f1720de282678e';
+    for (const layer of ['img', 'cia']) {
+      viewer.imageryLayers.addImageryProvider(new Cesium.WebMapTileServiceImageryProvider({
+        url: `https://t{s}.tianditu.gov.cn/${layer}_w/wmts?tk=${tiandituKey}`,
+        layer,
+        style: 'default',
+        format: 'tiles',
+        tileMatrixSetID: 'w',
+        tilingScheme: new Cesium.WebMercatorTilingScheme(),
+        subdomains: '01234567',
+        minimumLevel: 1,
+        maximumLevel: 18,
+        credit: layer === 'img' ? new Cesium.Credit('天地图', true) : undefined,
+      }));
+    }
+
+    viewer.screenSpaceEventHandler.removeInputAction(Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
+    scene.canvas.setAttribute('aria-label', 'Cesium 三维航迹');
+    get('mapLabel').textContent = `天地图 · 3D 海拔 · 地面参考 ${homeGroundElevation.toFixed(2)} m`;
+
+    const localFrame = Cesium.Transforms.eastNorthUpToFixedFrame(Cesium.Cartesian3.fromDegrees(homeLon, homeLat));
+
+    function position(point) {
+      const horizontal = Cesium.Matrix4.multiplyByPoint(localFrame, new Cesium.Cartesian3(point.x, point.y, 0), new Cesium.Cartesian3());
+      const geographic = Cesium.Cartographic.fromCartesian(horizontal);
+      return Cesium.Cartesian3.fromRadians(geographic.longitude, geographic.latitude, point.z);
+    }
+
+    const plannedPositions = planned.map(position);
+    const completePositions = complete.map(position);
+    const actualPositions = samples.map(({ lon, lat, altitude }) => Cesium.Cartesian3.fromDegrees(lon, lat, altitude));
+    const bounds = Cesium.BoundingSphere.fromPoints([...completePositions, ...actualPositions]);
+
+    const timeline = get('timeline');
+    const radiusControl = get('radius');
+    const scope = get('scope');
+    let currentIndex = events[0].index;
+    let elapsed = samples[currentIndex].elapsed;
+    let playing = false;
+    let animationFrame;
+    let lastFrame;
+
+    const eventButtons = events.map(({ from, to, index }) => {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'event';
+      button.setAttribute('aria-label', `跳转到偏航开始 ${from}，恢复于 ${to}`);
+      const mark = document.createElement('i');
+      mark.className = 'dot';
+      mark.setAttribute('aria-hidden', 'true');
+      const appear = document.createElement('time');
+      appear.textContent = from;
+      const disappear = document.createElement('span');
+      disappear.textContent = `→ ${to}`;
+      button.append(mark, appear, disappear);
+      button.addEventListener('click', () => {
+        pause();
+        seek(samples[index].elapsed, index);
+      });
+      item.append(button);
+      get('events').append(item);
+      return button;
+    });
+
+    const color = (hex) => Cesium.Color.fromCssColorString(hex);
+    const planColor = color('#ff4b55');
+    const traceColor = color('#75c9ff');
+    const alertColor = color('#ff8881');
+    const dashed = (value) => new Cesium.PolylineDashMaterialProperty({ color: value, dashLength: 14 });
+
+    Cesium.Material._materialCache.addMaterial('FlowingRouteMaterial', {
+      fabric: {
+        type: 'FlowingRouteMaterial',
+        uniforms: {
+          color: Cesium.Color.fromCssColorString('#ff3d49'),
+          glowColor: Cesium.Color.fromCssColorString('#fff0f0'),
+          time: 0,
+        },
+        source: `
+          czm_material czm_getMaterial(czm_materialInput materialInput) {
+            czm_material material = czm_getDefaultMaterial(materialInput);
+            float phase = fract(materialInput.st.s * 12.0 - time * 0.8);
+            float pulse = smoothstep(0.0, 0.10, phase) * (1.0 - smoothstep(0.10, 0.28, phase));
+            material.diffuse = mix(color.rgb, glowColor.rgb, pulse);
+            material.alpha = 0.98;
+            return material;
+          }
+        `,
+      },
+      translucent: true,
+    });
+    let flowTime = 0;
+    const flowingPlanMaterial = {
+      isConstant: false,
+      definitionChanged: new Cesium.Event(),
+      getType: () => 'FlowingRouteMaterial',
+      getValue: (_time, result = {}) => {
+        result.color = Cesium.Color.fromCssColorString('#ff3d49');
+        result.glowColor = Cesium.Color.fromCssColorString('#fff0f0');
+        result.time = flowTime;
+        return result;
+      },
+      equals: (other) => other === flowingPlanMaterial,
+    };
+
+    function line(positions, width, material, parent) {
+      return viewer.entities.add({
+        parent,
+        polyline: { positions, width, material, arcType: Cesium.ArcType.NONE, clampToGround: false },
+      });
+    }
+
+    function marker(at, fill, text, parent) {
+      return viewer.entities.add({
+        parent,
+        position: at,
+        point: {
+          pixelSize: 9,
+          color: fill,
+          outlineColor: color('#10262f'),
+          outlineWidth: 2,
+          heightReference: Cesium.HeightReference.NONE,
+        },
+        label: text && {
+          text,
+          font: '12px "Microsoft YaHei", sans-serif',
+          fillColor: fill,
+          showBackground: true,
+          backgroundColor: color('#122b37').withAlpha(.9),
+          pixelOffset: new Cesium.Cartesian2(9, -9),
+          horizontalOrigin: Cesium.HorizontalOrigin.LEFT,
+          heightReference: Cesium.HeightReference.NONE,
+        },
+      });
+    }
+
+    const planLayer = viewer.entities.add({ id: 'planned-route' });
+    const connectors = viewer.entities.add({ id: 'takeoff-return', parent: planLayer });
+    line(departure.map(position), 4, flowingPlanMaterial, connectors);
+    line(arrival.map(position), 4, flowingPlanMaterial, connectors);
+    line(plannedPositions, 4, flowingPlanMaterial, planLayer);
+    plannedPositions.forEach((point, index) => {
+      const name = index === 0 ? '首航点' : index === plannedPositions.length - 1 ? '末航点' : '航点';
+      marker(point, planColor, `${name} · ${planned[index].z.toFixed(1)} m`, planLayer);
+    });
+    marker(position(home), planColor, `起降点 · ${home.z.toFixed(1)} m`, planLayer);
+
+    const actualLayer = viewer.entities.add({ id: 'actual-route' });
+    line(actualPositions, 2, color('#538bb4').withAlpha(.8), actualLayer);
+    const flownLine = line([], 3, traceColor, actualLayer);
+    const distanceLine = line([], 2, dashed(alertColor), actualLayer);
+    const samplePoints = scene.primitives.add(new Cesium.PointPrimitiveCollection());
+    const sampleColor = color('#d2f2ff');
+    const sampleOutline = color('#10262f');
+    actualPositions.forEach((position, sampleIndex) => {
+      samplePoints.add({
+        id: { sampleIndex },
+        position,
+        pixelSize: 5,
+        color: sampleColor,
+        outlineColor: sampleOutline,
+        outlineWidth: 1,
+      });
+    });
+    events.forEach((event) => marker(actualPositions[event.index], alertColor, event.from, actualLayer));
+    const aircraft = marker(actualPositions[currentIndex], traceColor, samples[currentIndex].time, actualLayer);
+    aircraft.point.pixelSize = 13;
+    aircraft.point.outlineColor = Cesium.Color.WHITE;
+    aircraft.label.pixelOffset = new Cesium.Cartesian2(12, 14);
+
+    // 以任务给出的机库所在地面海拔绘制局部高程参考网格。
+    const gridColor = color('#36505c').withAlpha(.75);
+    for (let offset = -200; offset <= 450; offset += 50) {
+      const horizontal = [{ x: -200, y: offset }, { x: 450, y: offset }];
+      const vertical = [{ x: offset, y: -200 }, { x: offset, y: 450 }];
+      for (const gridLine of [horizontal, vertical]) {
+        line(gridLine.map((point) => position({ ...point, z: homeGroundElevation })), 1, gridColor);
+      }
+    }
+
+    let buffer;
+    const bufferColor = color('#48d1a8').withAlpha(.17);
+    const vertexFormat = Cesium.PerInstanceColorAppearance.FLAT_VERTEX_FORMAT;
+
+    function bufferInstance(geometry, modelMatrix) {
+      return new Cesium.GeometryInstance({
+        geometry,
+        modelMatrix,
+        attributes: { color: Cesium.ColorGeometryInstanceAttribute.fromColor(bufferColor) },
+      });
+    }
+
+    // 圆柱覆盖每条线段，端点球覆盖线段之间的接头和起终点。
+    function segmentBuffer(a, b, radius) {
+      const vector = Cesium.Cartesian3.subtract(b, a, new Cesium.Cartesian3());
+      const length = Cesium.Cartesian3.magnitude(vector);
+      if (length < .001) return undefined;
+      const up = Cesium.Cartesian3.divideByScalar(vector, length, new Cesium.Cartesian3());
+      const helper = Math.abs(up.z) < .99 ? Cesium.Cartesian3.UNIT_Z : Cesium.Cartesian3.UNIT_X;
+      const right = Cesium.Cartesian3.normalize(Cesium.Cartesian3.cross(helper, up, new Cesium.Cartesian3()), new Cesium.Cartesian3());
+      const forward = Cesium.Cartesian3.cross(up, right, new Cesium.Cartesian3());
+      const rotation = new Cesium.Matrix3();
+      Cesium.Matrix3.setColumn(rotation, 0, right, rotation);
+      Cesium.Matrix3.setColumn(rotation, 1, forward, rotation);
+      Cesium.Matrix3.setColumn(rotation, 2, up, rotation);
+      const midpoint = Cesium.Cartesian3.midpoint(a, b, new Cesium.Cartesian3());
+      const geometry = new Cesium.CylinderGeometry({ length, topRadius: radius, bottomRadius: radius, slices: 40, vertexFormat });
+      return bufferInstance(geometry, Cesium.Matrix4.fromRotationTranslation(rotation, midpoint));
+    }
+
+    function updateBuffer() {
+      if (buffer) {
+        scene.primitives.remove(buffer);
+        buffer = undefined;
+      }
+      const radius = Number(radiusControl.value);
+      if (!radius || !get('showBuffer').checked) return;
+      const route = scope.value === 'complete' ? completePositions : plannedPositions;
+      const sphere = new Cesium.EllipsoidGeometry({
+        radii: new Cesium.Cartesian3(radius, radius, radius),
+        stackPartitions: 24,
+        slicePartitions: 32,
+        vertexFormat,
+      });
+      const instances = [];
+      for (const [index, point] of route.entries()) {
+        if (index > 0) {
+          const segment = segmentBuffer(route[index - 1], point, radius);
+          if (segment) instances.push(segment);
+        }
+        if (index === 0 || !Cesium.Cartesian3.equals(point, route[0])) {
+          instances.push(bufferInstance(sphere, Cesium.Matrix4.fromTranslation(point)));
+        }
+      }
+      buffer = scene.primitives.add(new Cesium.Primitive({
+        geometryInstances: instances,
+        appearance: new Cesium.PerInstanceColorAppearance({ flat: true, translucent: true, closed: true }),
+        asynchronous: false,
+      }));
+    }
+
+    // 以两条航线的东西、南北极值为底面四边，海拔范围取航线点的高程极值。
+    const gridPoints = [...complete, ...samples.map(({ point }) => point)];
+    const gridExtent = Object.fromEntries(['x', 'y', 'z'].map((axis) => {
+      const values = gridPoints.map((point) => point[axis]);
+      return [axis, { min: Math.min(...values), max: Math.max(...values) }];
+    }));
+    const gridGeometry = scene.primitives.add(new Cesium.PrimitiveCollection());
+    const gridLabels = viewer.entities.add({ id: 'elevation-grid-labels' });
+    const gridColorLine = color('#c9d9ff');
+    const gridColorFace = color('#779cff').withAlpha(.09);
+    const gridSummary = get('gridSummary');
+    let elevationGridBounds;
+
+    function gridWorldPoint(x, y, z) {
+      return Cesium.Matrix4.multiplyByPoint(localFrame, new Cesium.Cartesian3(x, y, z), new Cesium.Cartesian3());
+    }
+
+    const gridBottom = marker(gridWorldPoint(0, 0, 0), gridColorLine, '最低海拔', gridLabels);
+    const gridTop = marker(gridWorldPoint(0, 0, 0), gridColorLine, '最高海拔', gridLabels);
+
+    function addGridGeometry(geometry, tint, modelMatrix = localFrame) {
+      gridGeometry.add(new Cesium.Primitive({
+        modelMatrix,
+        geometryInstances: new Cesium.GeometryInstance({
+          geometry,
+          attributes: { color: Cesium.ColorGeometryInstanceAttribute.fromColor(tint) },
+        }),
+        appearance: new Cesium.PerInstanceColorAppearance({ flat: true }),
+        asynchronous: false,
+        allowPicking: false,
+      }));
+    }
+
+    function updateElevationGrid() {
+      const { x, y, z } = gridExtent;
+      const step = Number(get('gridStep').value);
+      const width = x.max - x.min;
+      const depth = y.max - y.min;
+      const height = z.max - z.min;
+      const columns = Math.ceil(width / step);
+      const rows = Math.ceil(depth / step);
+      const levels = Math.ceil(height / step);
+      const horizontalLines = (columns + rows + 2) * (levels + 1);
+      const verticalLines = (columns + 1) * (rows + 1);
+      const lineCount = horizontalLines + verticalLines;
+      if (lineCount > 400000) {
+        gridSummary.textContent = '网格线过多，请选择更大的立体格子。';
+        gridSummary.classList.add('error');
+        return;
+      }
+      const positions = new Float64Array(lineCount * 6);
+      let offset = 0;
+      const xLines = Array.from({ length: columns + 1 }, (_, index) => index === columns ? x.max : x.min + index * step);
+      const yLines = Array.from({ length: rows + 1 }, (_, index) => index === rows ? y.max : y.min + index * step);
+      // 每轴末端对齐航线边界，非整格的部分保留实际长度。
+      for (let level = 0; level <= levels; level++) {
+        const elevation = level === levels ? z.max : z.min + level * step;
+        for (const north of yLines) {
+          positions.set([x.min, north, elevation, x.max, north, elevation], offset);
+          offset += 6;
+        }
+        for (const east of xLines) {
+          positions.set([east, y.min, elevation, east, y.max, elevation], offset);
+          offset += 6;
+        }
+      }
+      for (const east of xLines) {
+        for (const north of yLines) {
+          positions.set([east, north, z.min, east, north, z.max], offset);
+          offset += 6;
+        }
+      }
+
+      gridGeometry.removeAll();
+      addGridGeometry(new Cesium.Geometry({
+        attributes: {
+          position: new Cesium.GeometryAttribute({
+            componentDatatype: Cesium.ComponentDatatype.DOUBLE,
+            componentsPerAttribute: 3,
+            values: positions,
+          }),
+        },
+        primitiveType: Cesium.PrimitiveType.LINES,
+        boundingSphere: Cesium.BoundingSphere.fromVertices(positions),
+      }), gridColorLine.withAlpha(step === 10 ? .42 : .15));
+      const center = new Cesium.Cartesian3(x.min + width / 2, y.min + depth / 2, z.min + height / 2);
+      const boxFrame = Cesium.Matrix4.multiplyByTranslation(localFrame, center, new Cesium.Matrix4());
+      const box = Cesium.BoxGeometry.fromDimensions({
+        dimensions: new Cesium.Cartesian3(width, depth, height),
+        vertexFormat: Cesium.PerInstanceColorAppearance.FLAT_VERTEX_FORMAT,
+      });
+      addGridGeometry(box, gridColorFace, boxFrame);
+      gridBottom.position = gridWorldPoint(x.max, y.min, z.min);
+      gridTop.position = gridWorldPoint(x.max, y.min, z.max);
+      gridBottom.label.text = `最低海拔 ${z.min.toFixed(2)} m`;
+      gridTop.label.text = `最高海拔 ${z.max.toFixed(2)} m`;
+      elevationGridBounds = new Cesium.BoundingSphere(
+        gridWorldPoint(center.x, center.y, center.z),
+        Math.hypot(width, depth, height) / 2,
+      );
+      gridSummary.textContent = `${columns} × ${rows} × ${levels} 格 · 每格 ${step} × ${step} × ${step} 米 · 边缘按航线范围截齐`;
+      gridSummary.classList.remove('error');
+      scene.requestRender();
+    }
+
+    function updateGridVisibility() {
+      const visible = get('showGrid').checked;
+      gridGeometry.show = visible;
+      gridLabels.show = visible;
+      scene.requestRender();
+    }
+
+    function frameBounds(sphere, topDown = false) {
+      const angle = topDown ? -90 : -33;
+      viewer.camera.viewBoundingSphere(sphere, new Cesium.HeadingPitchRange(
+        Cesium.Math.toRadians(topDown ? 0 : -32), Cesium.Math.toRadians(angle), 0,
+      ));
+      viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+      scene.requestRender();
+    }
+
+    function fitView(topDown = false) {
+      const routeBounds = new Cesium.BoundingSphere(bounds.center, bounds.radius + Number(radiusControl.value));
+      const sphere = gridGeometry.show && elevationGridBounds
+        ? Cesium.BoundingSphere.union(routeBounds, elevationGridBounds)
+        : routeBounds;
+      frameBounds(sphere, topDown);
+    }
+
+    function draw() {
+      const sample = samples[currentIndex];
+      const radius = Number(radiusControl.value);
+      const useComplete = scope.value === 'complete';
+      const nearest = nearestPoint(sample.point, useComplete ? complete : planned);
+      const deviates = nearest.distance > radius;
+      planLayer.show = get('showPlan').checked;
+      connectors.show = useComplete;
+      actualLayer.show = get('showActual').checked;
+      samplePoints.show = actualLayer.show && get('showSamples').checked;
+      distanceLine.show = planLayer.show && nearest.distance > .01;
+      distanceLine.polyline.positions = [actualPositions[currentIndex], position(nearest)];
+      distanceLine.polyline.material.color = deviates ? alertColor : color('#a1c7d5');
+      flownLine.polyline.positions = actualPositions.slice(0, currentIndex + 1);
+      aircraft.position = actualPositions[currentIndex];
+      aircraft.point.color = deviates ? alertColor : traceColor;
+      aircraft.label.show = samplePoints.show;
+      aircraft.label.text = `第 ${currentIndex + 1} 点 · ${sample.time}`;
+      scene.requestRender();
+
+      get('currentTime').textContent = sample.time;
+      get('sampleIndex').textContent = `${currentIndex + 1} / ${samples.length} 点`;
+      get('status').textContent = deviates ? '偏航' : '正常';
+      get('status').classList.toggle('alert', deviates);
+      get('distance').classList.toggle('alert', deviates);
+      setMeters(get('distance'), nearest.distance);
+      setMeters(get('altitude'), sample.altitude);
+      get('coords').textContent = `${sample.lon.toFixed(6)}° E, ${sample.lat.toFixed(6)}° N`;
+      get('radiusValue').textContent = `${radius} m`;
+      for (const [index, event] of events.entries()) {
+        eventButtons[index].setAttribute('aria-current', String(samples[event.index].elapsed <= elapsed && elapsed < seconds(event.to) - start));
+      }
+    }
+
+    let flowFrame;
+    function animatePlanFlow(now) {
+      flowTime = now * 0.001;
+      scene.requestRender();
+      flowFrame = requestAnimationFrame(animatePlanFlow);
+    }
+
+    function setMeters(element, value) {
+      const unit = document.createElement('small');
+      unit.textContent = ' m';
+      element.replaceChildren(value.toFixed(2), unit);
+    }
+
+
+    function seek(time, index) {
+      elapsed = clamp(time, 0, duration);
+      timeline.value = Math.floor(elapsed);
+      if (index === undefined) {
+        const next = samples.findIndex((sample) => sample.elapsed > elapsed);
+        index = next === -1 ? samples.length - 1 : next - 1;
+      }
+      timeline.setAttribute('aria-valuetext', samples[index].time);
+      if (currentIndex === index) return;
+      currentIndex = index;
+      draw();
+    }
+
+    function frame(now) {
+      if (lastFrame !== undefined) seek(elapsed + (now - lastFrame) / 1000 * Number(get('speed').value));
+      if (elapsed >= duration) {
+        pause();
+        return;
+      }
+      lastFrame = now;
+      animationFrame = requestAnimationFrame(frame);
+    }
+
+    function pause() {
+      playing = false;
+      lastFrame = undefined;
+      cancelAnimationFrame(animationFrame);
+      get('play').textContent = '播放';
+    }
+
+    get('zoomIn').addEventListener('click', () => {
+      viewer.camera.zoomIn(Math.max(10, Cesium.Cartesian3.distance(viewer.camera.positionWC, bounds.center) * .18));
+      scene.requestRender();
+    });
+    get('zoomOut').addEventListener('click', () => {
+      viewer.camera.zoomOut(Cesium.Cartesian3.distance(viewer.camera.positionWC, bounds.center) * .22);
+      scene.requestRender();
+    });
+    get('fit').addEventListener('click', () => fitView());
+    get('topView').addEventListener('click', () => fitView(true));
+
+    get('play').addEventListener('click', () => {
+      if (playing) {
+        pause();
+        return;
+      }
+      if (elapsed >= duration) seek(0);
+      playing = true;
+      get('play').textContent = '暂停';
+      animationFrame = requestAnimationFrame(frame);
+    });
+    get('restart').addEventListener('click', () => { pause(); seek(0); });
+    timeline.addEventListener('input', () => { pause(); seek(Number(timeline.value)); });
+    viewer.screenSpaceEventHandler.setInputAction(({ position }) => {
+      if (!samplePoints.show) return;
+      const hit = scene.drillPick(position, 8, 7, 7).find(({ id }) => Number.isInteger(id?.sampleIndex));
+      if (!hit) return;
+      const { sampleIndex } = hit.id;
+      pause();
+      seek(samples[sampleIndex].elapsed, sampleIndex);
+    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+    for (const [id, event] of [['radius', 'input'], ['scope', 'change'], ['showBuffer', 'change']]) {
+      get(id).addEventListener(event, () => {
+        updateBuffer();
+        draw();
+      });
+    }
+    get('gridStep').addEventListener('change', updateElevationGrid);
+    get('showGrid').addEventListener('change', updateGridVisibility);
+    get('focusGrid').addEventListener('click', () => {
+      get('showGrid').checked = true;
+      updateGridVisibility();
+      frameBounds(elevationGridBounds);
+    });
+    for (const id of ['showPlan', 'showActual', 'showSamples']) get(id).addEventListener('change', draw);
+
+    get('startTime').textContent = samples[0].time;
+    get('endTime').textContent = samples.at(-1).time;
+    timeline.max = duration;
+    seek(elapsed);
+    updateBuffer();
+    get('gridMin').value = gridExtent.z.min.toFixed(2);
+    get('gridMax').value = gridExtent.z.max.toFixed(2);
+    updateElevationGrid();
+    updateGridVisibility();
+    draw();
+    fitView();
+    flowFrame = requestAnimationFrame(animatePlanFlow);
+  </script>
+</body>
+</html>
