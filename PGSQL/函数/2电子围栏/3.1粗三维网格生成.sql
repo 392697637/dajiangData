@@ -107,7 +107,7 @@ DECLARE
     v_idx_prefix TEXT;                     -- 动态索引名前缀，避免项目ID过长导致索引名截断冲突
     v_cnt BIGINT := 0;                     -- 插入网格点的总行数
     v_estimated_count BIGINT := 0;         -- 按外接矩形预估的最大网格点数量
-    v_max_grid_count BIGINT := 30000000;   -- 单次生成上限，防止误操作生成超大表
+    v_max_grid_count BIGINT := 90000000;   -- 单次生成上限，防止误操作生成超大表
     v_table_regclass REGCLASS;             -- 已存在的目标表对象，存在才删除
     v_lon_max_idx INT;                     -- 经度方向最大网格索引
     v_lat_max_idx INT;                     -- 纬度方向最大网格索引
@@ -124,8 +124,12 @@ DECLARE
     v_max_lat DOUBLE PRECISION;            -- 从GeoJSON解析出的最大纬度
     v_log_sql text;                 -- 当前函数调用SQL，用于错误日志
 BEGIN
+    p_min_alt := 0;
     v_log_sql := format('SELECT * FROM public.gis_generate_3d_grid(%L, %L, %s, %s, %s);',
         p_project_id, p_geojson, COALESCE(p_min_alt::text, 'NULL'), COALESCE(p_max_alt::text, 'NULL'), COALESCE(p_resolution::text, 'NULL'));
+
+    INSERT INTO public.gis_error_log(code, msg, sqlstring)
+    VALUES (600, 'gis_generate_3d_grid', v_log_sql);
 
     -- 初始化返回参数，默认成功状态
     code := 200;
