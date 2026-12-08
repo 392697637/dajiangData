@@ -3,16 +3,18 @@
 from math import cos, isfinite, radians
 
 
-# 将西、南、东、北四条边界切成连续矩形，逐个生成天地图搜索参数。
+# 根据目标边长将查询范围的外接矩形均分成连续网格，返回总数和边界迭代器。
 def generate_grid_rectangles(west, south, east, north, grid_size_m):
     if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
         raise ValueError("矩形范围须满足西经度小于东经度、南纬度小于北纬度，且经纬度有效")
     if not isfinite(grid_size_m) or grid_size_m <= 0:
         raise ValueError("网格边长须为大于 0 的有限值")
 
-    # 相邻矩形复用同一个角点，确保向接口传入的网格连续。
+    # 纬度每度约 111 公里。经度距离按矩形中间纬度的余弦修正。
+    # 行列数分别按距离除以目标边长取整数再加 1，使对应方向的估算边长小于目标值。
     rows = int((north - south) * 111_000 / grid_size_m) + 1
     columns = int((east - west) * 111_000 * cos(radians((south + north) / 2)) / grid_size_m) + 1
+    # 相邻网格共用经纬度边界，最外侧使用原矩形边界。
     latitudes = [north - (north - south) * index / rows for index in range(rows)] + [south]
     longitudes = [west + (east - west) * index / columns for index in range(columns)] + [east]
     grids = (

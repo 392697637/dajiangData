@@ -12,7 +12,7 @@ if not (ROOT_DIR / "pyproject.toml").is_file():
     ROOT_DIR = Path.cwd()
 
 LOG_DIR = ROOT_DIR / "logs"
-OUTPUT_DIR = ROOT_DIR / "output"
+OUTPUT_DIR = ROOT_DIR / "data" / "output"
 # 读取本项目的 .env，关闭变量插值以保留密码和 API Key 中的 ${...} 字样。
 _local_settings = dotenv_values(ROOT_DIR / ".env", encoding="utf-8-sig", interpolate=False)
 
@@ -25,6 +25,7 @@ def _setting(name: str, default: str = "") -> str:
 DEFAULT_LAT = 34.72
 DEFAULT_LNG = 113.62
 DEFAULT_RADIUS_M = 5000
+# 区县默认目标网格边长为 2 公里。命令行可用 --grid-size-km 或 --grid-size 覆盖。
 DEFAULT_DISTRICT_GRID_SIZE_KM = 2
 DEFAULT_GRID_SIZE_M = 100_000
 # 未通过命令行传入项目 ID 时使用的默认项目，与历史查询 SQL 示例保持一致，可在 .env 中覆盖。

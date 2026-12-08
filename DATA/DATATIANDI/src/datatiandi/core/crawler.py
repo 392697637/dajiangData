@@ -10,10 +10,10 @@ import time
 from ..config import DEFAULT_GRID_SIZE_M, DEFAULT_LAT, DEFAULT_LNG, DEFAULT_RADIUS_M
 from .base import BaseCrawler
 from .geo import bounds_to_map_bound, bounds_to_tianditu_polygon, generate_grid_rectangles
-from .region_cache import reuse_district
 from .regions import find_region
 
 
+# 天地图搜索允许的最大分页起始位置。默认每页 100 条，满页时可从 0、100、200、300 各取一页。
 MAX_START = 300
 
 
@@ -88,7 +88,7 @@ class TiandituPOICrawler(BaseCrawler):
             raise ValueError("天地图接口返回了无效的 POI 列表")
         return pois
 
-    # 按实际返回条数推进偏移，达到服务允许的偏移上限时提示截断。
+    # 按实际返回条数推进偏移。超过起始位置限制且结果可能未取完时，记录截断提示。
     def _fetch_pois_paged(self, criteria):
         results = []
         start = 0
@@ -184,6 +184,7 @@ class TiandituPOICrawler(BaseCrawler):
     # 按行政区边界采集并筛选所选区划的结果。
     def crawl_region(self, region_name, grid_size_m=None, keywords=None, output_file=None):
         region = self._get_region(region_name)
+        # 显式传入的米数优先。行政区配置中的默认值以公里为单位。
         if grid_size_m is None:
             grid_size_m = region.get("grid_size_km", DEFAULT_GRID_SIZE_M / 1000) * 1000
         terms = keywords or self.default_keyword
@@ -191,40 +192,26 @@ class TiandituPOICrawler(BaseCrawler):
             terms = sorted(set(terms))
             if len(terms) == 1:
                 terms = terms[0]
-        query = {
-            "mode": "region", "region_code": region.get("code"), "keywords": terms,
-            "grid_size_m": float(grid_size_m), "types": sorted(set(self.data_types.split(","))) if self.data_types else [],
+        self._check_api_key()
+        total_grids, pois = self._fetch_grids(
+            region["lng_min"], region["lat_min"], region["lng_max"], region["lat_max"], grid_size_m, keywords,
+        )
+        region_code = region.get("code")
+        metadata = {
+            "mode": "region", "region_code": region_code, "region": region["name"], "keywords": terms,
+            "grid_size_m": float(grid_size_m), "total_grids": total_grids,
+            "success_grids": total_grids, "fail_grids": 0, "total_before_dedup": len(pois),
         }
-
-        # 完成所有网格后返回区划内的结果，接口报错时由调用方终止输出。
-        def fetch():
-            self._check_api_key()
-            total_grids, pois = self._fetch_grids(
-                region["lng_min"], region["lat_min"], region["lng_max"], region["lat_max"], grid_size_m, keywords,
-            )
-            metadata = {
-                **query, "region": region["name"], "total_grids": total_grids,
-                "success_grids": total_grids, "fail_grids": 0, "total_before_dedup": len(pois),
-            }
-            return [poi for poi in pois if self._matches_region(poi, region)], metadata
-
-        table_name = None
-        stored = False
-        if region.get("level") == "district" and query["region_code"]:
-            if self.project_id:
-                table_name = self.db_table
-            else:
-                suffix = "" if terms == self.default_keyword else "_keywords"
-                table_name = f"{self.db_table}_{query['region_code']}{suffix}" if self.db_table else None
-            pois, metadata, stored = reuse_district(
-                self, table_name, query, fetch, database_output=self.save_to_db and output_file is None,
-            )
-        else:
-            pois, metadata = fetch()
-        return self._build_result(pois, output_file, metadata, table_name=table_name, stored=stored)
+        table_name = self.db_table
+        if table_name and not self.project_id and region.get("level") == "district" and region_code:
+            suffix = "" if terms == self.default_keyword else "_keywords"
+            table_name = f"{table_name}_{region_code}{suffix}"
+        matched = [poi for poi in pois if self._matches_region(poi, region)]
+        return self._build_result(matched, output_file, metadata, table_name=table_name)
 
     # 去重并按选定分类过滤，随后入库或导出点 GeoJSON。
-    def _build_result(self, pois, output_file, metadata, *, table_name=None, stored=False):
+    def _build_result(self, pois, output_file, metadata, *, table_name=None):
+        database_output = self.save_to_db and output_file is None
         types = set(self.data_types.split(",")) if self.data_types else set()
         unique = []
         seen = set()
@@ -232,22 +219,19 @@ class TiandituPOICrawler(BaseCrawler):
             code = str(poi.get("typeCode") or poi.get("typecode") or "")
             if types and code not in types:
                 continue
-            poi_id = poi.get("hotPointID") or poi.get("id")
-            if poi_id in seen:
-                continue
-            if poi_id:
-                seen.add(poi_id)
+            key = poi.get("name") if database_output else poi.get("hotPointID") or poi.get("id")
+            if key:
+                if key in seen:
+                    continue
+                seen.add(key)
             unique.append(poi)
 
         metadata = {**metadata, "types": sorted(types), "keywords": metadata["keywords"] or self.default_keyword}
         result = {"status": "success", "count": len(unique), "data": unique, "metadata": metadata}
-        if self.save_to_db and output_file is None:
+        if database_output:
             target = table_name or self.db_table
-            saved = len(unique)
-            if not stored:
-                table_options = {"table_name": table_name} if table_name else {}
-                saved = self._save_pois_to_db(unique, "tianditu", metadata, **table_options)
-                print(f"获取 {len(unique)} 条天地图 POI，入库 {saved} 条，表名 {target}")
+            saved = self._save_pois_to_db(unique, "tianditu", metadata, table_name=target)
+            print(f"获取 {len(unique)} 条天地图 POI，新增 {saved} 条，表名 {target}")
             result.update(db_table=target, db_count=saved)
             return result
 

@@ -123,14 +123,14 @@ def build_parser():
         help="项目 ID，用于生成 gis_poi_td_<项目ID>，未传入时使用配置中的 TIANDI_PROJECT_ID",
     )
     output = parser.add_mutually_exclusive_group()
-    output.add_argument("--export", choices=("db", "geojson"), help="输出方式，POI 数据默认入库")
+    output.add_argument("--export", choices=("db", "geojson"), help="输出方式，POI 数据默认写入 PostgreSQL")
     output.add_argument(
         "--save-poi-to-db", "--save-to-db", dest="export", action="store_const", const="db",
         help="将 POI 数据或分类清单入库",
     )
     parser.add_argument(
         "--output-geojson", nargs="?", const="", metavar="FILE",
-        help="保存为 GeoJSON，省略文件名时在 output 目录自动命名",
+        help="保存为 GeoJSON，省略文件名时在 data/output 目录自动命名",
     )
     return parser
 
@@ -154,6 +154,7 @@ def _query_options(parser, args):
         west, south, east, north = bounds
         if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
             parser.error("矩形范围的经纬度无效，顺序为西、南、东、北")
+    # 显式设置统一换算成米。省略参数时由采集范围决定默认边长。
     grid_size_m = args.grid_size if args.grid_size_km is None else args.grid_size_km * 1000
     if grid_size_m is not None and (point or not isfinite(grid_size_m) or grid_size_m <= 0):
         parser.error("网格边长用于行政区或矩形查询，须为大于 0 的有限值")
