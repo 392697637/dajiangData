@@ -79,7 +79,8 @@
 --   B、航线GeoJSON不能为空，geometry必须为LineString或MultiLineString；任一航点Z值缺失或无效时，整条航线统一使用p_route_height。
 --   C、p_only_enabled默认true，只校验use_enabled=true的空域；false时不限制启用状态。
 --   D、所有航点必须落在空域区块final_geom范围内，且整条航线的线段必须落在空域区块并集范围内；任一航点或任一线段超出时ischeck=false，归类为201（或203）。
---   E、航点高度不能超过覆盖该航点的区块airspace_height最小值；覆盖区块的高度均为NULL时按0米上限处理，等于上限可通过。
+--   E、航线Z为海拔、区块airspace_height为相对地表高度；航点高度不能超过该点地面海拔(DEM)+airspace_height换算出的海拔限高最小值；
+--      覆盖区块的高度均为NULL或DEM未命中时按0米上限处理，等于海拔限高可通过。
 --   F、范围和高度全部通过时ischeck=true；否则ischeck=false，调用方应阻断提交。
 --   返回：
 --   code       状态码：200=执行成功（含无可校验空域的业务不通过） 400=参数错误 500=执行异常
@@ -689,6 +690,9 @@ DECLARE
     v_plan_issue_types text[];
     -- 航点Z全部可用时取整条航线的最大Z；任一点不可用时改用整条航线的备用高度。
     v_check_height numeric;
+    -- 航线位置最高地面海拔(DEM)：计划时间段height是相对地表高度，需加上航线位置地面海拔换算成海拔限高再与航线海拔比较；
+    -- 取航点最高地面海拔作为保守值，换算出的海拔限高最低，避免把本应不通过的任务误判通过。
+    v_max_ground_elev numeric;
     v_check_type text;
     v_msg text;
 BEGIN
@@ -856,6 +860,39 @@ BEGIN
         v_check_height := p_route_height::numeric;
     END;
 
+    -- 三.三、批量取航线所有航点位置的地面海拔(DEM)，取最高值作为航线位置地面海拔基准。
+    -- 把全部航点聚合成MultiPoint一次调用批量DEM函数（内部批量取瓦片、逐点内存取值），避免逐航点单点查询；
+    -- 计划时间段height与区块airspace_height均为相对地表高度，后续需用此地面海拔换算成海拔限高再与航线海拔v_check_height比较。
+    BEGIN
+        -- 先把航线所有航点展开为二维点，再聚合成MultiPoint一次批量取DEM。
+        WITH route_pts AS (
+            SELECT row_number() OVER () AS point_no,
+                   ST_SetSRID(ST_Force2D((dp).geom), 4326) AS geom_2d
+            FROM ST_DumpPoints(ST_SetSRID(public.gis_geojson_to_geom(p_route_geojson), 4326)) AS dp
+        ),
+        batch_dem AS (
+            -- 全部航点聚合成一个MultiPoint，只调用一次批量DEM函数，内部批量取瓦片、逐点内存取值。
+            SELECT (public.gis_dem_elevation_point(bp.mp)).geom AS batch_geom
+            FROM (
+                SELECT ST_Collect(geom_2d ORDER BY point_no) AS mp
+                FROM route_pts
+            ) bp
+        ),
+        dem_pts AS (
+            -- 批量结果按path[1]顺序拆回每个航点，取最高地面海拔。
+            SELECT ST_Z((dp2).geom) AS ground_elev
+            FROM batch_dem bd
+            CROSS JOIN LATERAL ST_DumpPoints(bd.batch_geom) AS dp2
+        )
+        SELECT max(ground_elev)
+        INTO v_max_ground_elev
+        FROM dem_pts;
+    EXCEPTION WHEN OTHERS THEN
+        v_max_ground_elev := NULL;
+    END;
+    -- DEM未命中时按0米地面海拔兜底，即计划限高按原值换算（等同相对地表限高直接与航线海拔比较的保守情形）。
+    v_max_ground_elev := COALESCE(v_max_ground_elev, 0);
+
     -- 四、空间命中区块查询。这里保留区块ID数组，供后续用空计划和时间段校验使用。
     SELECT *
     INTO v_route_check
@@ -942,7 +979,8 @@ BEGIN
             bdp.time_plan,
             seg.start_time AS plan_start_time,
             seg.end_time AS plan_end_time,
-            COALESCE(seg.raw_height, bdp.airspace_height)::numeric AS plan_height,
+            -- 计划height与airspace_height均为相对地表高度，加上航线位置最高地面海拔换算成海拔限高，再与航线海拔v_check_height比较。
+            (COALESCE(seg.raw_height, bdp.airspace_height) + v_max_ground_elev)::numeric AS plan_height,
             (bdp.use_date + seg.start_time) AS plan_start_ts,
             CASE
                 WHEN seg.end_time <= seg.start_time
@@ -1036,22 +1074,23 @@ BEGIN
         UNION ALL
 
         -- 任务时间段已落入计划时间段，但所有包含它的计划时间段height上限均低于航线校验高度。
+        -- 文案中海拔限高和航线海拔均四舍五入到4位小数，避免浮点尾数（如214.31459999999998）直接暴露给调用方。
         SELECT DISTINCT
             bdp.block_id,
             bdp.block_name,
-            format('%s任务时间段%s-%s已落入计划时间段，但包含它的计划时间段高度上限最高%s米，低于航线校验高度%s米；请降低航线高度，或调整该区块用空计划时间段的高度上限',
+            format('%s任务时间段%s-%s已落入计划时间段，但包含它的计划时间段海拔限高最高%s米，低于航线校验海拔%s米；请降低航线高度，或调整该区块用空计划时间段的高度上限',
                 to_char(bdp.use_date, 'YYYY-MM-DD'),
                 to_char(ts.start_time, 'HH24:MI:SS'),
                 to_char(ts.end_time, 'HH24:MI:SS'),
-                (SELECT max(ps.plan_height)
+                ROUND((SELECT max(ps.plan_height)
                  FROM plan_segments ps
                  WHERE ps.block_id = bdp.block_id
                    AND ps.use_date = bdp.use_date
                    AND ps.plan_start_ts IS NOT NULL
                    AND ps.plan_end_ts IS NOT NULL
                    AND ts.start_ts >= ps.plan_start_ts
-                   AND ts.end_ts <= ps.plan_end_ts),
-                v_check_height) AS reason, '任务高度超出计划高度'::text AS issue_type
+                   AND ts.end_ts <= ps.plan_end_ts)::numeric, 4),
+                ROUND(v_check_height::numeric, 4)) AS reason, '任务高度超出计划高度'::text AS issue_type
         FROM block_day_plan bdp
         CROSS JOIN task_segments ts
         WHERE bdp.plan_status = true
@@ -1478,23 +1517,48 @@ BEGIN
             ST_Z((dp).geom) AS point_height
         FROM ST_DumpPoints(v_route) AS dp
     ),
+    route_points_dem AS MATERIALIZED (
+        -- 航线Z为海拔、区块airspace_height为相对地表高度，需把区块限高换算成海拔限高再比较。
+        -- 先在子查询里用ST_Collect把全部航点聚合成一个MultiPoint，只调用一次批量DEM函数（内部批量取瓦片、逐点内存取值），
+        -- 避免逐航点单点查询造成N次raster扫描；再按point_no顺序把批量结果拆回每个航点。
+        -- 批量结果按原顺序拆回每个航点，DEM未命中时地面海拔按NULL，后续COALESCE兜底为0米（即按区块原值换算）。
+        SELECT
+            rp.point_no,
+            rp.geom_2d,
+            rp.point_height,
+            ST_Z((dp).geom) AS ground_elev
+        FROM route_points rp
+        CROSS JOIN LATERAL (
+            SELECT (public.gis_dem_elevation_point(bg)).geom AS batch_geom
+            FROM (
+                SELECT ST_Collect(geom_2d ORDER BY point_no) AS bg
+                FROM route_points
+            ) all_pts
+        ) b
+        CROSS JOIN LATERAL ST_DumpPoints(b.batch_geom) AS dp
+        WHERE (dp).path[1] = rp.point_no
+    ),
     point_block_hits AS MATERIALIZED (
         -- LEFT JOIN保留未覆盖航点；先用包围盒缩小范围，再用ST_Covers精确判断且包含边界。
         SELECT
-            rp.point_no,
-            rp.point_height,
+            rpd.point_no,
+            rpd.point_height,
             b.id AS block_id,
-            b.airspace_height
-        FROM route_points rp
+            b.airspace_height,
+            -- 海拔限高 = 航点位置地面海拔(DEM) + 区块相对地表限高；仅对被区块覆盖的航点计算，未覆盖航点后续按范围问题处理。
+            CASE WHEN b.id IS NOT NULL
+                 THEN b.airspace_height + COALESCE(rpd.ground_elev, 0)
+            END AS msl_limit
+        FROM route_points_dem rpd
         LEFT JOIN public.bo_airspace_block b
             ON b.del_flag = false
            AND b.final_geom IS NOT NULL
            AND b.project_id = btrim(p_project_id)
            AND (p_only_enabled = false OR b.use_enabled = true)
-           AND b.final_geom && rp.geom_2d
+           AND b.final_geom && rpd.geom_2d
            AND ST_Covers(
                ST_SetSRID(ST_MakeValid(ST_Force2D(b.final_geom)), 4326),
-               rp.geom_2d
+               rpd.geom_2d
            )
     ),
     point_stats AS (
@@ -1505,20 +1569,24 @@ BEGIN
             point_height,
             -- 同一航点被多个区块覆盖时，按其中最低的高度上限校验。
             min(airspace_height)::numeric AS min_airspace_height,
+            -- 同一航点被多个区块覆盖时，取最低的海拔限高（已含DEM地面海拔），按最严的海拔上限校验。
+            min(msl_limit)::numeric AS min_msl_limit,
             count(DISTINCT block_id)::bigint AS block_count
         FROM point_block_hits
         GROUP BY point_no, point_height
     )
     SELECT
         count(*) FILTER (WHERE block_count = 0)::bigint,
+        -- 航线Z为海拔、区块限高已换算成海拔限高，超高判断统一按海拔基准比较；等于海拔限高不超限。
         count(*) FILTER (
-            WHERE block_count > 0 AND point_height > COALESCE(min_airspace_height, 0)
+            WHERE block_count > 0 AND point_height > COALESCE(min_msl_limit, 0)
         )::bigint,
         count(*)::bigint,
         (SELECT count(DISTINCT block_id)::bigint FROM point_block_hits),
-        string_agg(DISTINCT format('航点高度%s米超过对应空域高度%s米上限',
-            point_height, COALESCE(min_airspace_height, 0)), '；') FILTER (
-            WHERE block_count > 0 AND point_height > COALESCE(min_airspace_height, 0))
+        -- 文案中的航点海拔和海拔限高四舍五入到4位小数，避免浮点尾数（如211.31459999999998）直接暴露给调用方。
+        string_agg(DISTINCT format('航点海拔高度%s米超过对应空域海拔限高%s米',
+            ROUND(point_height::numeric, 4), ROUND(COALESCE(min_msl_limit, 0)::numeric, 4)), '；') FILTER (
+            WHERE block_count > 0 AND point_height > COALESCE(min_msl_limit, 0))
     INTO
         v_outside_count,
         v_point_height_over_count,
