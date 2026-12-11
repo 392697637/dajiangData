@@ -29,13 +29,21 @@
 
 **实现效果**：
 
-| 环节 | 效果 |
-| --- | --- |
-| 数据入库 | 按"项目块-期次"把 `dsm.tif` 切成栅格表，一块一期一表，可追溯、可回滚 |
-| 障碍识别 | DSM 低于 `飞行净空` 的体素被打上 `block_mask & 4`，与电子围栏（`&1`）、建筑（`&2`）叠加 |
-| 路径规划 | `gis_astar_3d_flight_plan*` 在标记后的三维网格上搜索，自动绕开建筑、围栏和地形凸起 |
-| 前端展示 | Cesium 按 `block_mask` 位着色：围栏、建筑、DSM 障碍、飞行路线分层渲染 |
-| 定期更新 | 每季度重飞后只需导入新一期 DSM、切换 `tilt_block.active_table`、重跑一次 `gis_mark_dsm_obstacle`，网格和路径即自动刷新 |
+1. **数据入库**
+   - 环节：数据入库
+   - 效果：按"项目块-期次"把 `dsm.tif` 切成栅格表，一块一期一表，可追溯、可回滚
+2. **障碍识别**
+   - 环节：障碍识别
+   - 效果：DSM 低于 `飞行净空` 的体素被打上 `block_mask & 4`，与电子围栏（`&1`）、建筑（`&2`）叠加
+3. **路径规划**
+   - 环节：路径规划
+   - 效果：`gis_astar_3d_flight_plan*` 在标记后的三维网格上搜索，自动绕开建筑、围栏和地形凸起
+4. **前端展示**
+   - 环节：前端展示
+   - 效果：Cesium 按 `block_mask` 位着色：围栏、建筑、DSM 障碍、飞行路线分层渲染
+5. **定期更新**
+   - 环节：定期更新
+   - 效果：每季度重飞后只需导入新一期 DSM、切换 `tilt_block.active_table`、重跑一次 `gis_mark_dsm_obstacle`，网格和路径即自动刷新
 
 **最终交付物**：一张可直接给 Cesium 渲染的三维障碍网格 + 一条避开所有障碍的飞行航线 JSON。
 
@@ -45,13 +53,26 @@ WebODM 下载和成果归档见 [WebODM操作.md](./WebODM操作.md) 第 6 节�
 
 开始 PG 操作前需要准备：
 
-| 数据 | 要求 | 用途 |
-| --- | --- | --- |
-| `dsm.tif` | **必须** | 按"项目块-期次"导入 Raster，生成障碍网格；一块一期一表 |
-| `dtm.tif` | **可省** | **复用现有 `public.gis_dem_henan`**（全省地面高程），不单独导入；建筑相对高度 = DSM − DEM |
-| 点云 `.las` 或 `.laz` | 建议 | 核验高程和补查细小障碍，不入 PG |
-| WebODM 任务参数和质量报告 | **必须留档** | 记录成果版本和质量检查结果 |
-| 规划坐标系和垂直基准 | **必须确认** | 统一 Raster、网格、路径和 Cesium 高程 |
+1. **`dsm.tif`**
+   - 数据：`dsm.tif`
+   - 要求：**必须**
+   - 用途：按"项目块-期次"导入 Raster，生成障碍网格；一块一期一表
+2. **`dtm.tif`**
+   - 数据：`dtm.tif`
+   - 要求：**可省**
+   - 用途：**复用现有 `public.gis_dem_henan`**（全省地面高程），不单独导入；建筑相对高度 = DSM − DEM
+3. **点云文件**
+   - 数据：`.las` 或 `.laz`
+   - 要求：建议
+   - 用途：核验高程和补查细小障碍，不入 PG
+4. **WebODM 任务参数和质量报告**
+   - 数据：WebODM 任务参数和质量报告
+   - 要求：**必须留档**
+   - 用途：记录成果版本和质量检查结果
+5. **规划坐标系和垂直基准**
+   - 数据：规划坐标系和垂直基准
+   - 要求：**必须确认**
+   - 用途：统一 Raster、网格、路径和 Cesium 高程
 
 3D Tiles 文件只由前后端使用，发布方式见 [前后端操作.md](./前后端操作.md) 第 3 节。PG 计算的核心输入是 `dsm.tif`，点云和报告用于检查与追溯。
 
@@ -67,13 +88,21 @@ gis_astar_3d_flight_plan_build()
 
 已落地的表和规则：
 
-| 现有对象 | 说明 |
-| --- | --- |
-| `public.gis_dem_henan` | 全省 DTM/地面高程栅格（EPSG:4326） |
-| `public.bo_electric_fence` | 电子围栏面 |
-| `public.bo_ground_ele` | 地面高程标注 |
-| `gis_grid_nodes_<project_id>` | 项目级三维网格节点表（UNLOGGED，`block_mask`：`&1` 电子围栏、`&2` 建筑、`&4` DSM 障碍） |
-| `gis_dem_elevation_base(geom, dem_table)` | DEM 高程统一入口，第二参数可传任意栅格表名 |
+1. **`public.gis_dem_henan`**
+   - 现有对象：`public.gis_dem_henan`
+   - 说明：全省 DTM/地面高程栅格（EPSG:4326）
+2. **`public.bo_electric_fence`**
+   - 现有对象：`public.bo_electric_fence`
+   - 说明：电子围栏面
+3. **`public.bo_ground_ele`**
+   - 现有对象：`public.bo_ground_ele`
+   - 说明：地面高程标注
+4. **`gis_grid_nodes_<project_id>`**
+   - 现有对象：`gis_grid_nodes_<project_id>`
+   - 说明：项目级三维网格节点表（UNLOGGED，`block_mask`：`&1` 电子围栏、`&2` 建筑、`&4` DSM 障碍）
+5. **`gis_dem_elevation_base(geom, dem_table)`**
+   - 现有对象：`gis_dem_elevation_base(geom, dem_table)`
+   - 说明：DEM 高程统一入口，第二参数可传任意栅格表名
 
 本次倾斜摄影只需新增：**每块每期一张 DSM 栅格表** 和 **DSM 写入 `block_mask & 4` 的小函数**。其余路径规划、电子围栏、建筑打标函数全部沿用。
 
@@ -86,13 +115,21 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 CREATE EXTENSION IF NOT EXISTS postgis_raster;
 ~~~
 
-| 项 | 现有值 |
-| --- | --- |
-| 数据库 | `ktd_lx_2026gis` |
-| 主机 | `192.168.110.6:5432` |
-| 用户 | `zhuoyi` |
-| 默认 SRID | **EPSG:4326**（与电子围栏、DEM 一致，不再使用 32649） |
-| 垂直基准 | 必须在项目字典里注明（正高 / 相对高 / 椭球高） |
+1. **数据库**
+   - 项：数据库
+   - 现有值：`ktd_lx_2026gis`
+2. **主机**
+   - 项：主机
+   - 现有值：`192.168.110.6:5432`
+3. **用户**
+   - 项：用户
+   - 现有值：`zhuoyi`
+4. **默认 SRID**
+   - 项：默认 SRID
+   - 现有值：**EPSG:4326**（与电子围栏、DEM 一致，不再使用 32649）
+5. **垂直基准**
+   - 项：垂直基准
+   - 现有值：必须在项目字典里注明（正高 / 相对高 / 椭球高）
 
 ## 5. 分块 + 期次命名规则
 
@@ -102,19 +139,30 @@ CREATE EXTENSION IF NOT EXISTS postgis_raster;
 gis_dsm_<project>_<block>_<period>
 ~~~
 
-| 要素 | 示例 | 说明 |
-| --- | --- | --- |
-| `<project>` | `lc`（聊城） | 项目缩写，小写英文 |
-| `<block>` | `b01` | 项目内的块编号，一次航飞可能只覆盖 `b01`、`b02` 中的一块 |
-| `<period>` | `202612` | 航飞期次，年月，用于定期更新 |
+1. **`<project>`**
+   - 要素：`<project>`
+   - 示例：`lc`（聊城）
+   - 说明：项目缩写，小写英文
+2. **`<block>`**
+   - 要素：`<block>`
+   - 示例：`b01`
+   - 说明：项目内的块编号，一次航飞可能只覆盖 `b01`、`b02` 中的一块
+3. **`<period>`**
+   - 要素：`<period>`
+   - 示例：`202612`
+   - 说明：航飞期次，年月，用于定期更新
 
 示例表名：
 
-| 表名 | 含义 |
-| --- | --- |
-| `public.gis_dsm_lc_b01_202612` | 聊城 b01 块，2026 年 12 月这期 DSM |
-| `public.gis_dsm_lc_b01_202703` | 同一 b01 块，2027 年 3 月重飞的一期 |
-| `public.gis_dsm_lc_b02_202612` | 相邻 b02 块，同一期次 |
+1. **`public.gis_dsm_lc_b01_202612`**
+   - 表名：`public.gis_dsm_lc_b01_202612`
+   - 含义：聊城 b01 块，2026 年 12 月这期 DSM
+2. **`public.gis_dsm_lc_b01_202703`**
+   - 表名：`public.gis_dsm_lc_b01_202703`
+   - 含义：同一 b01 块，2027 年 3 月重飞的一期
+3. **`public.gis_dsm_lc_b02_202612`**
+   - 表名：`public.gis_dsm_lc_b02_202612`
+   - 含义：相邻 b02 块，同一期次
 
 **块的外廓**（footprint）用一张配置表登记，用来在新一期导入后判断要不要重刷网格：
 
@@ -199,12 +247,22 @@ WHERE project_code = 'lc'
 
 阻塞位约定：
 
-| 位 | 含义 | 由谁写入 |
-| --- | --- | --- |
-| `block_mask & 1` | 电子围栏 | `3.2电子围栏打标记.sql` |
-| `block_mask & 2` | 建筑 | `4.2建筑标记.sql` 的 `gis_mark_buildings` |
-| `block_mask & 4` | **DSM 障碍（本期新增）** | 本节新增的 `gis_mark_dsm_obstacle` |
-| `block_mask & 8` | 临时/人工标记 | 预留 |
+1. **`block_mask & 1`**
+   - 位：`block_mask & 1`
+   - 含义：电子围栏
+   - 由谁写入：`3.2电子围栏打标记.sql`
+2. **`block_mask & 2`**
+   - 位：`block_mask & 2`
+   - 含义：建筑
+   - 由谁写入：`4.2建筑标记.sql` 的 `gis_mark_buildings`
+3. **`block_mask & 4`**
+   - 位：`block_mask & 4`
+   - 含义：**DSM 障碍（本期新增）**
+   - 由谁写入：本节新增的 `gis_mark_dsm_obstacle`
+4. **`block_mask & 8`**
+   - 位：`block_mask & 8`
+   - 含义：临时/人工标记
+   - 由谁写入：预留
 
 新增一个最小函数，按"块 + clearance"把 DSM 命中的体素写到 `block_mask & 4`：
 
