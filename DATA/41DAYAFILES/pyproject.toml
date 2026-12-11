@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dayafiles"
+version = "0.1.0"
+description = "List files and virtual folders below a public MinIO/S3 prefix"
+readme = "README.md"
+requires-python = ">=3.10"
+
+[project.scripts]
+dayafiles = "dayafiles.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

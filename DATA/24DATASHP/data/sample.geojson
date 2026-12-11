@@ -1,0 +1,9 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type":"Feature","geometry":{"type":"Point","coordinates":[113.4768,34.8173]},"properties":{"名称":"天健湖","类别":"湖泊","面积":2100000}},
+    {"type":"Feature","geometry":{"type":"Point","coordinates":[113.4780,34.8180]},"properties":{"名称":"科学大道站","类别":"地铁站","启用":true}},
+    {"type":"Feature","geometry":{"type":"LineString","coordinates":[[113.470,34.815],[113.480,34.820],[113.485,34.822]]},"properties":{"道路":"科学大道","等级":"主干道"}},
+    {"type":"Feature","geometry":{"type":"Polygon","coordinates":[[[113.474,34.815],[113.480,34.815],[113.480,34.820],[113.474,34.820],[113.474,34.815]]]},"properties":{"地块":"高新区绿地","类型":"公园"}}
+  ]
+}

@@ -1,0 +1,2972 @@
+[
+  {
+    "kind": "folder",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/",
+    "size": null,
+    "etag": null,
+    "last_modified": null,
+    "virtual": true
+  },
+  {
+    "kind": "folder",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/",
+    "size": null,
+    "etag": null,
+    "last_modified": null,
+    "virtual": true
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150440_0001_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150440_0001_V.jpeg",
+    "size": 3919872,
+    "etag": "\"b44358231db41e35cd9fa4da22f59926\"",
+    "last_modified": "2026-07-13T07:04:52.133Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150441_0002_D.MRK",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150441_0002_D.MRK",
+    "size": 42662,
+    "etag": "\"d71923820edb63ac5d5ecfe99ba0b142\"",
+    "last_modified": "2026-07-13T07:24:32.635Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150441_0002_D.NAV",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150441_0002_D.NAV",
+    "size": 97732,
+    "etag": "\"71c7fb2f6e626d59a159284e3ee76abe\"",
+    "last_modified": "2026-07-13T07:24:32.444Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150441_0002_D.OBS",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150441_0002_D.OBS",
+    "size": 78286112,
+    "etag": "\"fb45a07966881fdc84c5ac06745a8d36-15\"",
+    "last_modified": "2026-07-13T07:24:32.031Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150441_0002_D.RTK",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150441_0002_D.RTK",
+    "size": 7072365,
+    "etag": "\"70dd0d61884744fd33854a6fc5c5dc5a-2\"",
+    "last_modified": "2026-07-13T07:24:21.237Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150442_0003_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150442_0003_V.jpeg",
+    "size": 3915776,
+    "etag": "\"48f1ba83623ee02fed4f9ae28695a872\"",
+    "last_modified": "2026-07-13T07:04:52.453Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150444_0004_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150444_0004_V.jpeg",
+    "size": 3919872,
+    "etag": "\"84f27e87375e936b502b54cdd0697083\"",
+    "last_modified": "2026-07-13T07:04:52.815Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150446_0005_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150446_0005_V.jpeg",
+    "size": 4349952,
+    "etag": "\"172f99220375aa3c5cae6df0c506fe42\"",
+    "last_modified": "2026-07-13T07:04:57.161Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150448_0006_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150448_0006_V.jpeg",
+    "size": 4448256,
+    "etag": "\"a8e18750a6ce0c2247315bcf0d851212\"",
+    "last_modified": "2026-07-13T07:04:57.622Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150451_0007_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150451_0007_V.jpeg",
+    "size": 4464640,
+    "etag": "\"b1f593ede8ba2aa3a2ebe8273fcfd3b7\"",
+    "last_modified": "2026-07-13T07:05:07.328Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150453_0008_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150453_0008_V.jpeg",
+    "size": 4112384,
+    "etag": "\"41d8fcc1369232600c8aa5254f73ba5c\"",
+    "last_modified": "2026-07-13T07:05:07.809Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150455_0009_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150455_0009_V.jpeg",
+    "size": 3891200,
+    "etag": "\"95bd524fc59ce7fb342c1d09d4344de9\"",
+    "last_modified": "2026-07-13T07:05:08.312Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150457_0010_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150457_0010_V.jpeg",
+    "size": 3727360,
+    "etag": "\"0022d806e1da9eabc1658e93e9948685\"",
+    "last_modified": "2026-07-13T07:05:08.830Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150459_0011_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150459_0011_V.jpeg",
+    "size": 3534848,
+    "etag": "\"e72dc5f04d5a7f73973a62d5ebcff834\"",
+    "last_modified": "2026-07-13T07:05:09.357Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150501_0012_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150501_0012_V.jpeg",
+    "size": 3854336,
+    "etag": "\"7e7bfa0434de3b052e966eae2fca78d8\"",
+    "last_modified": "2026-07-13T07:05:12.145Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150503_0013_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150503_0013_V.jpeg",
+    "size": 3870720,
+    "etag": "\"9117cf9e4d12eb48c12b6cc78a65836d\"",
+    "last_modified": "2026-07-13T07:05:12.549Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150506_0014_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150506_0014_V.jpeg",
+    "size": 3964928,
+    "etag": "\"dc6ae8d430d8ed550529ec67251257b1\"",
+    "last_modified": "2026-07-13T07:05:17.204Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150508_0015_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150508_0015_V.jpeg",
+    "size": 4005888,
+    "etag": "\"da1242d92ad66e27274e937db783506c\"",
+    "last_modified": "2026-07-13T07:05:17.606Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150510_0016_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150510_0016_V.jpeg",
+    "size": 4063232,
+    "etag": "\"83f574f660b61e32d1d5a55b3af2c6c1\"",
+    "last_modified": "2026-07-13T07:05:22.455Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150512_0017_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150512_0017_V.jpeg",
+    "size": 4157440,
+    "etag": "\"ed1fcd51f432d269d8ace34fc9c91e56\"",
+    "last_modified": "2026-07-13T07:05:22.965Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150515_0018_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150515_0018_V.jpeg",
+    "size": 4222976,
+    "etag": "\"466f371b7ac082cfbb8df0a4158a87ca\"",
+    "last_modified": "2026-07-13T07:05:23.463Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150517_0019_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150517_0019_V.jpeg",
+    "size": 4624384,
+    "etag": "\"ffc3db402f653c59eb37fbc5840eb2f8\"",
+    "last_modified": "2026-07-13T07:05:27.247Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150519_0020_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150519_0020_V.jpeg",
+    "size": 5107712,
+    "etag": "\"1d6ed028c4830d80ffbabe948b23fb0a\"",
+    "last_modified": "2026-07-13T07:05:27.654Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150521_0021_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150521_0021_V.jpeg",
+    "size": 4747264,
+    "etag": "\"c43cc8b4f799fd0de323b78d2fb865da\"",
+    "last_modified": "2026-07-13T07:05:32.234Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150523_0022_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150523_0022_V.jpeg",
+    "size": 4210688,
+    "etag": "\"24cd974a7db1c344efc3fad4807180a9\"",
+    "last_modified": "2026-07-13T07:05:32.619Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150526_0023_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150526_0023_V.jpeg",
+    "size": 3629056,
+    "etag": "\"9063d58475982e44058be8c788d7f349\"",
+    "last_modified": "2026-07-13T07:05:37.310Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150527_0024_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150527_0024_V.jpeg",
+    "size": 3379200,
+    "etag": "\"d995d805492a1e82f1a32bbcea87cd06\"",
+    "last_modified": "2026-07-13T07:05:37.824Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150529_0025_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150529_0025_V.jpeg",
+    "size": 3522560,
+    "etag": "\"e4bdde5c4e5ae88c376f41f9a1ff4e9c\"",
+    "last_modified": "2026-07-13T07:05:38.252Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150531_0026_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150531_0026_V.jpeg",
+    "size": 3366912,
+    "etag": "\"3026c42ade8a2a00a4ad827aa0d1dd79\"",
+    "last_modified": "2026-07-13T07:05:42.135Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150533_0027_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150533_0027_V.jpeg",
+    "size": 3371008,
+    "etag": "\"66e374d7dee964d7597e6e9fb4bb076f\"",
+    "last_modified": "2026-07-13T07:05:42.445Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150536_0028_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150536_0028_V.jpeg",
+    "size": 3342336,
+    "etag": "\"73d11362e51dca81b66c6a9f98740bec\"",
+    "last_modified": "2026-07-13T07:05:47.159Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150538_0029_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150538_0029_V.jpeg",
+    "size": 3100672,
+    "etag": "\"dbefb6095db43f0da8ff379dcd8c95ea\"",
+    "last_modified": "2026-07-13T07:05:47.524Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150540_0030_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150540_0030_V.jpeg",
+    "size": 3383296,
+    "etag": "\"75908a3ae95fb9a0dcacce7093a63632\"",
+    "last_modified": "2026-07-13T07:05:52.163Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150542_0031_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150542_0031_V.jpeg",
+    "size": 3964928,
+    "etag": "\"bf103f7443e3bbc1ec4e5f0baae5cf03\"",
+    "last_modified": "2026-07-13T07:05:52.550Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150544_0032_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150544_0032_V.jpeg",
+    "size": 4796416,
+    "etag": "\"7588863ee3be3810a35f54699fd8f3d3\"",
+    "last_modified": "2026-07-13T07:05:52.933Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150546_0033_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150546_0033_V.jpeg",
+    "size": 5001216,
+    "etag": "\"da857f04281460e3f22cfeee084700f2\"",
+    "last_modified": "2026-07-13T07:05:57.225Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150549_0034_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150549_0034_V.jpeg",
+    "size": 4628480,
+    "etag": "\"f75bc9f9d2d656abac84e0fdc38ff09a\"",
+    "last_modified": "2026-07-13T07:05:57.689Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150551_0035_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150551_0035_V.jpeg",
+    "size": 4124672,
+    "etag": "\"6d70129105a3734704896a241027fdb0\"",
+    "last_modified": "2026-07-13T07:06:02.473Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150553_0036_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150553_0036_V.jpeg",
+    "size": 3895296,
+    "etag": "\"18c2f4a78225537b967d99328001ac32\"",
+    "last_modified": "2026-07-13T07:06:03.108Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150555_0037_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150555_0037_V.jpeg",
+    "size": 3747840,
+    "etag": "\"21d3bf54823d6b6d875419f0efff1aae\"",
+    "last_modified": "2026-07-13T07:06:07.450Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150557_0038_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150557_0038_V.jpeg",
+    "size": 3993600,
+    "etag": "\"d4edf96719c75db8f6cb3a505e8d4889\"",
+    "last_modified": "2026-07-13T07:06:08.040Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150559_0039_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150559_0039_V.jpeg",
+    "size": 3866624,
+    "etag": "\"8906065e03c572e2a0a3bb0239b62757\"",
+    "last_modified": "2026-07-13T07:06:08.900Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150601_0040_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150601_0040_V.jpeg",
+    "size": 3825664,
+    "etag": "\"24c2497876659af45b14f0feab963c7f\"",
+    "last_modified": "2026-07-13T07:06:12.255Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150604_0041_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150604_0041_V.jpeg",
+    "size": 3944448,
+    "etag": "\"dad7ad0781278ae60edcbe27e1991824\"",
+    "last_modified": "2026-07-13T07:06:12.866Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150606_0042_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150606_0042_V.jpeg",
+    "size": 3932160,
+    "etag": "\"91ec242d48d9852e2877304c366450cb\"",
+    "last_modified": "2026-07-13T07:06:17.351Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150608_0043_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150608_0043_V.jpeg",
+    "size": 4190208,
+    "etag": "\"2be41060faf0491c54d34dd44beadeeb\"",
+    "last_modified": "2026-07-13T07:06:17.830Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150610_0044_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150610_0044_V.jpeg",
+    "size": 4620288,
+    "etag": "\"2316e9daf008d8544616cf1138781938\"",
+    "last_modified": "2026-07-13T07:06:22.222Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150612_0045_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150612_0045_V.jpeg",
+    "size": 4771840,
+    "etag": "\"1029625a1f23b2ba02e1b05ef5a5d533\"",
+    "last_modified": "2026-07-13T07:06:22.728Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150614_0046_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150614_0046_V.jpeg",
+    "size": 4403200,
+    "etag": "\"fa4e5da1428c17bc83d7c32a2847b4ba\"",
+    "last_modified": "2026-07-13T07:06:23.124Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150617_0047_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150617_0047_V.jpeg",
+    "size": 3694592,
+    "etag": "\"1a6b57040db68bbed2e963f460113ea1\"",
+    "last_modified": "2026-07-13T07:06:27.197Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150619_0048_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150619_0048_V.jpeg",
+    "size": 3362816,
+    "etag": "\"51d2a4262a8cad3776be1f517b7930eb\"",
+    "last_modified": "2026-07-13T07:06:27.477Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150621_0049_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150621_0049_V.jpeg",
+    "size": 3100672,
+    "etag": "\"ed3d682809719cd21d74209af61e9604\"",
+    "last_modified": "2026-07-13T07:06:32.150Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150623_0050_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150623_0050_V.jpeg",
+    "size": 3145728,
+    "etag": "\"17b0dc522b5da7b2463e0472bfd5fb8c\"",
+    "last_modified": "2026-07-13T07:06:32.500Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150625_0051_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150625_0051_V.jpeg",
+    "size": 3043328,
+    "etag": "\"e31e346f5fa84fb768fc638953c9d9d0\"",
+    "last_modified": "2026-07-13T07:06:37.255Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150627_0052_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150627_0052_V.jpeg",
+    "size": 3039232,
+    "etag": "\"28070009e9c92b49a47c82b5b4e9d8f4\"",
+    "last_modified": "2026-07-13T07:06:37.586Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150629_0053_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150629_0053_V.jpeg",
+    "size": 3035136,
+    "etag": "\"36feaaf678ea07ef86f6fd5cb69d4b3a\"",
+    "last_modified": "2026-07-13T07:06:38.321Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150632_0054_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150632_0054_V.jpeg",
+    "size": 3440640,
+    "etag": "\"6e694eb72d630453fe4f29f38476968d\"",
+    "last_modified": "2026-07-13T07:06:42.256Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150634_0055_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150634_0055_V.jpeg",
+    "size": 3358720,
+    "etag": "\"98e5a5113b3ed3c873cc09db570f392f\"",
+    "last_modified": "2026-07-13T07:06:42.637Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150636_0056_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150636_0056_V.jpeg",
+    "size": 3432448,
+    "etag": "\"250c543a3550428c777c57e50366b9a1\"",
+    "last_modified": "2026-07-13T07:06:47.109Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150638_0057_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150638_0057_V.jpeg",
+    "size": 3510272,
+    "etag": "\"3fac0df8358ee79def5eb0acf6af7059\"",
+    "last_modified": "2026-07-13T07:06:47.441Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150640_0058_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150640_0058_V.jpeg",
+    "size": 3813376,
+    "etag": "\"420b3481d6c860149a7f3a0ee744ebd7\"",
+    "last_modified": "2026-07-13T07:06:52.239Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150642_0059_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150642_0059_V.jpeg",
+    "size": 3932160,
+    "etag": "\"f5164385a15f130af557c1fb74babe53\"",
+    "last_modified": "2026-07-13T07:06:52.577Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150644_0060_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150644_0060_V.jpeg",
+    "size": 3891200,
+    "etag": "\"243fa66392cb95c30f218acc280f2946\"",
+    "last_modified": "2026-07-13T07:06:57.158Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150647_0061_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150647_0061_V.jpeg",
+    "size": 3837952,
+    "etag": "\"37be8f7d12a0e3feb603ce8433c07272\"",
+    "last_modified": "2026-07-13T07:06:57.457Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150649_0062_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150649_0062_V.jpeg",
+    "size": 3801088,
+    "etag": "\"948ff6a21c2d28cffa83fdc29f15d96b\"",
+    "last_modified": "2026-07-13T07:06:57.764Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150651_0063_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150651_0063_V.jpeg",
+    "size": 3977216,
+    "etag": "\"d6df2b3f13779d06bc9b58c19d570463\"",
+    "last_modified": "2026-07-13T07:07:12.473Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150653_0064_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150653_0064_V.jpeg",
+    "size": 3919872,
+    "etag": "\"226d7f160779d21628a823ed80830967\"",
+    "last_modified": "2026-07-13T07:07:12.955Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150655_0065_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150655_0065_V.jpeg",
+    "size": 4030464,
+    "etag": "\"2e64c5179b2c2a40a40076e3f3a3a573\"",
+    "last_modified": "2026-07-13T07:07:13.472Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150657_0066_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150657_0066_V.jpeg",
+    "size": 4177920,
+    "etag": "\"6037ba8d7dbff2639af80c23930dd888\"",
+    "last_modified": "2026-07-13T07:07:14.045Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150659_0067_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150659_0067_V.jpeg",
+    "size": 4038656,
+    "etag": "\"edaec9d9fff64ccaa154d47f38919d49\"",
+    "last_modified": "2026-07-13T07:07:17.163Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150702_0068_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150702_0068_V.jpeg",
+    "size": 3956736,
+    "etag": "\"5028466cd88b5b465bd3989fc338f778\"",
+    "last_modified": "2026-07-13T07:07:17.486Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150704_0069_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150704_0069_V.jpeg",
+    "size": 3825664,
+    "etag": "\"d686a2057a04e2b9bd1c7ba9d6b3625b\"",
+    "last_modified": "2026-07-13T07:07:17.858Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150706_0070_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150706_0070_V.jpeg",
+    "size": 3629056,
+    "etag": "\"a2be0bfbee63156843f663b21b581b15\"",
+    "last_modified": "2026-07-13T07:07:22.183Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150708_0071_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150708_0071_V.jpeg",
+    "size": 3444736,
+    "etag": "\"6a9fec3001870f342efb246be20d7c63\"",
+    "last_modified": "2026-07-13T07:07:22.541Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150710_0072_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150710_0072_V.jpeg",
+    "size": 3350528,
+    "etag": "\"3ccb9b2e83432150b38b6262b0123b3e\"",
+    "last_modified": "2026-07-13T07:07:22.882Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150712_0073_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150712_0073_V.jpeg",
+    "size": 3235840,
+    "etag": "\"9b9820a6cb4188ea5229f05290a25da3\"",
+    "last_modified": "2026-07-13T07:07:23.237Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150716_0074_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150716_0074_V.jpeg",
+    "size": 3047424,
+    "etag": "\"930bb2de565b87418f7d5912d1f77684\"",
+    "last_modified": "2026-07-13T07:07:23.610Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150718_0075_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150718_0075_V.jpeg",
+    "size": 2871296,
+    "etag": "\"e9316d264be0fd950cfb62a70786a46d\"",
+    "last_modified": "2026-07-13T07:07:27.169Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150759_0076_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150759_0076_V.jpeg",
+    "size": 2514944,
+    "etag": "\"bd56bfc618237960f0e049ca6716aef4\"",
+    "last_modified": "2026-07-13T07:08:07.121Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150801_0077_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150801_0077_V.jpeg",
+    "size": 2519040,
+    "etag": "\"bb7979fab4bd9f1af6f0a6a65fef9569\"",
+    "last_modified": "2026-07-13T07:08:12.135Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150803_0078_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150803_0078_V.jpeg",
+    "size": 2510848,
+    "etag": "\"106fa04b10f52b25ad609311be620c8a\"",
+    "last_modified": "2026-07-13T07:08:13.735Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150805_0079_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150805_0079_V.jpeg",
+    "size": 2527232,
+    "etag": "\"3ef892e60498fd95eab7e430b608142f\"",
+    "last_modified": "2026-07-13T07:08:14.131Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150807_0080_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150807_0080_V.jpeg",
+    "size": 2711552,
+    "etag": "\"19a7071fecc88424eaacae4a59ae5b76\"",
+    "last_modified": "2026-07-13T07:08:17.222Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150810_0081_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150810_0081_V.jpeg",
+    "size": 2985984,
+    "etag": "\"0977f07d99d2f0f7c51084b4460ec2ea\"",
+    "last_modified": "2026-07-13T07:08:17.575Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150812_0082_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150812_0082_V.jpeg",
+    "size": 3350528,
+    "etag": "\"d42c1da0db485735d0a03711eafa9328\"",
+    "last_modified": "2026-07-13T07:08:22.178Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150814_0083_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150814_0083_V.jpeg",
+    "size": 3432448,
+    "etag": "\"0248af26b424abd35b537f83a8325fa4\"",
+    "last_modified": "2026-07-13T07:08:22.457Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150816_0084_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150816_0084_V.jpeg",
+    "size": 3538944,
+    "etag": "\"4bd20a4c6a16136f2d45681562fd8bf7\"",
+    "last_modified": "2026-07-13T07:08:27.211Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150818_0085_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150818_0085_V.jpeg",
+    "size": 3747840,
+    "etag": "\"1deec8e920d8e2ee8bc5bdd46e3f969d\"",
+    "last_modified": "2026-07-13T07:08:27.520Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150820_0086_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150820_0086_V.jpeg",
+    "size": 3911680,
+    "etag": "\"dc0c20b68997e6b5dcd5b442ec1e594c\"",
+    "last_modified": "2026-07-13T07:08:27.914Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150822_0087_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150822_0087_V.jpeg",
+    "size": 3981312,
+    "etag": "\"defbf82d359a0f0a24a7fdbc51bb3348\"",
+    "last_modified": "2026-07-13T07:08:32.222Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150825_0088_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150825_0088_V.jpeg",
+    "size": 4083712,
+    "etag": "\"7f37fa73fd0e8fcdb129b8a1c25a30ef\"",
+    "last_modified": "2026-07-13T07:08:32.579Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150827_0089_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150827_0089_V.jpeg",
+    "size": 4141056,
+    "etag": "\"a74476fa89bef6370173ff539c18da20\"",
+    "last_modified": "2026-07-13T07:08:37.232Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150829_0090_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150829_0090_V.jpeg",
+    "size": 4169728,
+    "etag": "\"38ec986eec56f7bd84fffc58fd9da36c\"",
+    "last_modified": "2026-07-13T07:08:37.623Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150831_0091_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150831_0091_V.jpeg",
+    "size": 4100096,
+    "etag": "\"04ee67be683dc015656fcf45292f8125\"",
+    "last_modified": "2026-07-13T07:08:42.249Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150833_0092_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150833_0092_V.jpeg",
+    "size": 4005888,
+    "etag": "\"0ddf51cf314b4d81eb89421d732b0af6\"",
+    "last_modified": "2026-07-13T07:08:42.665Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150835_0093_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150835_0093_V.jpeg",
+    "size": 3813376,
+    "etag": "\"0d41216b2fe1a684e319dc4e27b82c90\"",
+    "last_modified": "2026-07-13T07:08:43.039Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150838_0094_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150838_0094_V.jpeg",
+    "size": 3629056,
+    "etag": "\"eccf0598071ffdb24766d1925c0d4eab\"",
+    "last_modified": "2026-07-13T07:08:47.289Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150840_0095_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150840_0095_V.jpeg",
+    "size": 3616768,
+    "etag": "\"ab40df8ddcba99967c28b9ee4f14c29e\"",
+    "last_modified": "2026-07-13T07:08:47.739Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150842_0096_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150842_0096_V.jpeg",
+    "size": 3481600,
+    "etag": "\"b0f8b3d94e97143a5bcece4aa9cf88ce\"",
+    "last_modified": "2026-07-13T07:08:52.232Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150844_0097_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150844_0097_V.jpeg",
+    "size": 3125248,
+    "etag": "\"d75c4c091f25edf05e7e95a5d78dceaf\"",
+    "last_modified": "2026-07-13T07:08:52.537Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150846_0098_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150846_0098_V.jpeg",
+    "size": 2809856,
+    "etag": "\"7cbe1252b8b77c7d65847f7e017cbc82\"",
+    "last_modified": "2026-07-13T07:08:57.132Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150848_0099_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150848_0099_V.jpeg",
+    "size": 2613248,
+    "etag": "\"7b2086d02cd7466026ddb11ecda35db3\"",
+    "last_modified": "2026-07-13T07:08:57.463Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150850_0100_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150850_0100_V.jpeg",
+    "size": 2613248,
+    "etag": "\"6ed41e68aaaa9ef9c34657ec5656a551\"",
+    "last_modified": "2026-07-13T07:08:57.772Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150853_0101_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150853_0101_V.jpeg",
+    "size": 2592768,
+    "etag": "\"d4b2eb1d25a5c86ae6e87fa08431a532\"",
+    "last_modified": "2026-07-13T07:09:02.124Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150855_0102_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150855_0102_V.jpeg",
+    "size": 2662400,
+    "etag": "\"69fa59f0288aca834115a8b62c099c2e\"",
+    "last_modified": "2026-07-13T07:09:02.409Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150857_0103_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150857_0103_V.jpeg",
+    "size": 2830336,
+    "etag": "\"38da364de9b97b955ef6158ee6a4c034\"",
+    "last_modified": "2026-07-13T07:09:07.111Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150859_0104_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150859_0104_V.jpeg",
+    "size": 2899968,
+    "etag": "\"ed95226b80d235951913b32676caf4ce\"",
+    "last_modified": "2026-07-13T07:09:07.411Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150901_0105_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150901_0105_V.jpeg",
+    "size": 2899968,
+    "etag": "\"9d044dcf37ab5171672e78affd18b9ab\"",
+    "last_modified": "2026-07-13T07:09:12.156Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150903_0106_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150903_0106_V.jpeg",
+    "size": 3166208,
+    "etag": "\"2942d46357f23ee5591ed36e06da9d0c\"",
+    "last_modified": "2026-07-13T07:09:12.508Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150905_0107_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150905_0107_V.jpeg",
+    "size": 3657728,
+    "etag": "\"a0726ec34072ce9a2f5aa162af91fcb6\"",
+    "last_modified": "2026-07-13T07:09:12.904Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150908_0108_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150908_0108_V.jpeg",
+    "size": 3903488,
+    "etag": "\"c0f8b2ba0165ac17c213f70619fec044\"",
+    "last_modified": "2026-07-13T07:09:17.315Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150910_0109_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150910_0109_V.jpeg",
+    "size": 4235264,
+    "etag": "\"2aa820d5ebbbcb13591daf11346559e4\"",
+    "last_modified": "2026-07-13T07:09:17.770Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150912_0110_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150912_0110_V.jpeg",
+    "size": 3891200,
+    "etag": "\"86dd1654096ae676e3bf19cccaef9926\"",
+    "last_modified": "2026-07-13T07:09:22.236Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150914_0111_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150914_0111_V.jpeg",
+    "size": 3850240,
+    "etag": "\"660b163ddac162b1bf8dd7459e52faf0\"",
+    "last_modified": "2026-07-13T07:09:22.579Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150916_0112_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150916_0112_V.jpeg",
+    "size": 3862528,
+    "etag": "\"7a978fb21ec67e4e6f58cb1076f6e2b5\"",
+    "last_modified": "2026-07-13T07:09:27.250Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150918_0113_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150918_0113_V.jpeg",
+    "size": 3923968,
+    "etag": "\"9d4940fff26232e055871779a3f00adb\"",
+    "last_modified": "2026-07-13T07:09:27.699Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150921_0114_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150921_0114_V.jpeg",
+    "size": 3960832,
+    "etag": "\"b2046b1b0745628ea023e49fa61e0fe8\"",
+    "last_modified": "2026-07-13T07:09:28.064Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150923_0115_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150923_0115_V.jpeg",
+    "size": 3981312,
+    "etag": "\"c3c549bf072df1f691d2df5c9958b40b\"",
+    "last_modified": "2026-07-13T07:09:32.211Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150925_0116_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150925_0116_V.jpeg",
+    "size": 4042752,
+    "etag": "\"f5f3710f0dc0ef296479cb8aa570e17b\"",
+    "last_modified": "2026-07-13T07:09:32.583Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150927_0117_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150927_0117_V.jpeg",
+    "size": 4104192,
+    "etag": "\"d5a3fd7d970f23232dcefbc6f8147d21\"",
+    "last_modified": "2026-07-13T07:09:37.239Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150929_0118_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150929_0118_V.jpeg",
+    "size": 4042752,
+    "etag": "\"30417571b8411d4f42d2f99f2bdd7320\"",
+    "last_modified": "2026-07-13T07:09:37.569Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150931_0119_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150931_0119_V.jpeg",
+    "size": 3887104,
+    "etag": "\"e39d33901200f2aeb731135ed5950234\"",
+    "last_modified": "2026-07-13T07:09:42.339Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150933_0120_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150933_0120_V.jpeg",
+    "size": 4014080,
+    "etag": "\"4b7d260c3e997ee5dba6bf4dfd4640db\"",
+    "last_modified": "2026-07-13T07:09:42.664Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150936_0121_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150936_0121_V.jpeg",
+    "size": 4198400,
+    "etag": "\"2273ed5708973c2234aabfdc8a347d8b\"",
+    "last_modified": "2026-07-13T07:09:43.019Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150938_0122_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150938_0122_V.jpeg",
+    "size": 4407296,
+    "etag": "\"5b94c619ac2618217218f199f99db139\"",
+    "last_modified": "2026-07-13T07:09:47.789Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150940_0123_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150940_0123_V.jpeg",
+    "size": 4018176,
+    "etag": "\"996ea0929682fe65f907663a8f21e893\"",
+    "last_modified": "2026-07-13T07:09:48.321Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150942_0124_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150942_0124_V.jpeg",
+    "size": 3756032,
+    "etag": "\"ab4b69a23ef7e06a90d344aaca012fd5\"",
+    "last_modified": "2026-07-13T07:09:52.281Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150944_0125_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150944_0125_V.jpeg",
+    "size": 3350528,
+    "etag": "\"1236b972987059751b147307351df5e7\"",
+    "last_modified": "2026-07-13T07:09:52.746Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150946_0126_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150946_0126_V.jpeg",
+    "size": 3223552,
+    "etag": "\"49874b20887b66f0806a2ceb0b1fd722\"",
+    "last_modified": "2026-07-13T07:09:57.190Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150948_0127_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150948_0127_V.jpeg",
+    "size": 3223552,
+    "etag": "\"caf8ca63adab790b45c59802ae88d5c6\"",
+    "last_modified": "2026-07-13T07:09:57.524Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150951_0128_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150951_0128_V.jpeg",
+    "size": 3461120,
+    "etag": "\"2165378740bcc1aaaee09b7f8de4de7e\"",
+    "last_modified": "2026-07-13T07:09:57.971Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150953_0129_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150953_0129_V.jpeg",
+    "size": 3719168,
+    "etag": "\"ab129361d9859191456ae4d209b52036\"",
+    "last_modified": "2026-07-13T07:10:02.207Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150955_0130_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150955_0130_V.jpeg",
+    "size": 3833856,
+    "etag": "\"f0006295d572e08776f3db26b40e5d38\"",
+    "last_modified": "2026-07-13T07:10:02.624Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150957_0131_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150957_0131_V.jpeg",
+    "size": 3846144,
+    "etag": "\"170833ec4eba984d6eae3c36ffbc21af\"",
+    "last_modified": "2026-07-13T07:10:07.196Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150959_0132_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713150959_0132_V.jpeg",
+    "size": 4067328,
+    "etag": "\"6d72465c1612f8dab70cd1ff2616ad33\"",
+    "last_modified": "2026-07-13T07:10:07.613Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151001_0133_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151001_0133_V.jpeg",
+    "size": 4136960,
+    "etag": "\"020cad9fbbe8bac2db01bc1da154827c\"",
+    "last_modified": "2026-07-13T07:10:12.233Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151004_0134_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151004_0134_V.jpeg",
+    "size": 4141056,
+    "etag": "\"cfd6c3932ba4835c36dc55e0c7424e70\"",
+    "last_modified": "2026-07-13T07:10:12.580Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151006_0135_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151006_0135_V.jpeg",
+    "size": 4333568,
+    "etag": "\"b683ebc040148b02be5124c0b49b05c1\"",
+    "last_modified": "2026-07-13T07:10:13.049Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151008_0136_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151008_0136_V.jpeg",
+    "size": 4644864,
+    "etag": "\"434483d441b75f0275aadb26a6800d41\"",
+    "last_modified": "2026-07-13T07:10:17.276Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151010_0137_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151010_0137_V.jpeg",
+    "size": 4263936,
+    "etag": "\"37e6289876dde11329e825e103725f0d\"",
+    "last_modified": "2026-07-13T07:10:17.737Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151012_0138_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151012_0138_V.jpeg",
+    "size": 4055040,
+    "etag": "\"a3e0a749556a12a12da635c40100c1de\"",
+    "last_modified": "2026-07-13T07:10:22.294Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151014_0139_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151014_0139_V.jpeg",
+    "size": 4042752,
+    "etag": "\"2b3b683a8ff77dd8811bfdcf3cdef167\"",
+    "last_modified": "2026-07-13T07:10:22.745Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151016_0140_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151016_0140_V.jpeg",
+    "size": 4083712,
+    "etag": "\"1755a9cfe163deafbc345dc791c89917\"",
+    "last_modified": "2026-07-13T07:10:27.286Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151019_0141_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151019_0141_V.jpeg",
+    "size": 4046848,
+    "etag": "\"78b4bfbb4e98cad6a81c270cc2015b76\"",
+    "last_modified": "2026-07-13T07:10:27.653Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151021_0142_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151021_0142_V.jpeg",
+    "size": 4038656,
+    "etag": "\"bbe283804253f7882f1461c694bb8eb5\"",
+    "last_modified": "2026-07-13T07:10:32.392Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151023_0143_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151023_0143_V.jpeg",
+    "size": 3993600,
+    "etag": "\"f1dacb4fa2b69a05e0fe1784bd794496\"",
+    "last_modified": "2026-07-13T07:10:32.734Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151025_0144_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151025_0144_V.jpeg",
+    "size": 3960832,
+    "etag": "\"92bf05be518252e9015c1440c7e8c0b7\"",
+    "last_modified": "2026-07-13T07:10:32.991Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151027_0145_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151027_0145_V.jpeg",
+    "size": 3899392,
+    "etag": "\"bbdabeda8cd2c9ac10e651da11e07242\"",
+    "last_modified": "2026-07-13T07:10:37.172Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151029_0146_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151029_0146_V.jpeg",
+    "size": 3883008,
+    "etag": "\"70c7181f078d39c7ceed77ee761f0743\"",
+    "last_modified": "2026-07-13T07:10:37.529Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151031_0147_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151031_0147_V.jpeg",
+    "size": 4071424,
+    "etag": "\"97ce2e0f2230e2cc9765c87f5eac8f55\"",
+    "last_modified": "2026-07-13T07:10:42.289Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151034_0148_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151034_0148_V.jpeg",
+    "size": 4222976,
+    "etag": "\"03f2d452813efe4e1bb7d5d9a6e98d21\"",
+    "last_modified": "2026-07-13T07:10:43.880Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151036_0149_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151036_0149_V.jpeg",
+    "size": 4403200,
+    "etag": "\"1b893b23e10586a22f44af3a78082e3b\"",
+    "last_modified": "2026-07-13T07:10:44.243Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151038_0150_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151038_0150_V.jpeg",
+    "size": 4141056,
+    "etag": "\"21910b31ccef1b516a06eb8b50f719b5\"",
+    "last_modified": "2026-07-13T07:10:47.233Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151040_0151_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151040_0151_V.jpeg",
+    "size": 4071424,
+    "etag": "\"07c944296c2720062162f9795d09b4da\"",
+    "last_modified": "2026-07-13T07:10:47.648Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151042_0152_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151042_0152_V.jpeg",
+    "size": 4083712,
+    "etag": "\"53c2922c0ecf58ee55fc58644d40eb6f\"",
+    "last_modified": "2026-07-13T07:10:52.371Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151044_0153_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151044_0153_V.jpeg",
+    "size": 3985408,
+    "etag": "\"d43753202ac9f3c80bf1c722c8be9977\"",
+    "last_modified": "2026-07-13T07:10:52.940Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151145_0154_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151145_0154_V.jpeg",
+    "size": 2895872,
+    "etag": "\"9ac8c04faa52ad91addd8fd289470a9c\"",
+    "last_modified": "2026-07-13T07:11:57.238Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151149_0155_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151149_0155_V.jpeg",
+    "size": 3190784,
+    "etag": "\"016857d344ecbed49b7048310a26435c\"",
+    "last_modified": "2026-07-13T07:11:57.662Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151151_0156_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151151_0156_V.jpeg",
+    "size": 3076096,
+    "etag": "\"3421bdbf167f86997df516eaa5f90ab4\"",
+    "last_modified": "2026-07-13T07:12:02.191Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151153_0157_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151153_0157_V.jpeg",
+    "size": 3112960,
+    "etag": "\"16265b222da086bab5a94f3b2c488e90\"",
+    "last_modified": "2026-07-13T07:12:02.508Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151155_0158_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151155_0158_V.jpeg",
+    "size": 3207168,
+    "etag": "\"d0add41a70e76af5d5b0dadc1535004c\"",
+    "last_modified": "2026-07-13T07:12:07.181Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151158_0159_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151158_0159_V.jpeg",
+    "size": 3284992,
+    "etag": "\"6a763a6317cf1ed2a50096a40837b35a\"",
+    "last_modified": "2026-07-13T07:12:07.591Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151200_0160_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151200_0160_V.jpeg",
+    "size": 3411968,
+    "etag": "\"1b7c95cd35bcaed989ab170ac6f81a16\"",
+    "last_modified": "2026-07-13T07:12:07.924Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151202_0161_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151202_0161_V.jpeg",
+    "size": 3551232,
+    "etag": "\"b9ee4012b68b3292162bfd919056fde3\"",
+    "last_modified": "2026-07-13T07:12:12.181Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151204_0162_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151204_0162_V.jpeg",
+    "size": 3510272,
+    "etag": "\"c8ce20b5e992483d87b73c4986d8fb1d\"",
+    "last_modified": "2026-07-13T07:12:12.503Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151206_0163_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151206_0163_V.jpeg",
+    "size": 3559424,
+    "etag": "\"9edfb4baa8950ac495d981b05cdabdaa\"",
+    "last_modified": "2026-07-13T07:12:17.172Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151208_0164_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151208_0164_V.jpeg",
+    "size": 3792896,
+    "etag": "\"bd9eef46b42307eeb8da4c87feddcbfd\"",
+    "last_modified": "2026-07-13T07:12:17.483Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151211_0165_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151211_0165_V.jpeg",
+    "size": 3772416,
+    "etag": "\"383f4b18919cdf6ad6ae4a41c2413b74\"",
+    "last_modified": "2026-07-13T07:12:22.190Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151213_0166_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151213_0166_V.jpeg",
+    "size": 3776512,
+    "etag": "\"13e681eb69022d22e9e04d651cfb9469\"",
+    "last_modified": "2026-07-13T07:12:22.536Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151215_0167_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151215_0167_V.jpeg",
+    "size": 3952640,
+    "etag": "\"558039908c6046f66bd634817fb21577\"",
+    "last_modified": "2026-07-13T07:12:27.315Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151217_0168_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151217_0168_V.jpeg",
+    "size": 3932160,
+    "etag": "\"49e672c8fdee6cc829a3e1e5bf0caa0d\"",
+    "last_modified": "2026-07-13T07:12:32.318Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151219_0169_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151219_0169_V.jpeg",
+    "size": 3956736,
+    "etag": "\"81c6f6a0d21bbe8089280b1b4e750f90\"",
+    "last_modified": "2026-07-13T07:12:32.671Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151221_0170_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151221_0170_V.jpeg",
+    "size": 3993600,
+    "etag": "\"2e23b19f1341a8d60658756965b82a98\"",
+    "last_modified": "2026-07-13T07:12:33.024Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151223_0171_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151223_0171_V.jpeg",
+    "size": 4001792,
+    "etag": "\"f665a810fc17346e454608e599e89285\"",
+    "last_modified": "2026-07-13T07:12:37.614Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151226_0172_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151226_0172_V.jpeg",
+    "size": 3895296,
+    "etag": "\"c3ada09e2a18f04f7cc7bc3bbf0b2f90\"",
+    "last_modified": "2026-07-13T07:12:42.276Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151228_0173_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151228_0173_V.jpeg",
+    "size": 3940352,
+    "etag": "\"452b57f1396e819d7617fbde6d8f343c\"",
+    "last_modified": "2026-07-13T07:12:42.726Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151230_0174_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151230_0174_V.jpeg",
+    "size": 4120576,
+    "etag": "\"16b5a90bd33a86e1b41ddcad34bedf38\"",
+    "last_modified": "2026-07-13T07:12:43.118Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151232_0175_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151232_0175_V.jpeg",
+    "size": 3960832,
+    "etag": "\"9ef8edc49bdfdafaadb5b0d6de9c8a1b\"",
+    "last_modified": "2026-07-13T07:12:43.426Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151234_0176_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151234_0176_V.jpeg",
+    "size": 3932160,
+    "etag": "\"e2b98087c84af0b93de24b5d6e52d94c\"",
+    "last_modified": "2026-07-13T07:12:47.207Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151236_0177_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151236_0177_V.jpeg",
+    "size": 4124672,
+    "etag": "\"f426c689ae7cf52c1cab5de62ffc65dd\"",
+    "last_modified": "2026-07-13T07:12:52.299Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151238_0178_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151238_0178_V.jpeg",
+    "size": 3973120,
+    "etag": "\"7cd9fb6bfe507ccd81c524956d7c4924\"",
+    "last_modified": "2026-07-13T07:12:52.617Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151241_0179_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151241_0179_V.jpeg",
+    "size": 3899392,
+    "etag": "\"ed7b500afb955bd7ac68d80f334cfd4a\"",
+    "last_modified": "2026-07-13T07:12:53.002Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151243_0180_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151243_0180_V.jpeg",
+    "size": 3817472,
+    "etag": "\"049b76e575911d3a6db4dc3b020cd9f8\"",
+    "last_modified": "2026-07-13T07:12:58.127Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151245_0181_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151245_0181_V.jpeg",
+    "size": 3727360,
+    "etag": "\"8b576bbe945430620384d02ab05e377c\"",
+    "last_modified": "2026-07-13T07:13:02.228Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151247_0182_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151247_0182_V.jpeg",
+    "size": 3641344,
+    "etag": "\"302ddcc47cae2ba8494bd761a1007991\"",
+    "last_modified": "2026-07-13T07:13:02.514Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151249_0183_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151249_0183_V.jpeg",
+    "size": 3702784,
+    "etag": "\"9970be8f8e9f8f6bfc8c4df438eedb15\"",
+    "last_modified": "2026-07-13T07:13:02.986Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151251_0184_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151251_0184_V.jpeg",
+    "size": 3559424,
+    "etag": "\"e33d8a0ae0de325ea9c3866fdaf8e311\"",
+    "last_modified": "2026-07-13T07:13:03.373Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151254_0185_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151254_0185_V.jpeg",
+    "size": 3588096,
+    "etag": "\"98a083803eba1530ac11eaa31a9078b2\"",
+    "last_modified": "2026-07-13T07:13:07.227Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151256_0186_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151256_0186_V.jpeg",
+    "size": 3661824,
+    "etag": "\"cf3803006d5d965c9e74bdee8fb56c87\"",
+    "last_modified": "2026-07-13T07:13:12.277Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151258_0187_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151258_0187_V.jpeg",
+    "size": 3891200,
+    "etag": "\"f1f061d14e6fe16699186a3fd693c791\"",
+    "last_modified": "2026-07-13T07:13:12.637Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151300_0188_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151300_0188_V.jpeg",
+    "size": 4030464,
+    "etag": "\"1ac835d7f4db005b541ab7599e955c50\"",
+    "last_modified": "2026-07-13T07:13:13.005Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151302_0189_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151302_0189_V.jpeg",
+    "size": 4050944,
+    "etag": "\"4f4131ff8b9518d967d0292d3fd072ca\"",
+    "last_modified": "2026-07-13T07:13:13.286Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151304_0190_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151304_0190_V.jpeg",
+    "size": 4190208,
+    "etag": "\"eb98713ab25cca237f99519ebff83cfe\"",
+    "last_modified": "2026-07-13T07:13:17.242Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151306_0191_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151306_0191_V.jpeg",
+    "size": 4218880,
+    "etag": "\"0e114f197fe52cbad0a32281e25f7a2a\"",
+    "last_modified": "2026-07-13T07:13:22.234Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151309_0192_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151309_0192_V.jpeg",
+    "size": 4263936,
+    "etag": "\"efc3981ed5841fbdc3bad100a5136eb6\"",
+    "last_modified": "2026-07-13T07:13:22.667Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151311_0193_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151311_0193_V.jpeg",
+    "size": 4370432,
+    "etag": "\"070bba4accba9432e8560c4c6d119329\"",
+    "last_modified": "2026-07-13T07:13:22.993Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151313_0194_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151313_0194_V.jpeg",
+    "size": 4444160,
+    "etag": "\"e71ae2838b1071f2d4fa4474806119ce\"",
+    "last_modified": "2026-07-13T07:13:23.379Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151316_0195_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151316_0195_V.jpeg",
+    "size": 4382720,
+    "etag": "\"1e3a751167d307711a5ea1032397bb0b\"",
+    "last_modified": "2026-07-13T07:13:32.466Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151318_0196_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151318_0196_V.jpeg",
+    "size": 4345856,
+    "etag": "\"12d08a54a3591b60ddc1ca6a08ca231b\"",
+    "last_modified": "2026-07-13T07:13:33.056Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151320_0197_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151320_0197_V.jpeg",
+    "size": 4235264,
+    "etag": "\"0e273106b7c1dede375c19776ac7137f\"",
+    "last_modified": "2026-07-13T07:13:33.424Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151322_0198_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151322_0198_V.jpeg",
+    "size": 4263936,
+    "etag": "\"20e193a73ba47858ccd81361e3e70cd3\"",
+    "last_modified": "2026-07-13T07:13:37.263Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151324_0199_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151324_0199_V.jpeg",
+    "size": 4272128,
+    "etag": "\"6c1a52a6db168120e4a204aa6a1ea557\"",
+    "last_modified": "2026-07-13T07:13:37.628Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151326_0200_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151326_0200_V.jpeg",
+    "size": 4096000,
+    "etag": "\"b865caa558c4bcfd558399f8365bdcbe\"",
+    "last_modified": "2026-07-13T07:13:42.280Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151328_0201_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151328_0201_V.jpeg",
+    "size": 4014080,
+    "etag": "\"d1c9a5630618d7529e94a6b6ea87e36c\"",
+    "last_modified": "2026-07-13T07:13:42.629Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151330_0202_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151330_0202_V.jpeg",
+    "size": 4075520,
+    "etag": "\"bcfdfcdfd28c4215eb81ba8ef2021169\"",
+    "last_modified": "2026-07-13T07:13:42.987Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151542_0203_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151542_0203_V.jpeg",
+    "size": 3981312,
+    "etag": "\"34276f689ad461642418d9737b67cdaa\"",
+    "last_modified": "2026-07-13T07:15:52.253Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151546_0204_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151546_0204_V.jpeg",
+    "size": 3387392,
+    "etag": "\"9a097f3a79423c9fe6c5728b46b9063a\"",
+    "last_modified": "2026-07-13T07:15:57.177Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151548_0205_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151548_0205_V.jpeg",
+    "size": 3555328,
+    "etag": "\"89e776c1d19ca1cef4cf6897acef2480\"",
+    "last_modified": "2026-07-13T07:15:57.494Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151550_0206_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151550_0206_V.jpeg",
+    "size": 3833856,
+    "etag": "\"61b884bbbca6c74cefe80074d42f359b\"",
+    "last_modified": "2026-07-13T07:15:58.005Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151552_0207_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151552_0207_V.jpeg",
+    "size": 4210688,
+    "etag": "\"d59d81b0d39fdc52e167babafbad56f5\"",
+    "last_modified": "2026-07-13T07:16:12.471Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151555_0208_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151555_0208_V.jpeg",
+    "size": 4468736,
+    "etag": "\"29db3277193e01a1af1e2f9d3a0bbffe\"",
+    "last_modified": "2026-07-13T07:16:12.948Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151557_0209_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151557_0209_V.jpeg",
+    "size": 4366336,
+    "etag": "\"f5c2ebf8279ed7649f7d52cf681307d6\"",
+    "last_modified": "2026-07-13T07:16:13.310Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151559_0210_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151559_0210_V.jpeg",
+    "size": 4251648,
+    "etag": "\"1c136e7be9ae76be4ab275df68473007\"",
+    "last_modified": "2026-07-13T07:16:17.316Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151601_0211_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151601_0211_V.jpeg",
+    "size": 4202496,
+    "etag": "\"29790ee60b392824ba0b33f8a0a552a4\"",
+    "last_modified": "2026-07-13T07:16:17.646Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151603_0212_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151603_0212_V.jpeg",
+    "size": 4218880,
+    "etag": "\"72372385d56dbf86e8110513fa8dfdc6\"",
+    "last_modified": "2026-07-13T07:16:17.995Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151605_0213_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151605_0213_V.jpeg",
+    "size": 4222976,
+    "etag": "\"5b6957796d626d5910ff7501b2e771b3\"",
+    "last_modified": "2026-07-13T07:16:18.436Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151607_0214_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151607_0214_V.jpeg",
+    "size": 4300800,
+    "etag": "\"a638923a722f65f53fc25940a262e18d\"",
+    "last_modified": "2026-07-13T07:16:22.366Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151610_0215_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151610_0215_V.jpeg",
+    "size": 4329472,
+    "etag": "\"885f3bb2a2584d33753380cfa3e78bb7\"",
+    "last_modified": "2026-07-13T07:16:22.804Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151612_0216_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151612_0216_V.jpeg",
+    "size": 4358144,
+    "etag": "\"beb7c54501cb7c882296e723dffe7fdd\"",
+    "last_modified": "2026-07-13T07:16:23.191Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151614_0217_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151614_0217_V.jpeg",
+    "size": 4407296,
+    "etag": "\"cb162da561d640c16c8eafa0f26a6b10\"",
+    "last_modified": "2026-07-13T07:16:27.415Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151616_0218_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151616_0218_V.jpeg",
+    "size": 4526080,
+    "etag": "\"aec67f0a4e118fb752c1b51fdcc1ed33\"",
+    "last_modified": "2026-07-13T07:16:27.838Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151618_0219_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151618_0219_V.jpeg",
+    "size": 4362240,
+    "etag": "\"67553e31a8660e2c2b9b95f810c888cf\"",
+    "last_modified": "2026-07-13T07:16:32.254Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151620_0220_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151620_0220_V.jpeg",
+    "size": 3989504,
+    "etag": "\"edb47db7bf4a8cc2fab8b64ac979e758\"",
+    "last_modified": "2026-07-13T07:16:32.530Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151623_0221_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151623_0221_V.jpeg",
+    "size": 3653632,
+    "etag": "\"17cea263b5026051b3b23bc0af31a7a9\"",
+    "last_modified": "2026-07-13T07:16:32.952Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151625_0222_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151625_0222_V.jpeg",
+    "size": 3383296,
+    "etag": "\"16725d8fd659f42dc6e1a67fe90ddc4d\"",
+    "last_modified": "2026-07-13T07:16:33.285Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151627_0223_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151627_0223_V.jpeg",
+    "size": 3289088,
+    "etag": "\"31281fb5aecfb18fbfe418a67ca86328\"",
+    "last_modified": "2026-07-13T07:16:37.349Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151629_0224_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151629_0224_V.jpeg",
+    "size": 3264512,
+    "etag": "\"1b1522a0aa242cb2a145dab1735f80d9\"",
+    "last_modified": "2026-07-13T07:16:37.777Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151631_0225_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151631_0225_V.jpeg",
+    "size": 3264512,
+    "etag": "\"1e16974730bf98589cdfea53ae07c578\"",
+    "last_modified": "2026-07-13T07:16:38.192Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151633_0226_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151633_0226_V.jpeg",
+    "size": 3379200,
+    "etag": "\"352de23071ef17c0aef694152bbcd828\"",
+    "last_modified": "2026-07-13T07:16:42.342Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151635_0227_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151635_0227_V.jpeg",
+    "size": 3342336,
+    "etag": "\"df96adada320dc43b67a4db53cc15e7f\"",
+    "last_modified": "2026-07-13T07:16:42.794Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151638_0228_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151638_0228_V.jpeg",
+    "size": 3346432,
+    "etag": "\"712e5bb4d9a7f2fdc4262525d0fd08ac\"",
+    "last_modified": "2026-07-13T07:16:47.280Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151640_0229_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151640_0229_V.jpeg",
+    "size": 3522560,
+    "etag": "\"f9d5d88011374c93cea6af65a99f7f97\"",
+    "last_modified": "2026-07-13T07:16:47.540Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151642_0230_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151642_0230_V.jpeg",
+    "size": 3731456,
+    "etag": "\"7f337525f38d12699cf28725b9c2e88b\"",
+    "last_modified": "2026-07-13T07:16:52.239Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151644_0231_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151644_0231_V.jpeg",
+    "size": 4100096,
+    "etag": "\"fc6a5b909f1f906ce2422342f17b06d3\"",
+    "last_modified": "2026-07-13T07:16:52.620Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151646_0232_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151646_0232_V.jpeg",
+    "size": 4517888,
+    "etag": "\"f5bb1f332c4807342b5b760b6f35606a\"",
+    "last_modified": "2026-07-13T07:16:57.256Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151648_0233_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151648_0233_V.jpeg",
+    "size": 4775936,
+    "etag": "\"46188818f0292f3682b8ee84df060f88\"",
+    "last_modified": "2026-07-13T07:16:57.610Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151650_0234_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151650_0234_V.jpeg",
+    "size": 4669440,
+    "etag": "\"a4117d1dba68fec159bd3bec02b771b8\"",
+    "last_modified": "2026-07-13T07:16:58.115Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151653_0235_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151653_0235_V.jpeg",
+    "size": 4411392,
+    "etag": "\"a5148f69f48d204bfdecdaa3f70c0915\"",
+    "last_modified": "2026-07-13T07:17:02.414Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151655_0236_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151655_0236_V.jpeg",
+    "size": 4239360,
+    "etag": "\"cb0664fbbf15f1d1ecdadb81321231a1\"",
+    "last_modified": "2026-07-13T07:17:02.841Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151657_0237_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151657_0237_V.jpeg",
+    "size": 4202496,
+    "etag": "\"e59f959b6c38fb6f7122890bdcb3faa2\"",
+    "last_modified": "2026-07-13T07:17:07.264Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151659_0238_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151659_0238_V.jpeg",
+    "size": 4186112,
+    "etag": "\"c8e04f502477d86e98b3fb81f5aef6a0\"",
+    "last_modified": "2026-07-13T07:17:07.647Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151701_0239_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151701_0239_V.jpeg",
+    "size": 4132864,
+    "etag": "\"7223992d6034d12530ed5696845093d2\"",
+    "last_modified": "2026-07-13T07:17:12.432Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151703_0240_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151703_0240_V.jpeg",
+    "size": 4136960,
+    "etag": "\"f7597995091f102fbc8132a8e3b4a076\"",
+    "last_modified": "2026-07-13T07:17:12.934Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151706_0241_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151706_0241_V.jpeg",
+    "size": 4259840,
+    "etag": "\"78e54b974512d8e8fa92be07c99b324a\"",
+    "last_modified": "2026-07-13T07:17:13.404Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151708_0242_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151708_0242_V.jpeg",
+    "size": 4501504,
+    "etag": "\"db61cab432ff39f61ae0d161c4d40c9a\"",
+    "last_modified": "2026-07-13T07:17:17.276Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151710_0243_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151710_0243_V.jpeg",
+    "size": 4595712,
+    "etag": "\"ebee54181867ae2dc355df288e673a80\"",
+    "last_modified": "2026-07-13T07:17:17.626Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151712_0244_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151712_0244_V.jpeg",
+    "size": 4734976,
+    "etag": "\"e2b2d012052d732ad4f0f4056b1a6aae\"",
+    "last_modified": "2026-07-13T07:17:22.269Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151714_0245_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151714_0245_V.jpeg",
+    "size": 4440064,
+    "etag": "\"43bf1d3589cfbff340781fcc63fe4ea6\"",
+    "last_modified": "2026-07-13T07:17:22.710Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151716_0246_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151716_0246_V.jpeg",
+    "size": 4136960,
+    "etag": "\"3c513516aab1359edebdd87a949f04ab\"",
+    "last_modified": "2026-07-13T07:17:27.443Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151718_0247_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151718_0247_V.jpeg",
+    "size": 3862528,
+    "etag": "\"0f4009bb5d6aed8607f838226f839b3c\"",
+    "last_modified": "2026-07-13T07:17:27.782Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151721_0248_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151721_0248_V.jpeg",
+    "size": 3653632,
+    "etag": "\"20dacabc5059fbcb20e520d2a6ec267a\"",
+    "last_modified": "2026-07-13T07:17:28.110Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151723_0249_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151723_0249_V.jpeg",
+    "size": 3571712,
+    "etag": "\"17785b95368ce7a8bd9ccf856504f8b3\"",
+    "last_modified": "2026-07-13T07:17:32.276Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151725_0250_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151725_0250_V.jpeg",
+    "size": 3588096,
+    "etag": "\"85f6855b1aba73c01a6d964fd427da56\"",
+    "last_modified": "2026-07-13T07:17:32.564Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151727_0251_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151727_0251_V.jpeg",
+    "size": 3710976,
+    "etag": "\"59f1c0ca3e36b4386d4a8683c2a09992\"",
+    "last_modified": "2026-07-13T07:17:37.318Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151728_0252_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151728_0252_V.jpeg",
+    "size": 3756032,
+    "etag": "\"95c4bba2b903cb7babfbb2333b786b06\"",
+    "last_modified": "2026-07-13T07:17:37.727Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151730_0253_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151730_0253_V.jpeg",
+    "size": 3780608,
+    "etag": "\"527d6ea2905f6cf9aec4d54cb94e76cf\"",
+    "last_modified": "2026-07-13T07:17:42.468Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151732_0254_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151732_0254_V.jpeg",
+    "size": 3948544,
+    "etag": "\"1d383d018f86970b1598f9d79170fdb1\"",
+    "last_modified": "2026-07-13T07:17:42.978Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151735_0255_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151735_0255_V.jpeg",
+    "size": 4157440,
+    "etag": "\"d9f04dac590e71e96a422cb236cf270c\"",
+    "last_modified": "2026-07-13T07:17:43.509Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151737_0256_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151737_0256_V.jpeg",
+    "size": 4452352,
+    "etag": "\"895cc4b3a426daad17363f1965beac85\"",
+    "last_modified": "2026-07-13T07:17:47.294Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151739_0257_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151739_0257_V.jpeg",
+    "size": 4603904,
+    "etag": "\"ef76b41bfbd1d44ea8098095bd348543\"",
+    "last_modified": "2026-07-13T07:17:47.679Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151741_0258_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151741_0258_V.jpeg",
+    "size": 4509696,
+    "etag": "\"79b6ed7474a83950ff20939105668be5\"",
+    "last_modified": "2026-07-13T07:17:52.238Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151743_0259_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151743_0259_V.jpeg",
+    "size": 4456448,
+    "etag": "\"f674e2e43cad2594efab01f9e7d40e49\"",
+    "last_modified": "2026-07-13T07:17:52.574Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151745_0260_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151745_0260_V.jpeg",
+    "size": 4354048,
+    "etag": "\"6f8a3fff1a301f8b450e167ad7399a0b\"",
+    "last_modified": "2026-07-13T07:17:57.328Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151747_0261_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151747_0261_V.jpeg",
+    "size": 4169728,
+    "etag": "\"bb5e1f584ebfe0d692558b6d88b2988c\"",
+    "last_modified": "2026-07-13T07:17:57.767Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151750_0262_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151750_0262_V.jpeg",
+    "size": 4120576,
+    "etag": "\"453acf5f96bb11e8802a614dcea7c8c7\"",
+    "last_modified": "2026-07-13T07:17:58.135Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151752_0263_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151752_0263_V.jpeg",
+    "size": 4132864,
+    "etag": "\"0e7ca4c305cd9e4391b73667064328d8\"",
+    "last_modified": "2026-07-13T07:18:02.282Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151754_0264_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151754_0264_V.jpeg",
+    "size": 4063232,
+    "etag": "\"4c31389de2ecbf9217f9094eb8c3f1c4\"",
+    "last_modified": "2026-07-13T07:18:02.710Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151756_0265_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151756_0265_V.jpeg",
+    "size": 4087808,
+    "etag": "\"cd3a3b60c386e88b6228fcb8c3e8a9e4\"",
+    "last_modified": "2026-07-13T07:18:07.242Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151758_0266_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151758_0266_V.jpeg",
+    "size": 4169728,
+    "etag": "\"f8083adcc8fb017cb24b6ff6124a957d\"",
+    "last_modified": "2026-07-13T07:18:07.689Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151800_0267_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151800_0267_V.jpeg",
+    "size": 4263936,
+    "etag": "\"d1428fdf57c677ade2d694867e3da8fc\"",
+    "last_modified": "2026-07-13T07:18:12.396Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151803_0268_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151803_0268_V.jpeg",
+    "size": 4288512,
+    "etag": "\"cb30a2b5d8089e1de4ee26ca2bda50db\"",
+    "last_modified": "2026-07-13T07:18:12.951Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151805_0269_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151805_0269_V.jpeg",
+    "size": 4292608,
+    "etag": "\"8b6c63ab8b49cd85abee0633f0e8f144\"",
+    "last_modified": "2026-07-13T07:18:13.438Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151807_0270_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151807_0270_V.jpeg",
+    "size": 4382720,
+    "etag": "\"59da45e325f79a90de5d78ef38e24961\"",
+    "last_modified": "2026-07-13T07:18:17.444Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151809_0271_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151809_0271_V.jpeg",
+    "size": 4472832,
+    "etag": "\"0b1bbaca400c5f345c3d71da94a8f7da\"",
+    "last_modified": "2026-07-13T07:18:17.826Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151811_0272_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151811_0272_V.jpeg",
+    "size": 4378624,
+    "etag": "\"9947ba62d18959ec563e2898204fc31b\"",
+    "last_modified": "2026-07-13T07:18:22.313Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151813_0273_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151813_0273_V.jpeg",
+    "size": 4067328,
+    "etag": "\"8c34eefe42804a44a3ee612494112703\"",
+    "last_modified": "2026-07-13T07:18:22.634Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151815_0274_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151815_0274_V.jpeg",
+    "size": 3985408,
+    "etag": "\"d3718a919a3aed8d2c3262f7d2e608e6\"",
+    "last_modified": "2026-07-13T07:18:27.284Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151818_0275_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713151818_0275_V.jpeg",
+    "size": 3936256,
+    "etag": "\"c00b19866ace711c8ed79fc297b6df79\"",
+    "last_modified": "2026-07-13T07:18:27.735Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152018_0276_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152018_0276_V.jpeg",
+    "size": 3010560,
+    "etag": "\"72cf91de678821d5f60d8fbde4f15308\"",
+    "last_modified": "2026-07-13T07:20:27.239Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152022_0277_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152022_0277_V.jpeg",
+    "size": 3604480,
+    "etag": "\"ab4ee2a08411308171ba701ed86d6508\"",
+    "last_modified": "2026-07-13T07:20:32.230Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152024_0278_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152024_0278_V.jpeg",
+    "size": 3600384,
+    "etag": "\"7d9d8cdf002912320fa8b58cc2c197a6\"",
+    "last_modified": "2026-07-13T07:20:32.616Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152027_0279_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152027_0279_V.jpeg",
+    "size": 3731456,
+    "etag": "\"93081d1967cb72beff7d827c4967c7d3\"",
+    "last_modified": "2026-07-13T07:20:37.306Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152029_0280_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152029_0280_V.jpeg",
+    "size": 3764224,
+    "etag": "\"6712b39fb3e1eeca3b68749ad916c0c7\"",
+    "last_modified": "2026-07-13T07:20:37.827Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152031_0281_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152031_0281_V.jpeg",
+    "size": 3846144,
+    "etag": "\"9b5bec601db88e45312743fdd36321d0\"",
+    "last_modified": "2026-07-13T07:20:42.284Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152033_0282_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152033_0282_V.jpeg",
+    "size": 3805184,
+    "etag": "\"d7bfd82211fb9a38732bb64a80241017\"",
+    "last_modified": "2026-07-13T07:20:42.631Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152035_0283_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152035_0283_V.jpeg",
+    "size": 3948544,
+    "etag": "\"74a34343d1f078c39d2660d2b0e0e3e9\"",
+    "last_modified": "2026-07-13T07:20:47.455Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152037_0284_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152037_0284_V.jpeg",
+    "size": 4096000,
+    "etag": "\"578294b9cc482f1a44fd64de22cb1e00\"",
+    "last_modified": "2026-07-13T07:20:47.875Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152040_0285_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152040_0285_V.jpeg",
+    "size": 4071424,
+    "etag": "\"7311f903dbfa5c3afff35a52409d33ee\"",
+    "last_modified": "2026-07-13T07:20:48.231Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152042_0286_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152042_0286_V.jpeg",
+    "size": 4104192,
+    "etag": "\"7a7bca9b47c5a158d1ca86f101250968\"",
+    "last_modified": "2026-07-13T07:20:52.400Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152044_0287_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152044_0287_V.jpeg",
+    "size": 4042752,
+    "etag": "\"f5f4b142f922f25284bc27f12f0a4037\"",
+    "last_modified": "2026-07-13T07:20:53.000Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152046_0288_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152046_0288_V.jpeg",
+    "size": 4001792,
+    "etag": "\"6dfcb68b1444086e25f7f288e1ee0f07\"",
+    "last_modified": "2026-07-13T07:20:57.288Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152048_0289_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152048_0289_V.jpeg",
+    "size": 4075520,
+    "etag": "\"993588a74339d8a9792b2ac8651cbb9f\"",
+    "last_modified": "2026-07-13T07:20:57.661Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152050_0290_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152050_0290_V.jpeg",
+    "size": 4145152,
+    "etag": "\"d06842a7e20098f6ed2639322f539963\"",
+    "last_modified": "2026-07-13T07:21:02.379Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152052_0291_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152052_0291_V.jpeg",
+    "size": 4222976,
+    "etag": "\"161b24cbd134db5a452239e4e5269be6\"",
+    "last_modified": "2026-07-13T07:21:02.938Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152055_0292_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152055_0292_V.jpeg",
+    "size": 4206592,
+    "etag": "\"6167114c35086d84ac264c67faf18228\"",
+    "last_modified": "2026-07-13T07:21:03.290Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152057_0293_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152057_0293_V.jpeg",
+    "size": 4206592,
+    "etag": "\"b18387605a13bacc55fd9b9c53edc2a5\"",
+    "last_modified": "2026-07-13T07:21:07.338Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152059_0294_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152059_0294_V.jpeg",
+    "size": 4198400,
+    "etag": "\"e724162ac56198571287643c1087b74d\"",
+    "last_modified": "2026-07-13T07:21:07.675Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152101_0295_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152101_0295_V.jpeg",
+    "size": 4210688,
+    "etag": "\"0c051ffd64f6d91339a2813918ecafdd\"",
+    "last_modified": "2026-07-13T07:21:12.277Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152103_0296_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152103_0296_V.jpeg",
+    "size": 4374528,
+    "etag": "\"17debd0614ed770b395c60d4ac6b8d58\"",
+    "last_modified": "2026-07-13T07:21:12.635Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152105_0297_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152105_0297_V.jpeg",
+    "size": 4444160,
+    "etag": "\"389d69bb030b875e3203cca081bc7fc1\"",
+    "last_modified": "2026-07-13T07:21:17.416Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152107_0298_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152107_0298_V.jpeg",
+    "size": 4321280,
+    "etag": "\"d462ec7845ae271016b694bae1fac2fe\"",
+    "last_modified": "2026-07-13T07:21:17.983Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152110_0299_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152110_0299_V.jpeg",
+    "size": 4222976,
+    "etag": "\"34d9540e606e0f7c009ce34b66d6ee26\"",
+    "last_modified": "2026-07-13T07:21:18.416Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152112_0300_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152112_0300_V.jpeg",
+    "size": 4087808,
+    "etag": "\"cfa8d80207fa0e7be74031aca9f80977\"",
+    "last_modified": "2026-07-13T07:21:22.455Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152114_0301_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152114_0301_V.jpeg",
+    "size": 4001792,
+    "etag": "\"f88cf86b26e4c1a77f7b61c59b794c2e\"",
+    "last_modified": "2026-07-13T07:21:22.958Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152117_0302_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152117_0302_V.jpeg",
+    "size": 3846144,
+    "etag": "\"bf7148c8a013d5ba58f40feb1971a471\"",
+    "last_modified": "2026-07-13T07:21:27.387Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152119_0303_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152119_0303_V.jpeg",
+    "size": 3878912,
+    "etag": "\"b07911db80546f5bc810adeee3b4bd96\"",
+    "last_modified": "2026-07-13T07:21:27.879Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152122_0304_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152122_0304_V.jpeg",
+    "size": 3616768,
+    "etag": "\"ecb4ad67e0356ae0b73674626cdff57d\"",
+    "last_modified": "2026-07-13T07:21:32.456Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152124_0305_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152124_0305_V.jpeg",
+    "size": 3457024,
+    "etag": "\"745571c9cd0439772cdcac7d208acc51\"",
+    "last_modified": "2026-07-13T07:21:32.884Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152126_0306_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152126_0306_V.jpeg",
+    "size": 3571712,
+    "etag": "\"046b1e6d6befc76f5314e4204521f0b2\"",
+    "last_modified": "2026-07-13T07:21:33.273Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152128_0307_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152128_0307_V.jpeg",
+    "size": 3637248,
+    "etag": "\"696b6cca9ac7ee4e8af2f8e2fb9ab083\"",
+    "last_modified": "2026-07-13T07:21:37.276Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152130_0308_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152130_0308_V.jpeg",
+    "size": 3604480,
+    "etag": "\"76cebaf7ee7efc7d21a80115b7706c65\"",
+    "last_modified": "2026-07-13T07:21:37.659Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152132_0309_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152132_0309_V.jpeg",
+    "size": 3682304,
+    "etag": "\"a4b48f6a4b5eac39253d444317f7a209\"",
+    "last_modified": "2026-07-13T07:21:42.308Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152134_0310_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152134_0310_V.jpeg",
+    "size": 3883008,
+    "etag": "\"cd968242e25fec43dc48952712b6e38d\"",
+    "last_modified": "2026-07-13T07:21:42.876Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152136_0311_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152136_0311_V.jpeg",
+    "size": 3997696,
+    "etag": "\"03e7793888e79eb2b48aad3334dd5fbd\"",
+    "last_modified": "2026-07-13T07:21:43.387Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152139_0312_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152139_0312_V.jpeg",
+    "size": 3960832,
+    "etag": "\"e2c3d5bd3a250c9714de925520d5ec5e\"",
+    "last_modified": "2026-07-13T07:21:47.387Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152141_0313_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152141_0313_V.jpeg",
+    "size": 3940352,
+    "etag": "\"17c47478ce700a31a7222ecc57e2a86d\"",
+    "last_modified": "2026-07-13T07:21:47.772Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152143_0314_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152143_0314_V.jpeg",
+    "size": 3731456,
+    "etag": "\"81bb7b8cfe94cc24b17bfa58ae51ee19\"",
+    "last_modified": "2026-07-13T07:21:52.389Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152145_0315_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152145_0315_V.jpeg",
+    "size": 3825664,
+    "etag": "\"52548f4297a2a7bbf65a72eba20ba0bd\"",
+    "last_modified": "2026-07-13T07:21:52.869Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152147_0316_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152147_0316_V.jpeg",
+    "size": 4100096,
+    "etag": "\"414deab8f7821a27e0272fbfe861b3c3\"",
+    "last_modified": "2026-07-13T07:21:57.361Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152149_0317_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152149_0317_V.jpeg",
+    "size": 4100096,
+    "etag": "\"1e6da8f0e2f4fe772f36f7f0c2474d8f\"",
+    "last_modified": "2026-07-13T07:21:57.760Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152151_0318_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152151_0318_V.jpeg",
+    "size": 4186112,
+    "etag": "\"f8c76ba3fc71adb0dc74b65d2eae4847\"",
+    "last_modified": "2026-07-13T07:22:02.398Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152154_0319_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152154_0319_V.jpeg",
+    "size": 4374528,
+    "etag": "\"a2c3a976d7fd13ed2a8f66b4ae4f5edc\"",
+    "last_modified": "2026-07-13T07:22:02.795Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152156_0320_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152156_0320_V.jpeg",
+    "size": 4489216,
+    "etag": "\"aed411b465439cc286a416069f536924\"",
+    "last_modified": "2026-07-13T07:22:03.174Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152158_0321_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152158_0321_V.jpeg",
+    "size": 4284416,
+    "etag": "\"d08388f83ee54dbcf6f95d403821f6c0\"",
+    "last_modified": "2026-07-13T07:22:07.363Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152200_0322_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152200_0322_V.jpeg",
+    "size": 4206592,
+    "etag": "\"0f4eacf0372f569638ae2900b2bdef0c\"",
+    "last_modified": "2026-07-13T07:22:07.772Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152202_0323_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152202_0323_V.jpeg",
+    "size": 4083712,
+    "etag": "\"d9b9f61a37c8f1ea3c18f20b175dcdcb\"",
+    "last_modified": "2026-07-13T07:22:12.380Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152204_0324_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152204_0324_V.jpeg",
+    "size": 4141056,
+    "etag": "\"94f77a80e344f78eece51d6681045471\"",
+    "last_modified": "2026-07-13T07:22:12.792Z",
+    "virtual": false
+  },
+  {
+    "kind": "file",
+    "key": "ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152207_0325_V.jpeg",
+    "url": "https://lxtest.zhuoyilingxi.com:8088/minio-src/zm-zq-test/ktdTest/8UUXN9P00A0PC8/20260713/467645532032213248/DJI_202607131502_001_467645532032213248/DJI_20260713152207_0325_V.jpeg",
+    "size": 4169728,
+    "etag": "\"46b6f8474f7b9cb79d7c85235720ce8e\"",
+    "last_modified": "2026-07-13T07:22:17.313Z",
+    "virtual": false
+  }
+]
