@@ -1,8 +1,8 @@
 # PG 操作文件：倾斜摄影障碍网格和路径数据
 
-本文件负责把 WebODM 产出的 DSM、点云和模型元数据写入现有 PostgreSQL/PostGIS 库 `ktd_lx_2026gis`，生成三维红色障碍网格、橙色代价区域和蓝色可行路径数据。
+本文件负责把 WebODM 产出的 DSM、点云和模型元数据写入现有 PostgreSQL/PostGIS 库 `ktd_lx_test`，生成三维红色障碍网格、橙色代价区域和蓝色可行路径数据。
 
-**核心原则**：不另起 `uav` schema，不新建整套成果归档表，只在现有体系里新增"项目块 + 期次"两个维度。
+**核心原则**：不另起 `uav` schema，不新建整套成果归档表，只在现有体系里新增"项目 + 期次"两个维度。
 
 ## 目录
 
@@ -10,10 +10,10 @@
 - [2. 前置数据](#2-前置数据)
 - [3. 与当前工程的对应关系](#3-与当前工程的对应关系)
 - [4. 库和扩展（复用现有）](#4-库和扩展复用现有)
-- [5. 分块 + 双表命名规则](#5-分块--双表命名规则)
+- [5. 双表命名规则](#5-双表命名规则)
 - [6. DSM / DTM 导入](#6-dsm--dtm-导入)
   - [6.1 raster2pgsql](#61-raster2pgsql照搬-6demmd-流程)
-  - [6.2 块配置登记与双表切换](#62-块配置登记与双表切换)
+  - [6.2 项目配置登记与双表切换](#62-项目配置登记与双表切换)
 - [7. 高程采样：统一选源函数](#7-高程采样统一选源函数)
   - [7.1 高程数据源的选择规则](#71-高程数据源的选择规则)
   - [7.2 新增统一选源函数 gis_ground_z()](#72-新增统一选源函数-gis_ground_z)
@@ -24,7 +24,7 @@
 - [9. 自动入库与展示流程](#9-自动入库与展示流程)
   - [9.1 一次自动入库的标准动作](#91-一次自动入库的标准动作)
   - [9.2 回滚](#92-回滚)
-  - [9.3 只飞了一小块怎么办](#93-只飞了一小块怎么办)
+  - [9.3 首次飞 / 重飞 两种场景](#93-首次飞--重飞-两种场景)
 - [10. PG 验收顺序](#10-pg-验收顺序)
 - [11. 更新全省 gis_dem_henan 的方案](#11-更新全省-gis_dem_henan-的方案)
   - [11.1 与叠加查询方案的取舍](#111-与叠加查询方案的取舍)
@@ -42,7 +42,7 @@
 
 1. **数据入库**
    - 环节：数据入库
-   - 效果：按"项目块-期次"把 `dsm.tif` 切成栅格表，一块一期一表，可追溯、可回滚
+   - 效果：按"项目-期次"把 `dsm.tif` 导入栅格表（active / staging 双表），可切换、可回滚
 2. **障碍识别**
    - 环节：障碍识别
    - 效果：DSM 低于 `飞行净空` 的体素被打上 `block_mask & 4`，与电子围栏（`&1`）、建筑（`&2`）叠加
@@ -67,11 +67,11 @@ WebODM 下载和成果归档见 [WebODM操作.md](./WebODM操作.md) 第 6 节�
 1. **`dsm.tif`**
    - 数据：`dsm.tif`
    - 要求：**必须**
-   - 用途：按"项目块-期次"导入 Raster，生成障碍网格；一块一期一表
+   - 用途：按"项目-期次"导入 Raster，生成障碍网格
 2. **`dtm.tif`**
    - 数据：`dtm.tif`
    - 要求：**必须**
-   - 用途：按"项目块-期次"导入 Raster（双表模式），用于区块内精细地面高程；区块外/NoData 自动兜底 `public.gis_dem_henan`
+   - 用途：按"项目-期次"导入 Raster（双表模式），用于项目区精细地面高程；项目区外/NoData 自动兜底 `public.gis_dem_henan`
 3. **点云文件**
    - 数据：`.las` 或 `.laz`
    - 要求：建议
@@ -117,12 +117,12 @@ gis_astar_3d_flight_plan_build()
 
 本次倾斜摄影在现有体系上新增以下对象（其余路径规划、电子围栏、建筑打标函数全部沿用）：
 
-1. **`public.tilt_block` 表**：登记每个块的 active DSM/DTM 表名、footprint、期次
-2. **每块 4 张栅格表**：`gis_dsm_/gis_dtm_<proj>_<block>_active/staging`（DSM + DTM 各一张 active、一张 staging）
-3. **`gis_ground_z(geom)`**：统一地面高程选源，块内走精细 DTM、块外兜底全省 DEM
-4. **`gis_mark_dsm_obstacle(...)`**：按块当前生效 DSM 写 `block_mask & 4`
-5. **`gis_building_height_report(...)`**：按块输出建筑标称高度与 DSM 校准真实高度（见 7.3.1）
-6. **`gis_dem_patch_update(...)`**：可选，把块 DTM 物理回写全省 gis_dem_henan（见第 11 节）
+1. **`public.tilt_block` 表**：登记项目的 active DSM/DTM 表名、footprint、期次（每项目一行）
+2. **每项目 4 张栅格表**：`gis_dsm_/gis_dtm_<proj>_active/staging`（DSM + DTM 各一张 active、一张 staging）
+3. **`gis_ground_z(geom)`**：统一地面高程选源，项目区内走精细 DTM、区外兜底全省 DEM
+4. **`gis_mark_dsm_obstacle(...)`**：按项目当前生效 DSM 写 `block_mask & 4`
+5. **`gis_building_height_report(...)`**：按项目输出建筑标称高度与 DSM 校准真实高度（见 7.3.1）
+6. **`gis_dem_patch_update(...)`**：可选，把项目 DTM 物理回写全省 gis_dem_henan（见第 11 节）
 
 ## 4. 库和扩展（复用现有）
 
@@ -135,7 +135,7 @@ CREATE EXTENSION IF NOT EXISTS postgis_raster;
 
 1. **数据库**
    - 项：数据库
-   - 现有值：`ktd_lx_2026gis`
+   - 现有值：`ktd_lx_test`
 2. **主机**
    - 项：主机
    - 现有值：`192.168.110.6:5432`
@@ -149,70 +149,71 @@ CREATE EXTENSION IF NOT EXISTS postgis_raster;
    - 项：垂直基准
    - 现有值：必须在项目字典里注明（正高 / 相对高 / 椭球高）
 
-## 5. 分块 + 双表命名规则
+## 5. 双表命名规则
 
-每块只维护四张表：DSM 两张 + DTM 两张。一张**最终生效**、一张**本次更新待切换**，不做历史多期堆叠，避免数据库膨胀。
+每个项目只维护四张表：DSM 两张 + DTM 两张。一张**最终生效**、一张**本次更新待切换**，不做历史多期堆叠，避免数据库膨胀。
 
 ~~~text
 -- 最终生效表（切换后读这张）
-public.gis_dsm_<project>_<block>_active
-public.gis_dtm_<project>_<block>_active
+public.gis_dsm_<project>_active
+public.gis_dtm_<project>_active
 
 -- 本次更新临时表（新一期先导入这里，验证通过再切换）
-public.gis_dsm_<project>_<block>_staging
-public.gis_dtm_<project>_<block>_staging
+public.gis_dsm_<project>_staging
+public.gis_dtm_<project>_staging
 ~~~
 
 1. **`<project>`**
    - 要素：`<project>`
    - 示例：`proj01`（项目缩写）
    - 说明：项目缩写，小写英文
-2. **`<block>`**
-   - 要素：`<block>`
-   - 示例：`b01`
-   - 说明：项目内的块编号，一次航飞可能只覆盖 `b01`、`b02` 中的一块
+2. **后缀**
+   - 要素：`_active` / `_staging`
+   - 说明：`active` 是当前生效表，`staging` 是本次更新的临时表
+
+**期次不进表名**：重飞同一片区域时，staging 导入新成果 → 切换成 active，表名不变；期次只记在 `tilt_block.active_period` 字段里。
 
 示例：
 
-1. **`public.gis_dsm_proj01_b01_active`**
-   - 表名：`public.gis_dsm_proj01_b01_active`
-   - 含义：proj01 项目 b01 块当前最终生效的 DSM，网格计算读这张
-2. **`public.gis_dtm_proj01_b01_active`**
-   - 表名：`public.gis_dtm_proj01_b01_active`
-   - 含义：proj01 项目 b01 块当前最终生效的 DTM，区块内精细地面高程
-3. **`public.gis_dsm_proj01_b01_staging`**
-   - 表名：`public.gis_dsm_proj01_b01_staging`
-   - 含义：proj01 项目 b01 块本次新入库的临时 DSM，验证通过后切换成 active
-4. **`public.gis_dtm_proj01_b01_staging`**
-   - 表名：`public.gis_dtm_proj01_b01_staging`
-   - 含义：proj01 项目 b01 块本次新入库的临时 DTM
+1. **`public.gis_dsm_proj01_active`**
+   - 表名：`public.gis_dsm_proj01_active`
+   - 含义：proj01 项目当前最终生效的 DSM，网格计算读这张
+2. **`public.gis_dtm_proj01_active`**
+   - 表名：`public.gis_dtm_proj01_active`
+   - 含义：proj01 项目当前最终生效的 DTM，项目区精细地面高程
+3. **`public.gis_dsm_proj01_staging`**
+   - 表名：`public.gis_dsm_proj01_staging`
+   - 含义：proj01 项目本次新入库的临时 DSM，验证通过后切换成 active
+4. **`public.gis_dtm_proj01_staging`**
+   - 表名：`public.gis_dtm_proj01_staging`
+   - 含义：proj01 项目本次新入库的临时 DTM
 
-**块的外廓**（footprint）用一张配置表登记：
+**项目区外廓**（footprint）用一张配置表登记：
 
 ~~~sql
--- 倾斜项目块配置：记录 active 表和元数据，staging 表名按规则推导
+-- 倾斜项目配置：每项目一行，记录 active 表和元数据，staging 表名按规则推导
 CREATE TABLE IF NOT EXISTS public.tilt_block (
   id bigserial PRIMARY KEY,
   project_code text NOT NULL,
-  block_code text NOT NULL,
+  block_code text NOT NULL DEFAULT 'default',  -- 每项目一行，占位用，不进表名
   footprint geometry(Polygon, 4326) NOT NULL,
   active_period text NOT NULL,              -- 当前 active 表对应的期次，例如 '202612'
-  active_table  text NOT NULL,             -- 当前生效 DSM 表名，例如 'public.gis_dsm_proj01_b01_active'
-  dtm_active_table text,                  -- 当前生效 DTM 表名，例如 'public.gis_dtm_proj01_b01_active'
+  active_table  text NOT NULL,             -- 当前生效 DSM 表名，例如 'public.gis_dsm_proj01_active'
+  dtm_active_table text,                  -- 当前生效 DTM 表名，例如 'public.gis_dtm_proj01_active'
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (project_code, block_code)
 );
 CREATE INDEX IF NOT EXISTS idx_tilt_block_geom ON public.tilt_block USING gist (footprint);
 
 -- 表和字段注释
-COMMENT ON TABLE public.tilt_block IS '倾斜摄影项目块配置：每个块对应一张 active DSM 和一张 active DTM 栅格表';
+COMMENT ON TABLE public.tilt_block IS '倾斜项目配置：每项目一行，对应一张 active DSM 和一张 active DTM 栅格表';
 COMMENT ON COLUMN public.tilt_block.id IS '主键';
 COMMENT ON COLUMN public.tilt_block.project_code IS '项目缩写，如 proj01';
-COMMENT ON COLUMN public.tilt_block.block_code IS '块编号，如 b01；一次航飞可能只覆盖一块';
-COMMENT ON COLUMN public.tilt_block.footprint IS '块外廓范围，EPSG:4326';
+COMMENT ON COLUMN public.tilt_block.block_code IS '占位字段，每项目固定 default，不进表名';
+COMMENT ON COLUMN public.tilt_block.footprint IS '项目区外廓范围，EPSG:4326';
 COMMENT ON COLUMN public.tilt_block.active_period IS '当前 active 表对应的期次，格式 YYYYMM';
-COMMENT ON COLUMN public.tilt_block.active_table IS '当前生效 DSM 栅格表全名，如 public.gis_dsm_proj01_b01_active';
-COMMENT ON COLUMN public.tilt_block.dtm_active_table IS '当前生效 DTM 栅格表全名；为空表示该块没入过 DTM，走全省 gis_dem_henan 兜底';
+COMMENT ON COLUMN public.tilt_block.active_table IS '当前生效 DSM 栅格表全名，如 public.gis_dsm_proj01_active';
+COMMENT ON COLUMN public.tilt_block.dtm_active_table IS '当前生效 DTM 栅格表全名；为空表示没入过 DTM，走全省 gis_dem_henan 兜底';
 COMMENT ON COLUMN public.tilt_block.updated_at IS '最近一次切换时间';
 ~~~
 
@@ -220,28 +221,49 @@ COMMENT ON COLUMN public.tilt_block.updated_at IS '最近一次切换时间';
 
 ### 6.1 raster2pgsql（照搬 6.DEM.md 流程）
 
-普通 PowerShell 窗口执行（不要在 PS5 里直接 `>` 重定向）：
+在**普通 cmd 窗口**执行（不要在 PowerShell 里直接 `>` 重定向）。密码里含 `!`，必须先 `set PGPASSWORD` 单独一行，**不要**用 `cmd /c "... && psql ... -c \"...\""` 包裹，会被 cmd 吞掉引号和 `!`。
 
-~~~powershell
-# 第 0 步：先清上一期残留的 staging（上次验证失败时可能没切），避免 raster2pgsql 报"表已存在"
-cmd /c "set PGPASSWORD=Ktd@postSQL@2026!@#&& psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_2026gis -c ""DROP TABLE IF EXISTS public.gis_dsm_proj01_b01_staging; DROP TABLE IF EXISTS public.gis_dtm_proj01_b01_staging;"""
+**第 0 步：清理上一期残留的 staging（上次验证失败时可能没切）**
 
-# 第 1 步：生成 SQL（DSM 和 DTM 各自导入到 staging 表）
-cmd /c "raster2pgsql -s 4326 -I -C -M -t 256x256 ""D:\tilt\<proj01>\b01\dsm.tif"" public.gis_dsm_proj01_b01_staging > D:\tilt\<proj01>\b01\gis_dsm_proj01_b01_staging.sql"
-cmd /c "raster2pgsql -s 4326 -I -C -M -t 256x256 ""D:\tilt\<proj01>\b01\dtm.tif"" public.gis_dtm_proj01_b01_staging > D:\tilt\<proj01>\b01\gis_dtm_proj01_b01_staging.sql"
-
-# 第 2 步：导入 staging 表
-cmd /c "set PGPASSWORD=Ktd@postSQL@2026!@#&& psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_2026gis -f D:\tilt\<proj01>\b01\gis_dsm_proj01_b01_staging.sql"
-cmd /c "set PGPASSWORD=Ktd@postSQL@2026!@#&& psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_2026gis -f D:\tilt\<proj01>\b01\gis_dtm_proj01_b01_staging.sql"
-
-# 第 3 步：验证切片数
-cmd /c "set PGPASSWORD=Ktd@postSQL@2026!@#&& psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_2026gis -c ""SELECT COUNT(*) FROM public.gis_dsm_proj01_b01_staging;"""
-cmd /c "set PGPASSWORD=Ktd@postSQL@2026!@#&& psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_2026gis -c ""SELECT COUNT(*) FROM public.gis_dtm_proj01_b01_staging;"""
+~~~cmd
+set PGPASSWORD=KtdpostSQL@2026!@#
+psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -c "DROP TABLE IF EXISTS public.gis_dsm_proj01_staging;"
+psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -c "DROP TABLE IF EXISTS public.gis_dtm_proj01_staging;"
 ~~~
+
+**第 1 步：生成 SQL（raster2pgsql 输出重定向到 .sql 文件）**
+
+~~~cmd
+raster2pgsql -s 4326 -I -C -M -t 256x256 "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\dsm.tif" public.gis_dsm_proj01_staging > D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dsm_proj01_staging.sql
+raster2pgsql -s 4326 -I -C -M -t 256x256 "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\dtm.tif" public.gis_dtm_proj01_staging > D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dtm_proj01_staging.sql
+~~~
+
+**第 2 步：导入 staging 表（psql -f 执行上一步生成的 .sql）**
+
+~~~cmd
+psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -f D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dsm_proj01_staging.sql
+psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -f D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dtm_proj01_staging.sql
+~~~
+
+**第 3 步：验证切片数**
+
+~~~cmd
+psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -c "SELECT COUNT(*) FROM public.gis_dsm_proj01_staging;"
+psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -c "SELECT COUNT(*) FROM public.gis_dtm_proj01_staging;"
+~~~
+
+**第 4 步：补表注释**（raster2pgsql 不会自动生成 COMMENT）
+
+~~~cmd
+psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -c "COMMENT ON TABLE public.gis_dsm_proj01_staging IS 'proj01 项目本次新入库的临时 DSM（含建筑/树冠/屋顶），验证通过后切换成 gis_dsm_proj01_active';"
+psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -c "COMMENT ON TABLE public.gis_dtm_proj01_staging IS 'proj01 项目本次新入库的临时 DTM（裸地面，去建筑/树冠），验证通过后切换成 gis_dtm_proj01_active';"
+~~~
+
+> **多库切换**：DEV 用 `192.168.110.6:5432`，TEST 用 `192.168.110.15:5432`，正式用 `101.201.32.79:15432`。改 host / port / 库名即可，命令其余部分不变。
 
 必须确认 SRID、像元大小、NoData 和范围；坐标错误时重新生成 Raster，不要只修改数据库 SRID 标签。staging 验证不通过则 DROP 掉重来，不切换。
 
-### 6.2 块配置登记与双表切换
+### 6.2 项目配置登记与双表切换
 
 staging 表验证通过后，在一个事务里完成切换。**DSM 永远切换；DTM 是否切换取决于本次是否重新生成了 dtm.tif**——没生成的话，旧 active 保持不动，避免把还有效的 DTM 表 DROP 掉。
 
@@ -250,27 +272,27 @@ staging 表验证通过后，在一个事务里完成切换。**DSM 永远切换
 BEGIN;
 
 -- 1. DSM：旧 active → DROP，staging → RENAME
-DROP TABLE IF EXISTS public.gis_dsm_proj01_b01_active;
-ALTER TABLE public.gis_dsm_proj01_b01_staging RENAME TO gis_dsm_proj01_b01_active;
+DROP TABLE IF EXISTS public.gis_dsm_proj01_active;
+ALTER TABLE public.gis_dsm_proj01_staging RENAME TO gis_dsm_proj01_active;
 
 -- 2. DTM（仅当本次重新跑过 6.1 的 dtm 导入时才执行下面两条）：
 --    若本次没动 dtm.tif，把这一段注释掉，dtm_active_table 保持原值
--- DROP TABLE IF EXISTS public.gis_dtm_proj01_b01_active;
--- ALTER TABLE public.gis_dtm_proj01_b01_staging RENAME TO gis_dtm_proj01_b01_active;
+-- DROP TABLE IF EXISTS public.gis_dtm_proj01_active;
+-- ALTER TABLE public.gis_dtm_proj01_staging RENAME TO gis_dtm_proj01_active;
 
--- 3. 更新块配置（dtm_active_table 没切时保留原值）
+-- 3. 更新项目配置（block_code 固定 default；dtm_active_table 没切时保留原值）
 INSERT INTO public.tilt_block(
   project_code, block_code, footprint, active_period, active_table, dtm_active_table
 )
 VALUES (
-  'proj01', 'b01',
+  'proj01', 'default',
   ST_GeomFromText(
     'POLYGON((<xmin> <ymin>,<xmax> <ymin>,<xmax> <ymax>,<xmin> <ymax>,<xmin> <ymin>))',
     4326
   ),
   to_char(now(), 'YYYYMM'),
-  'public.gis_dsm_proj01_b01_active',
-  'public.gis_dtm_proj01_b01_active'   -- 若本次没切 DTM，改成 (SELECT dtm_active_table FROM public.tilt_block WHERE project_code='proj01' AND block_code='b01')
+  'public.gis_dsm_proj01_active',
+  'public.gis_dtm_proj01_active'   -- 若本次没切 DTM，改成 (SELECT dtm_active_table FROM public.tilt_block WHERE project_code='proj01' AND block_code='default')
 )
 ON CONFLICT (project_code, block_code) DO UPDATE
   SET active_period    = EXCLUDED.active_period,
@@ -294,17 +316,17 @@ public.gis_dem_elevation_base(p_geom geometry, p_dem_table text)
 
 ### 7.1 高程数据源的选择规则
 
-1. **区块内（已飞过的块）**：用精细 DTM（`gis_dtm_<project>_<block>_active`），厘米级精度
-2. **区块外 或 块内 DTM 是 NoData**：兜底走全省粗 DEM（`public.gis_dem_henan`），米级精度
-3. **不物理覆盖 `gis_dem_henan`**：全省底图保持不变，飞行区块的精细高程独立存表
+1. **项目区内**：用精细 DTM（`gis_dtm_<project>_active`），厘米级精度
+2. **项目区外 或 区内 DTM 是 NoData**：兜底走全省粗 DEM（`public.gis_dem_henan`），米级精度
+3. **不物理覆盖 `gis_dem_henan`**：全省底图保持不变，项目区的精细高程独立存表
 
 ### 7.2 新增统一选源函数 `gis_ground_z()`
 
-调用方永远只调这一个函数，不用关心"这个点在不在飞行块内"：
+调用方永远只调这一个函数，不用关心"这个点在不在项目区内"：
 
 ~~~sql
 -- 函数：gis_ground_z
--- 作用：统一地面高程入口。点在飞行块内走精细 DTM，块外/NoData 兜底走全省 gis_dem_henan
+-- 作用：统一地面高程入口。点在项目区内走精细 DTM，区外/NoData 兜底走全省 gis_dem_henan
 -- 参数：p_geom 采样点几何（EPSG:4326）
 -- 返回：地面高程 Z
 CREATE OR REPLACE FUNCTION public.gis_ground_z(p_geom geometry)
@@ -314,28 +336,28 @@ DECLARE
   v_dtm_table text;
   v_z double precision;
 BEGIN
-  -- 1. 查点落在哪个块内（footprint 是 polygon 走 GiST 索引；此处不是栅格，与"rast && 点"不同，无需移除 ST_Intersects）
+  -- 1. 查点落在哪个项目区内（footprint 是 polygon 走 GiST 索引；此处不是栅格，与"rast && 点"不同，无需移除 ST_Intersects）
   SELECT b.dtm_active_table INTO v_dtm_table
   FROM public.tilt_block b
   WHERE b.dtm_active_table IS NOT NULL
     AND ST_Intersects(b.footprint, p_geom)
   LIMIT 1;
 
-  -- 2. 块内：用精细 DTM
+  -- 2. 区内：用精细 DTM
   IF v_dtm_table IS NOT NULL THEN
     v_z := public.gis_dem_elevation_base(p_geom, v_dtm_table);
     IF v_z IS NOT NULL THEN
       RETURN v_z;
     END IF;
-    -- 块内 dtm 是 NoData（水面/阴影）→ 继续兜底全省 DEM
+    -- 区内 dtm 是 NoData（水面/阴影）→ 继续兜底全省 DEM
   END IF;
 
-  -- 3. 块外 或 块内 NoData → 全省 DEM
+  -- 3. 区外 或 区内 NoData → 全省 DEM
   RETURN public.gis_dem_elevation_base(p_geom, 'public.gis_dem_henan');
 END;
 $$;
 
-COMMENT ON FUNCTION public.gis_ground_z IS '统一地面高程入口：块内走精细 DTM，块外/NoData 兜底走全省 gis_dem_henan';
+COMMENT ON FUNCTION public.gis_ground_z IS '统一地面高程入口：区内走精细 DTM，区外/NoData 兜底走全省 gis_dem_henan';
 ~~~
 
 ### 7.3 建筑相对高度
@@ -347,20 +369,20 @@ SELECT
   public.gis_dem_elevation_base(p_geom, active_table)
     - public.gis_ground_z(p_geom)                       AS building_height_m
 FROM public.tilt_block
-WHERE project_code = 'proj01' AND block_code = 'b01';
+WHERE project_code = 'proj01' AND block_code = 'default';
 ~~~
 
 ### 7.3.1 建筑高度清单（DSM 校准）
 
-按"项目 + 块"一次性拉出所有建筑的**标称高度**和**DSM 反推真实高度**，用于校验矢量数据里 `height` 不准的部分。复用现有 `gis_buildings_<project_id>`、`gis_dem_elevation_base`、`gis_ground_z`，不新建表、不改 `gis_mark_buildings`。
+按"项目"一次性拉出所有建筑的**标称高度**和**DSM 反推真实高度**，用于校验矢量数据里 `height` 不准的部分。复用现有 `gis_buildings_<project_id>`、`gis_dem_elevation_base`、`gis_ground_z`，不新建表、不改 `gis_mark_buildings`。
 
 ~~~sql
 -- 函数：gis_building_height_report
--- 作用：输出指定块内所有建筑的标称/校准高度清单
+-- 作用：输出项目区内所有建筑的标称/校准高度清单
 -- 参数：
 --   p_project_id   : 对应 gis_buildings_<project_id> 的项目ID
 --   p_project_code : 项目缩写，如 proj01，用于查 tilt_block 取 active_table 和 footprint
---   p_block_code   : 块编号，如 b01
+--   p_block_code   : 占位，默认 'default'，不进表名
 -- 返回：building_id / height_nominal（矢量标称） / height_real（DSM屋顶Z - 地面Z）
 -- 实现思路：
 --   1) 从 tilt_block 取 active_table（DSM）和 footprint
@@ -369,7 +391,7 @@ WHERE project_code = 'proj01' AND block_code = 'b01';
 CREATE OR REPLACE FUNCTION public.gis_building_height_report(
   p_project_id text,
   p_project_code text,
-  p_block_code text
+  p_block_code text DEFAULT 'default'
 ) RETURNS TABLE (
   building_id    text,
   height_numeric numeric,
@@ -381,7 +403,7 @@ DECLARE
   v_dsm_table      text;
   v_footprint      geometry;
 BEGIN
-  -- 1. 拼出项目建筑表名 + 取块的 DSM 表和外廓
+  -- 1. 拼出项目建筑表名 + 取项目区的 DSM 表和外廓
   v_building_table := 'gis_buildings_' || p_project_id;
 
   SELECT b.active_table, b.footprint
@@ -391,7 +413,7 @@ BEGIN
     AND b.block_code   = p_block_code;
 
   IF v_dsm_table IS NULL THEN
-    RAISE EXCEPTION '块未配置：%/%', p_project_code, p_block_code;
+    RAISE EXCEPTION '项目未配置：%/%', p_project_code, p_block_code;
   END IF;
 
   -- 2. 逐建筑输出：用 DSM 与建筑面的交集 max 当屋顶Z，中心点 gis_ground_z 当地面Z
@@ -417,17 +439,17 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.gis_building_height_report IS
-  '按块输出建筑标称高度和DSM校准真实高度（DSM屋顶Z - 地面Z）';
+  '按项目输出建筑标称高度和DSM校准真实高度（DSM屋顶Z - 地面Z）';
 
 -- 调用示例：
--- SELECT * FROM public.gis_building_height_report('<project_id>', 'proj01', 'b01');
+-- SELECT * FROM public.gis_building_height_report('<project_id>', 'proj01');
 ~~~
 
 ### 7.4 速查：什么时候用哪个源
 
-1. **还没飞过的区块**：自动走全省 DEM（无需手动判断）
-2. **已飞过的区块内**：自动走精细 DTM（无需手动判断）
-3. **已飞过的区块内 DSM**：用 `gis_dem_elevation_base(geom, active_table)` 取当前生效 DSM
+1. **还没飞过的项目区**：自动走全省 DEM（无需手动判断）
+2. **已飞过的项目区内**：自动走精细 DTM（无需手动判断）
+3. **已飞过的项目区内 DSM**：用 `gis_dem_elevation_base(geom, active_table)` 取当前生效 DSM
 4. **想知道某点的最终地面高程**：直接调 `gis_ground_z(geom)`，自动选源
 
 ## 8. 网格生成：复用 `gis_grid_nodes_<project_id>`
@@ -453,17 +475,17 @@ COMMENT ON FUNCTION public.gis_building_height_report IS
    - 含义：临时/人工标记
    - 由谁写入：预留
 
-新增一个最小函数，按"块 + clearance"把 DSM 命中的体素写到 `block_mask & 4`：
+新增一个最小函数，按"项目 + clearance"把 DSM 命中的体素写到 `block_mask & 4`：
 
 ~~~sql
 -- 函数：gis_mark_dsm_obstacle
--- 作用：把项目网格表中，位于指定块当前生效 DSM 下方（含 clearance）的体素标记为 DSM 障碍
+-- 作用：把项目网格表中，位于项目区当前生效 DSM 下方（含 clearance）的体素标记为 DSM 障碍
 -- 参数：
 --   p_project_id   : 对应 gis_grid_nodes_<project_id> 的 project_id，用于定位网格表
 --   p_project_code : 项目缩写，如 proj01，用于查 tilt_block
---   p_block_code   : 块编号，如 b01
+--   p_block_code   : 占位，默认 'default'，不进表名
 --   p_clearance    : 飞行净空（米），默认 15；网格点 z <= dsm_z + clearance 即视为障碍
--- 返回：code=200 成功，400 块未配置；msg 为描述信息
+-- 返回：code=200 成功，400 项目未配置；msg 为描述信息
 -- 实现思路（伪 SQL，落地时按项目网格表字段调整）：
 --   1) 从 public.tilt_block 取 active_table
 --   2) 先清旧 block_mask & ~4
@@ -472,7 +494,7 @@ COMMENT ON FUNCTION public.gis_building_height_report IS
 CREATE OR REPLACE FUNCTION public.gis_mark_dsm_obstacle(
   p_project_id text,
   p_project_code text,
-  p_block_code text,
+  p_block_code text DEFAULT 'default',
   p_clearance double precision DEFAULT 15
 )
 RETURNS TABLE (code integer, msg text)
@@ -482,19 +504,19 @@ DECLARE
   v_grid_table text;
   v_footprint geometry;
 BEGIN
-  -- 1. 取当前生效 DSM 表和块范围（footprint 用于把清/写限定到本块）
+  -- 1. 取当前生效 DSM 表和项目区范围（footprint 用于把清/写限定到项目区）
   SELECT active_table, footprint INTO v_dsm_table, v_footprint
   FROM public.tilt_block
   WHERE project_code = p_project_code AND block_code = p_block_code;
 
   IF v_dsm_table IS NULL THEN
-    RETURN QUERY SELECT 400, format('块未配置：%s/%s', p_project_code, p_block_code);
+    RETURN QUERY SELECT 400, format('项目未配置：%s/%s', p_project_code, p_block_code);
     RETURN;
   END IF;
 
   v_grid_table := format('gis_grid_nodes_%s', p_project_id);
 
-  -- 2. 只清本块范围内的旧 DSM 阻塞位（不能整表清，否则其他块的 &4 会被抹掉）
+  -- 2. 只清项目区范围内的旧 DSM 阻塞位（不能整表清，否则非 DSM 区的 &4 会被误清）
   EXECUTE format(
     'UPDATE %s n SET block_mask = block_mask & ~4
      WHERE n.block_mask & 4 = 4
@@ -519,7 +541,7 @@ END;
 $$;
 
 -- 函数注释
-COMMENT ON FUNCTION public.gis_mark_dsm_obstacle IS '按块当前生效 DSM 表，把下方体素标记为 DSM 障碍（block_mask & 4）';
+COMMENT ON FUNCTION public.gis_mark_dsm_obstacle IS '按项目当前生效 DSM 表，把下方体素标记为 DSM 障碍（block_mask & 4）';
 ~~~
 
 路径经过的体素是否显示为蓝色，由前端读取 `gis_grid_nodes_<project_id>` 时按"路径覆盖范围"过滤即可，不需要专门往表里写 `display_class = 'BLUE'`。
@@ -543,7 +565,7 @@ LIMIT $7;
   "project": "proj01",
   "gridTable": "gis_grid_nodes_proj01",
   "blocks": [
-    {"block": "b01", "period": "202612", "table": "public.gis_dsm_proj01_b01_active"}
+    {"block": "default", "period": "202612", "table": "public.gis_dsm_proj01_active"}
   ],
   "cells": [
     {"x": <x>, "y": <y>, "z": 60, "block_mask": 4},
@@ -563,12 +585,12 @@ LIMIT $7;
 ~~~text
 1. WebODM 任务完成回调（或后端轮询到 SUCCESS 状态）
 2. 下载新一期 dsm.tif 和 dtm.tif
-3. 按本次覆盖的块清单循环执行：每块先 DROP 旧 staging → raster2pgsql 写入新 staging
-4. 对每块分别验证切片数和范围（任一失败则 DROP 该块 staging 并告警，不影响其他块）
-5. 对每块依次执行 6.2 切换事务（每块独立事务，单块失败不回滚其他块）
-6. 对每块依次调用 gis_mark_dsm_obstacle(project_id, project_code, block_code) 重写 block_mask & 4
+3. 先 DROP 旧 staging → raster2pgsql 写入新 staging
+4. 验证切片数和范围（失败则 DROP staging 并告警，active 表不动）
+5. 执行 6.2 切换事务
+6. 调用 gis_mark_dsm_obstacle(project_id, project_code) 重写 block_mask & 4
 7. 后端自动调用 gis_astar_3d_flight_plan* 重新出路径
-8. 后端通过 WebSocket 广播 tilt:block.swap 事件（含 project_code、block_code、active_period），
+8. 后端通过 WebSocket 广播 tilt:block.swap 事件（含 project_code、active_period），
    前端收到后重新调用 /api/grid?project=xxx 拉取 Cesium 网格和航线
 ~~~
 
@@ -583,10 +605,10 @@ LIMIT $7;
 4. 重跑 gis_mark_dsm_obstacle 和路径规划
 ~~~
 
-### 9.3 只飞了一小块怎么办
+### 9.3 首次飞 / 重飞 两种场景
 
-1. **只覆盖一块**：只对这块执行 staging 导入和切换，其它块的 active 表不动
-2. **新飞了一块没飞过的块**：`INSERT INTO tilt_block` 新行，正常走 6.1 / 6.2，首次没有旧 active 可 DROP
+1. **首次飞（项目没历史 active）**：正常走 6.1 / 6.2，6.2 里的 DROP 语句因表不存在自动跳过，`tilt_block` 走 INSERT 新行
+2. **重飞同一片区域**：6.2 的 DROP + RENAME 正常执行，`tilt_block` 走 ON CONFLICT 更新，表名不变，只更新 `active_period` 和 `footprint`
 3. **staging 验证不通过**：直接 DROP staging，active 表保持不动，业务不中断
 
 ## 10. PG 验收顺序
@@ -594,8 +616,8 @@ LIMIT $7;
 ~~~text
 1. postgis / postgis_raster 扩展已启用
 2. 新一期 DSM Raster SRID、分辨率、范围和高程检查通过
-3. public.tilt_block 已有该块记录，active_table 指向新一期
-4. gis_ground_z(geom) 在块内/块外/NoData 三种场景都能返回正确高程
+3. public.tilt_block 已有该项目记录，active_table 指向新一期
+4. gis_ground_z(geom) 在项目区内/区外/NoData 三种场景都能返回正确高程
 5. gis_mark_dsm_obstacle() 能把 block_mask & 4 写入 gis_grid_nodes_<project_id>
 6. gis_astar_3d_flight_plan() 能基于新 block_mask 返回路径
 7. 切换期次后旧 block_mask & 4 已被清理，不会残留
@@ -630,10 +652,10 @@ LIMIT $7;
 
 ~~~sql
 -- 函数：gis_dem_patch_update
--- 作用：把 tilt_block 中指定块的精细 DTM，物理覆盖回全省底图 gis_dem_henan
+-- 作用：把 tilt_block 中项目的精细 DTM，物理覆盖回全省底图 gis_dem_henan
 -- 参数：
 --   p_project_code : 项目缩写，如 proj01
---   p_block_code   : 块编号，如 b01
+--   p_block_code   : 占位，默认 'default'，不进表名
 --   p_buffer_m    : 缓冲距离（米），默认 0；扩大一点防止边界突变
 --   p_do_backup    : 是否先备份被覆盖范围的旧 DEM，默认 true
 -- 返回：code=200 成功；msg 描述信息
@@ -643,7 +665,7 @@ LIMIT $7;
 --   3. 分辨率不同时按目标栅格重采样（最近邻）
 CREATE OR REPLACE FUNCTION public.gis_dem_patch_update(
   p_project_code text,
-  p_block_code text,
+  p_block_code text DEFAULT 'default',
   p_buffer_m double precision DEFAULT 0,
   p_do_backup boolean DEFAULT true
 )
@@ -658,14 +680,14 @@ DECLARE
   v_backup_table    text;
   v_affected_rows   integer;
 BEGIN
-  -- 1. 取块的 dtm_active_table 和 footprint
+  -- 1. 取项目的 dtm_active_table 和 footprint
   SELECT b.dtm_active_table, b.footprint INTO v_dtm_table, v_footprint
   FROM public.tilt_block b
   WHERE b.project_code = p_project_code
     AND b.block_code   = p_block_code;
 
   IF v_dtm_table IS NULL THEN
-    RETURN QUERY SELECT 400, format('块未配置 DTM：%s/%s', p_project_code, p_block_code);
+    RETURN QUERY SELECT 400, format('项目未配置 DTM：%s/%s', p_project_code, p_block_code);
     RETURN;
   END IF;
 
@@ -691,7 +713,7 @@ BEGIN
     );
   END IF;
 
-  -- 5. 把该块 DTM 投影到 henan 的 SRID，合并成一张单栅格
+  -- 5. 把项目 DTM 投影到 henan 的 SRID，合并成一张单栅格
   --    dtm 表名是动态的，必须用 EXECUTE
   EXECUTE format(
     'SELECT ST_Union(ST_Transform(r.rast, %s))
@@ -737,39 +759,39 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.gis_dem_patch_update IS
-  '把飞行块的精细 DTM 物理回写到全省 gis_dem_henan；调用前请确认业务已切换或叠加查询已停用';
+  '把项目的精细 DTM 物理回写到全省 gis_dem_henan；调用前请确认业务已切换或叠加查询已停用';
 ~~~
 
 ### 11.4 调用方式
 
 ~~~sql
--- 标准用法：更新 b01 块的精细 DTM 到全省底图，自动备份
-SELECT * FROM public.gis_dem_patch_update('proj01', 'b01', 5, true);
+-- 标准用法：更新项目的精细 DTM 到全省底图，自动备份
+SELECT * FROM public.gis_dem_patch_update('proj01', 'default', 5, true);
 -- 返回 code=200，msg 里包含被覆盖行数和备份表名
 ~~~
 
 ### 11.5 回滚（覆盖后悔了）
 
 ~~~sql
--- 1. 用备份表还原（假设刚才返回的备份表名是 gis_dem_henan_bak_proj01_b01_20261211153000）
+-- 1. 用备份表还原（假设刚才返回的备份表名是 gis_dem_henan_bak_proj01_default_20261211153000）
 BEGIN;
 
 -- 2. 删除当前范围里已被覆盖的切片
 DELETE FROM public.gis_dem_henan
 WHERE ST_Intersects(rast, ST_Transform(
         (SELECT footprint FROM public.tilt_block
-         WHERE project_code='proj01' AND block_code='b01'),
+         WHERE project_code='proj01' AND block_code='default'),
         ST_SRID(rast)
       ));
 
 -- 3. 从备份表插回
 INSERT INTO public.gis_dem_henan(rid, rast)
-SELECT rid, rast FROM public.gis_dem_henan_bak_proj01_b01_20261211153000;
+SELECT rid, rast FROM public.gis_dem_henan_bak_proj01_default_20261211153000;
 
 COMMIT;
 
 -- 4. 确认无误后删除备份表
-DROP TABLE public.gis_dem_henan_bak_proj01_b01_20261211153000;
+DROP TABLE public.gis_dem_henan_bak_proj01_default_20261211153000;
 ~~~
 
 ### 11.6 风险与注意事项
@@ -778,4 +800,4 @@ DROP TABLE public.gis_dem_henan_bak_proj01_b01_20261211153000;
 2. **分辨率差异**：DTM 通常 5~10cm，henan 通常 30m，覆盖时按目标表分辨率重采样
 3. **边界突变**：覆盖范围边缘的高程会从"精细"突然跳到"粗 DEM"，所以建议用 `p_buffer_m=5` 做缓冲带
 4. **与叠加查询方案互斥**：如果还启用了第 7 节的 `gis_ground_z()`，调用方会优先走精细 DTM 表，物理覆盖不会被读到
-5. **大切片 IO**：覆盖范围越大，`ST_MapAlgebra` 越慢；建议每次只覆盖一小块
+5. **大切片 IO**：覆盖范围越大，`ST_MapAlgebra` 越慢；建议每次只覆盖项目区
