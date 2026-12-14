@@ -265,43 +265,95 @@ psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -c "COMMENT ON TABLE publ
 
 ### 6.2 项目配置登记与双表切换
 
-staging 表验证通过后，在一个事务里完成切换。**DSM 永远切换；DTM 是否切换取决于本次是否重新生成了 dtm.tif**——没生成的话，旧 active 保持不动，避免把还有效的 DTM 表 DROP 掉。
+staging 表验证通过后，调用一次 `gis_tilt_swap(project_code)` 完成切换。**DSM 永远切换；DTM 是否切换由函数自动探测 staging 表是否存在**——没生成 dtm staging 时旧 active 保持不动，避免把还有效的 DTM 表 DROP 掉。
+
+**函数定义（建一次，永久复用）**：
 
 ~~~sql
--- 事务：DSM 必切；DTM 按本次是否有 staging 决定
-BEGIN;
+-- 函数：gis_tilt_swap
+-- 作用：把 <proj>_staging 切换成 active，并自动登记 tilt_block
+-- 入参：p_project_code 项目缩写，如 proj01
+-- 返回：code=200 成功；msg 描述（含是否切了 DTM、footprint 自动取自栅格）
+-- 自动处理：
+--   1) DSM 旧 active → DROP，staging → RENAME（footprint 自动从新 active 栅格取 extent）
+--   2) DTM 探测 staging 表是否存在（to_regclass）：存在才切，不存在保留旧 active
+--   3) tilt_block 走 INSERT ... ON CONFLICT，首次/重飞都能跑
+CREATE OR REPLACE FUNCTION public.gis_tilt_swap(p_project_code text)
+RETURNS TABLE (code integer, msg text)
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_dsm_active  text := format('public.gis_dsm_%s_active',  p_project_code);
+  v_dsm_staging text := format('public.gis_dsm_%s_staging', p_project_code);
+  v_dtm_active  text := format('public.gis_dtm_%s_active',  p_project_code);
+  v_dtm_staging text := format('public.gis_dtm_%s_staging', p_project_code);
+  v_dtm_existed boolean;
+  v_footprint   geometry;
+BEGIN
+  -- staging 必须存在，否则中止
+  IF to_regclass(v_dsm_staging) IS NULL THEN
+    RETURN QUERY SELECT 404, format('DSM staging 不存在：%s', v_dsm_staging);
+    RETURN;
+  END IF;
 
--- 1. DSM：旧 active → DROP，staging → RENAME
-DROP TABLE IF EXISTS public.gis_dsm_proj01_active;
-ALTER TABLE public.gis_dsm_proj01_staging RENAME TO gis_dsm_proj01_active;
+  -- 探测 DTM staging 是否存在（不报错）
+  v_dtm_existed := to_regclass(v_dtm_staging) IS NOT NULL;
 
--- 2. DTM（仅当本次重新跑过 6.1 的 dtm 导入时才执行下面两条）：
---    若本次没动 dtm.tif，把这一段注释掉，dtm_active_table 保持原值
--- DROP TABLE IF EXISTS public.gis_dtm_proj01_active;
--- ALTER TABLE public.gis_dtm_proj01_staging RENAME TO gis_dtm_proj01_active;
+  -- 1. DSM 切换（注意：RENAME TO 后面只能写表名，不能带 schema 前缀）
+  EXECUTE format('DROP TABLE IF EXISTS %s', v_dsm_active);
+  EXECUTE format('ALTER TABLE %s RENAME TO %I', v_dsm_staging, 'gis_dsm_' || p_project_code || '_active');
 
--- 3. 更新项目配置（block_code 固定 default；dtm_active_table 没切时保留原值）
-INSERT INTO public.tilt_block(
-  project_code, block_code, footprint, active_period, active_table, dtm_active_table
-)
-VALUES (
-  'proj01', 'default',
-  ST_GeomFromText(
-    'POLYGON((<xmin> <ymin>,<xmax> <ymin>,<xmax> <ymax>,<xmin> <ymax>,<xmin> <ymin>))',
-    4326
-  ),
-  to_char(now(), 'YYYYMM'),
-  'public.gis_dsm_proj01_active',
-  'public.gis_dtm_proj01_active'   -- 若本次没切 DTM，改成 (SELECT dtm_active_table FROM public.tilt_block WHERE project_code='proj01' AND block_code='default')
-)
-ON CONFLICT (project_code, block_code) DO UPDATE
-  SET active_period    = EXCLUDED.active_period,
-      active_table     = EXCLUDED.active_table,
-      dtm_active_table = EXCLUDED.dtm_active_table,
-      footprint        = EXCLUDED.footprint,
-      updated_at       = now();
+  -- 2. DTM 仅当 staging 存在时切换
+  IF v_dtm_existed THEN
+    EXECUTE format('DROP TABLE IF EXISTS %s', v_dtm_active);
+    EXECUTE format('ALTER TABLE %s RENAME TO %I', v_dtm_staging, 'gis_dtm_' || p_project_code || '_active');
+  END IF;
 
-COMMIT;
+  -- 3. 从新 active DSM 自动取 footprint（用 ST_MetaData 逐瓦片取坐标再聚合，避免依赖 ST_Extent(raster) 聚合函数）
+  EXECUTE format($sql$
+    SELECT ST_MakeEnvelope(
+      MIN((md).upperleftx),
+      MIN((md).upperlefty + (md).height * (md).scaley),
+      MAX((md).upperleftx + (md).width * (md).scalex),
+      MAX((md).upperlefty),
+      4326
+    )
+    FROM (SELECT ST_MetaData(rast) AS md FROM %s) t
+  $sql$, v_dsm_active) INTO v_footprint;
+
+  -- 4. 登记 / 更新 tilt_block（DTM 没切时 dtm_active_table 保留原值）
+  INSERT INTO public.tilt_block(project_code, block_code, footprint, active_period, active_table, dtm_active_table)
+  VALUES (
+    p_project_code, 'default', v_footprint,
+    to_char(now(), 'YYYYMM'),
+    v_dsm_active,
+    CASE WHEN v_dtm_existed THEN v_dtm_active ELSE NULL END
+  )
+  ON CONFLICT (project_code, block_code) DO UPDATE
+    SET active_period    = EXCLUDED.active_period,
+        active_table     = EXCLUDED.active_table,
+        dtm_active_table = CASE WHEN v_dtm_existed
+                                THEN EXCLUDED.dtm_active_table
+                                ELSE public.tilt_block.dtm_active_table END,
+        footprint        = EXCLUDED.footprint,
+        updated_at       = now();
+
+  RETURN QUERY SELECT 200, format(
+    'proj=%s DSM 已切为 %s；DTM %s；footprint 已自动取自栅格',
+    p_project_code, v_dsm_active,
+    CASE WHEN v_dtm_existed THEN '已切为 ' || v_dtm_active ELSE '未动（无 staging）' END
+  );
+END;
+$$;
+
+COMMENT ON FUNCTION public.gis_tilt_swap IS
+  '把项目 staging 切换成 active 并自动登记 tilt_block；DTM 按 staging 是否存在自动决定是否切换';
+~~~
+
+**每次切换只需一行**：
+
+~~~sql
+SELECT * FROM public.gis_tilt_swap('proj01');
+-- 返回示例： code=200  msg="proj=proj01 DSM 已切为 public.gis_dsm_proj01_active；DTM 未动（无 staging）；footprint 已自动取自栅格"
 ~~~
 
 回滚方式：见 9.2。
