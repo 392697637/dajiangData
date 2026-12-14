@@ -54,7 +54,7 @@
    - 效果：Cesium 按 `block_mask` 位着色：围栏、建筑、DSM 障碍、飞行路线分层渲染
 5. **自动入库与展示**
    - 环节：自动入库与展示
-   - 效果：无人机飞回来的数据经 WebODM 处理成倾斜成果后，自动触发入库、切换 `tilt_block.active_table`、重跑 `gis_mark_dsm_obstacle`，前端自动刷新网格和路径
+   - 效果：流程见第 9 节（WebODM → staging → active → 重打标 → 前端刷新）
 
 **最终交付物**：一张可直接给 Cesium 渲染的三维障碍网格 + 一条避开所有障碍的飞行航线 JSON。
 
@@ -101,7 +101,7 @@ gis_astar_3d_flight_plan_build()
 
 1. **`public.gis_dem_henan`**
    - 现有对象：`public.gis_dem_henan`
-   - 说明：全省 DTM/地面高程栅格（EPSG:4326）
+   - 说明：全省 DTM/地面高程栅格（**EPSG:32650**，与 11.2 节投影回写保持一致）
 2. **`public.bo_electric_fence`**
    - 现有对象：`public.bo_electric_fence`
    - 说明：电子围栏面
@@ -115,7 +115,14 @@ gis_astar_3d_flight_plan_build()
    - 现有对象：`gis_dem_elevation_base(geom, dem_table)`
    - 说明：DEM 高程统一入口，第二参数可传任意栅格表名
 
-本次倾斜摄影只需新增：**每块每期一张 DSM 栅格表** 和 **DSM 写入 `block_mask & 4` 的小函数**。其余路径规划、电子围栏、建筑打标函数全部沿用。
+本次倾斜摄影在现有体系上新增以下对象（其余路径规划、电子围栏、建筑打标函数全部沿用）：
+
+1. **`public.tilt_block` 表**：登记每个块的 active DSM/DTM 表名、footprint、期次
+2. **每块 4 张栅格表**：`gis_dsm_/gis_dtm_<proj>_<block>_active/staging`（DSM + DTM 各一张 active、一张 staging）
+3. **`gis_ground_z(geom)`**：统一地面高程选源，块内走精细 DTM、块外兜底全省 DEM
+4. **`gis_mark_dsm_obstacle(...)`**：按块当前生效 DSM 写 `block_mask & 4`
+5. **`gis_building_height_report(...)`**：按块输出建筑标称高度与 DSM 校准真实高度（见 7.3.1）
+6. **`gis_dem_patch_update(...)`**：可选，把块 DTM 物理回写全省 gis_dem_henan（见第 11 节）
 
 ## 4. 库和扩展（复用现有）
 
@@ -275,7 +282,7 @@ ON CONFLICT (project_code, block_code) DO UPDATE
 COMMIT;
 ~~~
 
-回滚方式：staging 已被 DROP，无法回滚；如需退回上一期，重新跑一次该期的入库流程。
+回滚方式：见 9.2。
 
 ## 7. 高程采样：统一选源函数
 
@@ -545,7 +552,7 @@ LIMIT $7;
 }
 ~~~
 
-前端按 `block_mask` 位着色：`&1` 围栏、`&2` 建筑、`&4` DSM 障碍、路径点按轨迹另绘。
+前端按 `block_mask` 位着色（位定义见上表）：`&1` 围栏、`&2` 建筑、`&4` DSM 障碍、路径点按轨迹另绘。
 
 ## 9. 自动入库与展示流程
 
@@ -588,7 +595,7 @@ LIMIT $7;
 1. postgis / postgis_raster 扩展已启用
 2. 新一期 DSM Raster SRID、分辨率、范围和高程检查通过
 3. public.tilt_block 已有该块记录，active_table 指向新一期
-4. gis_dem_elevation_base(geom, active_table) 能返回采样高程
+4. gis_ground_z(geom) 在块内/块外/NoData 三种场景都能返回正确高程
 5. gis_mark_dsm_obstacle() 能把 block_mask & 4 写入 gis_grid_nodes_<project_id>
 6. gis_astar_3d_flight_plan() 能基于新 block_mask 返回路径
 7. 切换期次后旧 block_mask & 4 已被清理，不会残留
@@ -610,6 +617,7 @@ LIMIT $7;
 2. **物理覆盖（本节）**
    - 优点：现有所有读 `gis_dem_henan` 的函数无需改动，自动生效
    - 缺点：**不可逆**，更新前必须备份被覆盖范围；不同分辨率需要重采样
+   - **互斥提示**：若同时启用了第 7 节的 `gis_ground_z()`，调用方会优先走精细 DTM 表，物理覆盖不会被读到（详见 11.6 第 4 条）
 
 ### 11.2 更新思路
 
@@ -770,4 +778,4 @@ DROP TABLE public.gis_dem_henan_bak_proj01_b01_20261211153000;
 2. **分辨率差异**：DTM 通常 5~10cm，henan 通常 30m，覆盖时按目标表分辨率重采样
 3. **边界突变**：覆盖范围边缘的高程会从"精细"突然跳到"粗 DEM"，所以建议用 `p_buffer_m=5` 做缓冲带
 4. **与叠加查询方案互斥**：如果还启用了第 7 节的 `gis_ground_z()`，调用方会优先走精细 DTM 表，物理覆盖不会被读到
-5. **大切片 IO**：覆盖范围越大，`ST_SetValues` 越慢；建议每次只覆盖一小块
+5. **大切片 IO**：覆盖范围越大，`ST_MapAlgebra` 越慢；建议每次只覆盖一小块
