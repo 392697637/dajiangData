@@ -399,155 +399,176 @@ staging 表验证通过后，调用一次 `gis_tilt_swap(project_id, active_peri
 **函数定义（建一次，永久复用）**：
 
 ~~~sql
--- 函数：gis_tilt_swap
--- 作用：把 <project_id>_staging 切换成 active，并自动登记 tilt_block
--- 入参：p_project_id 项目ID（32位hex），与 gis_grid_nodes_ 表名后缀一致
---       p_active_period 成果期次，例如 202609，省略时使用当前月份
--- 返回：code=200 成功；msg 描述（含是否切了 DTM、footprint 自动取自栅格）
--- 自动处理：
---   1) DSM 旧 active → DROP，staging → RENAME（footprint 自动从新 active 栅格取 extent）
---   2) DTM 探测 staging 表是否存在（to_regclass）：存在才切，不存在保留旧 active
---   3) tilt_block 走 INSERT ... ON CONFLICT，首次/重飞都能跑
-CREATE OR REPLACE FUNCTION public.gis_tilt_swap(
-  p_project_id text,
-  p_active_period text DEFAULT NULL
+SELECT gis_drop_function('gis_tilt_swap');
+
+-- =============================================================================
+-- 函数介绍：gis_tilt_swap
+-- 主要作用：把项目 staging 栅格切换成 active，并自动登记 tilt_block 项目配置。
+-- 入参说明：p_project_id 为项目ID（32位hex），用于拼栅格表名和定位 tilt_block；
+--          p_active_period 为成果期次 YYYYMM，省略时使用当前月份。
+-- 返回说明：返回 code / table_name / msg / count，供自动化入库判断成功与失败。
+-- 注意事项：DSM 永远切换；DTM 仅当 staging 存在时切换；footprint 自动从 DSM active 栅格取 extent。
+-- =============================================================================
+CREATE OR REPLACE FUNCTION gis_tilt_swap(
+    p_project_id VARCHAR,
+    p_active_period VARCHAR DEFAULT NULL
 )
-RETURNS TABLE (code integer, msg text)
-LANGUAGE plpgsql AS $$
+RETURNS TABLE (code integer, table_name text, msg text, count bigint)
+LANGUAGE plpgsql
+AS $$
 DECLARE
-  v_project_id text;
-  v_dsm_active  text;
-  v_dsm_staging text;
-  v_dtm_active  text;
-  v_dtm_staging text;
-  v_dtm_existed boolean;
-  v_footprint   geometry;
-  v_active_period text;
-  v_dsm_count   bigint;
-  v_dsm_srid_min integer;
-  v_dsm_srid_max integer;
-  v_dtm_count   bigint;
-  v_dtm_srid_min integer;
-  v_dtm_srid_max integer;
+    v_start_time timestamptz := clock_timestamp();
+    v_project_id TEXT;
+    v_dsm_active TEXT;
+    v_dsm_staging TEXT;
+    v_dtm_active TEXT;
+    v_dtm_staging TEXT;
+    v_dtm_existed BOOLEAN;
+    v_footprint GEOMETRY;
+    v_active_period TEXT;
+    v_dsm_count BIGINT;
+    v_dsm_srid_min INTEGER;
+    v_dsm_srid_max INTEGER;
+    v_dtm_count BIGINT;
+    v_dtm_srid_min INTEGER;
+    v_dtm_srid_max INTEGER;
+    v_log_sql text;
 BEGIN
-  v_project_id := btrim(p_project_id);
-  IF v_project_id IS NULL OR v_project_id !~ '^[0-9a-fA-F]{32}$' THEN
-    RETURN QUERY SELECT 400, 'project_id 必须是 32 位十六进制串';
-    RETURN;
-  END IF;
+    v_log_sql := format('SELECT * FROM public.gis_tilt_swap(%L, %L);',
+        p_project_id, COALESCE(p_active_period, 'NULL'));
 
-  v_dsm_active := 'gis_dsm_' || v_project_id || '_active';
-  v_dsm_staging := 'gis_dsm_' || v_project_id || '_staging';
-  v_dtm_active := 'gis_dtm_' || v_project_id || '_active';
-  v_dtm_staging := 'gis_dtm_' || v_project_id || '_staging';
-  v_active_period := COALESCE(NULLIF(btrim(p_active_period), ''), to_char(clock_timestamp(), 'YYYYMM'));
-  IF v_active_period !~ '^[0-9]{6}$' THEN
-    RETURN QUERY SELECT 400, 'active_period 必须是 YYYYMM 格式';
-    RETURN;
-  END IF;
-
-  -- 同一项目不能并发切换，锁只在当前事务内有效。
-  PERFORM pg_advisory_xact_lock(hashtextextended('gis_tilt_swap:' || v_project_id, 0));
-
-  -- staging 必须存在，否则中止
-  IF to_regclass(format('%I.%I', 'public', v_dsm_staging)) IS NULL THEN
-    RETURN QUERY SELECT 404, format('DSM staging 不存在：public.%s', v_dsm_staging);
-    RETURN;
-  END IF;
-
-  EXECUTE format(
-    'SELECT COUNT(*), MIN(ST_SRID(rast)), MAX(ST_SRID(rast)) FROM %s',
-    format('%I.%I', 'public', v_dsm_staging)
-  ) INTO v_dsm_count, v_dsm_srid_min, v_dsm_srid_max;
-  IF v_dsm_count = 0
-     OR v_dsm_srid_min IS DISTINCT FROM 4326
-     OR v_dsm_srid_max IS DISTINCT FROM 4326 THEN
-    RETURN QUERY SELECT 422, format(
-      'DSM staging 元数据不合格：tile_count=%s，srid=%s-%s，要求 tile_count>0 且 SRID=4326',
-      v_dsm_count, v_dsm_srid_min, v_dsm_srid_max
-    );
-    RETURN;
-  END IF;
-
-  -- 探测 DTM staging 是否存在（不报错）
-  v_dtm_existed := to_regclass(format('%I.%I', 'public', v_dtm_staging)) IS NOT NULL;
-  IF v_dtm_existed THEN
-    EXECUTE format(
-      'SELECT COUNT(*), MIN(ST_SRID(rast)), MAX(ST_SRID(rast)) FROM %s',
-      format('%I.%I', 'public', v_dtm_staging)
-    ) INTO v_dtm_count, v_dtm_srid_min, v_dtm_srid_max;
-    IF v_dtm_count = 0
-       OR v_dtm_srid_min IS DISTINCT FROM 4326
-       OR v_dtm_srid_max IS DISTINCT FROM 4326 THEN
-      RETURN QUERY SELECT 422, format(
-        'DTM staging 元数据不合格：tile_count=%s，srid=%s-%s，要求 tile_count>0 且 SRID=4326',
-        v_dtm_count, v_dtm_srid_min, v_dtm_srid_max
-      );
-      RETURN;
+    v_project_id := regexp_replace(btrim(p_project_id), '[^0-9a-fA-F]', '', 'g');
+    IF v_project_id IS NULL OR v_project_id !~ '^[0-9a-fA-F]{32}$' THEN
+        code := 400;
+        table_name := NULL;
+        msg := format('参数错误：project_id 必须是 32 位十六进制串，执行时间 %s 秒', ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
     END IF;
-  END IF;
 
-  -- 1. DSM 切换（注意：RENAME TO 后面只能写表名，不能带 schema 前缀）
-  EXECUTE format('DROP TABLE IF EXISTS %I.%I', 'public', v_dsm_active);
-  EXECUTE format('ALTER TABLE %I.%I RENAME TO %I', 'public', v_dsm_staging, v_dsm_active);
+    v_active_period := COALESCE(NULLIF(btrim(p_active_period), ''), to_char(clock_timestamp(), 'YYYYMM'));
+    IF v_active_period !~ '^[0-9]{6}$' THEN
+        code := 400;
+        table_name := NULL;
+        msg := format('参数错误：active_period 必须是 YYYYMM 格式，执行时间 %s 秒', ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
 
-  -- 2. DTM 仅当 staging 存在时切换
-  IF v_dtm_existed THEN
-    EXECUTE format('DROP TABLE IF EXISTS %I.%I', 'public', v_dtm_active);
-    EXECUTE format('ALTER TABLE %I.%I RENAME TO %I', 'public', v_dtm_staging, v_dtm_active);
-  END IF;
+    v_dsm_active  := 'gis_dsm_' || v_project_id || '_active';
+    v_dsm_staging := 'gis_dsm_' || v_project_id || '_staging';
+    v_dtm_active  := 'gis_dtm_' || v_project_id || '_active';
+    v_dtm_staging := 'gis_dtm_' || v_project_id || '_staging';
+    table_name := v_dsm_active;
 
-  -- 3. 从新 active DSM 自动取 footprint（用 ST_MetaData 逐瓦片取坐标再聚合，避免依赖 ST_Extent(raster) 聚合函数）
-  EXECUTE format($sql$
-    SELECT ST_MakeEnvelope(
-      MIN((md).upperleftx),
-      MIN((md).upperlefty + (md).height * (md).scaley),
-      MAX((md).upperleftx + (md).width * (md).scalex),
-      MAX((md).upperlefty),
-      4326
+    -- 同一项目不能并发切换，锁只在当前事务内有效
+    PERFORM pg_advisory_xact_lock(hashtextextended('gis_tilt_swap:' || v_project_id, 0));
+
+    -- DSM staging 必须存在
+    IF to_regclass(format('%I.%I', current_schema(), v_dsm_staging)) IS NULL THEN
+        code := 404;
+        msg := format('DSM staging 不存在：%s.%s，执行时间 %s 秒', current_schema(), v_dsm_staging, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    -- DSM staging 元数据校验：切片数 > 0 且 SRID = 4326
+    EXECUTE format('SELECT COUNT(*), MIN(ST_SRID(rast)), MAX(ST_SRID(rast)) FROM %I.%I',
+        current_schema(), v_dsm_staging)
+    INTO v_dsm_count, v_dsm_srid_min, v_dsm_srid_max;
+    IF v_dsm_count = 0 OR v_dsm_srid_min IS DISTINCT FROM 4326 OR v_dsm_srid_max IS DISTINCT FROM 4326 THEN
+        code := 422;
+        msg := format('DSM staging 元数据不合格：tile_count=%s，srid=%s-%s，要求 tile_count>0 且 SRID=4326，执行时间 %s 秒',
+            v_dsm_count, v_dsm_srid_min, v_dsm_srid_max, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    -- 探测 DTM staging 是否存在（不报错）
+    v_dtm_existed := to_regclass(format('%I.%I', current_schema(), v_dtm_staging)) IS NOT NULL;
+    IF v_dtm_existed THEN
+        EXECUTE format('SELECT COUNT(*), MIN(ST_SRID(rast)), MAX(ST_SRID(rast)) FROM %I.%I',
+            current_schema(), v_dtm_staging)
+        INTO v_dtm_count, v_dtm_srid_min, v_dtm_srid_max;
+        IF v_dtm_count = 0 OR v_dtm_srid_min IS DISTINCT FROM 4326 OR v_dtm_srid_max IS DISTINCT FROM 4326 THEN
+            code := 422;
+            msg := format('DTM staging 元数据不合格：tile_count=%s，srid=%s-%s，要求 tile_count>0 且 SRID=4326，执行时间 %s 秒',
+                v_dtm_count, v_dtm_srid_min, v_dtm_srid_max, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+            count := 0;
+            INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+            RETURN NEXT;
+            RETURN;
+        END IF;
+    END IF;
+
+    -- 1. DSM 切换（RENAME TO 后面只能写表名，不能带 schema 前缀）
+    EXECUTE format('DROP TABLE IF EXISTS %I.%I', current_schema(), v_dsm_active);
+    EXECUTE format('ALTER TABLE %I.%I RENAME TO %I', current_schema(), v_dsm_staging, v_dsm_active);
+
+    -- 2. DTM 仅当 staging 存在时切换
+    IF v_dtm_existed THEN
+        EXECUTE format('DROP TABLE IF EXISTS %I.%I', current_schema(), v_dtm_active);
+        EXECUTE format('ALTER TABLE %I.%I RENAME TO %I', current_schema(), v_dtm_staging, v_dtm_active);
+    END IF;
+
+    -- 3. 从新 active DSM 自动取 footprint（ST_MetaData 逐瓦片聚合，避免依赖 ST_Extent(raster)）
+    EXECUTE format($sql$
+        SELECT ST_MakeEnvelope(
+          MIN((md).upperleftx),
+          MIN((md).upperlefty + (md).height * (md).scaley),
+          MAX((md).upperleftx + (md).width * (md).scalex),
+          MAX((md).upperlefty),
+          4326
+        )
+        FROM (SELECT ST_MetaData(rast) AS md FROM %I.%I) t
+    $sql$, current_schema(), v_dsm_active)
+    INTO v_footprint;
+    IF v_footprint IS NULL OR ST_IsEmpty(v_footprint) OR NOT ST_IsValid(v_footprint) THEN
+        code := 500;
+        msg := format('DSM active 栅格范围为空或无效：%s.%s，执行时间 %s 秒', current_schema(), v_dsm_active, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    -- 4. 登记 / 更新 tilt_block（DTM 没切时 dtm_active_table 保留原值）
+    INSERT INTO public.tilt_block(project_id, block_code, footprint, active_period, active_table, dtm_active_table)
+    VALUES (
+        v_project_id, 'default', v_footprint,
+        v_active_period,
+        current_schema() || '.' || v_dsm_active,
+        CASE WHEN v_dtm_existed THEN current_schema() || '.' || v_dtm_active ELSE NULL END
     )
-    FROM (SELECT ST_MetaData(rast) AS md FROM %I.%I) t
-  $sql$, 'public', v_dsm_active) INTO v_footprint;
-  IF v_footprint IS NULL OR ST_IsEmpty(v_footprint) OR NOT ST_IsValid(v_footprint) THEN
-    RAISE EXCEPTION 'DSM active 栅格范围为空或无效：%', v_dsm_active;
-  END IF;
+    ON CONFLICT (project_id, block_code) DO UPDATE
+        SET active_period    = EXCLUDED.active_period,
+            active_table     = EXCLUDED.active_table,
+            dtm_active_table = CASE WHEN v_dtm_existed
+                                    THEN EXCLUDED.dtm_active_table
+                                    ELSE public.tilt_block.dtm_active_table END,
+            footprint        = EXCLUDED.footprint,
+            updated_at       = now();
 
-  -- 4. 登记 / 更新 tilt_block（DTM 没切时 dtm_active_table 保留原值）
-  INSERT INTO public.tilt_block(project_id, block_code, footprint, active_period, active_table, dtm_active_table)
-  VALUES (
-    v_project_id, 'default', v_footprint,
-    v_active_period,
-    'public.' || v_dsm_active,
-    CASE WHEN v_dtm_existed THEN 'public.' || v_dtm_active ELSE NULL END
-  )
-  ON CONFLICT (project_id, block_code) DO UPDATE
-    SET active_period    = EXCLUDED.active_period,
-        active_table     = EXCLUDED.active_table,
-        dtm_active_table = CASE WHEN v_dtm_existed
-                                THEN EXCLUDED.dtm_active_table
-                                ELSE public.tilt_block.dtm_active_table END,
-        footprint        = EXCLUDED.footprint,
-        updated_at       = now();
-
-  RETURN QUERY SELECT 200, format(
-    'project=%s DSM 已切为 %s；DTM %s；footprint 已自动取自栅格',
-    v_project_id, 'public.' || v_dsm_active,
-    CASE WHEN v_dtm_existed THEN '已切为 public.' || v_dtm_active ELSE '未动（无 staging）' END
-  );
+    code := 200;
+    count := v_dsm_count;
+    msg := format('project=%s DSM 已切为 %s.%s；DTM %s；footprint 已自动取自栅格，执行时间 %s 秒',
+        v_project_id, current_schema(), v_dsm_active,
+        CASE WHEN v_dtm_existed THEN '已切为 ' || current_schema() || '.' || v_dtm_active ELSE '未动（无 staging）' END,
+        ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+    RETURN NEXT;
 END;
 $$;
 
--- 兼容已有一参数调用方，默认使用当前月份作为期次。
-CREATE OR REPLACE FUNCTION public.gis_tilt_swap(p_project_id text)
-RETURNS TABLE (code integer, msg text)
-LANGUAGE SQL AS $$
-  SELECT * FROM public.gis_tilt_swap($1, NULL::text);
-$$;
-
-COMMENT ON FUNCTION public.gis_tilt_swap(text, text) IS
+COMMENT ON FUNCTION gis_tilt_swap(VARCHAR, VARCHAR) IS
   '把项目 staging 切换成 active 并自动登记 tilt_block；DTM 按 staging 是否存在自动决定是否切换';
-COMMENT ON FUNCTION public.gis_tilt_swap(text) IS
-  '兼容入口：把项目 staging 切换成 active，期次使用当前月份';
 ~~~
 
 **每次切换只需一行**：
@@ -597,11 +618,16 @@ SELECT ST_Z(public.gis_dem_elevation_base(
 调用方永远只调这一个函数，不用关心"这个点在不在项目区内"：
 
 ~~~sql
--- 函数：gis_ground_z
--- 作用：统一地面高程入口。点在项目区内走精细 DTM，区外/NoData 兜底走全省 gis_dem_henan
--- 参数：p_geom 采样点几何（EPSG:4326）
--- 返回：地面高程 Z
-CREATE OR REPLACE FUNCTION public.gis_ground_z(p_geom geometry)
+SELECT gis_drop_function('gis_ground_z');
+
+-- =============================================================================
+-- 函数介绍：gis_ground_z
+-- 主要作用：统一地面高程入口；点在项目区内走精细 DTM，区外/NoData 兜底走全省 gis_dem_henan。
+-- 入参说明：p_geom 采样点几何（EPSG:4326），其他 SRID 自动转换。
+-- 返回说明：返回地面高程 double precision；输入为 NULL 时返回 NULL。
+-- 注意事项：footprint 是 polygon 走 GiST 索引；区内 DTM 是 NoData 时继续兜底全省 DEM。
+-- =============================================================================
+CREATE OR REPLACE FUNCTION gis_ground_z(p_geom geometry)
 RETURNS double precision
 LANGUAGE plpgsql STABLE AS $$
 DECLARE
@@ -653,7 +679,7 @@ BEGIN
 END;
 $$;
 
-COMMENT ON FUNCTION public.gis_ground_z IS '统一地面高程入口：区内走精细 DTM，区外/NoData 兜底走全省 gis_dem_henan';
+COMMENT ON FUNCTION gis_ground_z IS '统一地面高程入口：区内走精细 DTM，区外/NoData 兜底走全省 gis_dem_henan';
 ~~~
 
 ### 7.3 建筑相对高度
@@ -673,75 +699,76 @@ WHERE project_id = '2c95908e958f3b75019593551f520126' AND block_code = 'default'
 按"项目"一次性拉出所有建筑的**标称高度**和**DSM 反推真实高度**，用于校验矢量数据里 `height` 不准的部分。复用现有 `gis_buildings_<project_id>`、`gis_dem_elevation_base`、`gis_ground_z`，不新建表、不改 `gis_mark_buildings`。
 
 ~~~sql
--- 函数：gis_building_height_report
--- 作用：输出项目区内所有建筑的标称/校准高度清单
--- 参数：
---   p_project_id   : 项目ID（32位hex），同时定位 gis_buildings_<project_id> 建筑表 和 tilt_block 配置
--- 返回：building_id / height_nominal（矢量标称） / height_real（DSM屋顶Z - 地面Z）
--- 实现思路：
---   1) 从 tilt_block 取 active_table（DSM）和 footprint（按 project_id 定位）
---   2) 用 ST_Clip 把 DSM 裁到建筑面内，ST_SummaryStats 取 max 当屋顶Z
---   3) 建筑面中心点调 gis_ground_z 取地面Z，两者相减得真实高度
-CREATE OR REPLACE FUNCTION public.gis_building_height_report(
-  p_project_id text
-) RETURNS TABLE (
-  building_id    text,
-  height_numeric numeric,
-  height_real    real
+SELECT gis_drop_function('gis_building_height_report');
+
+-- =============================================================================
+-- 函数介绍：gis_building_height_report
+-- 主要作用：输出项目区内所有建筑的标称/校准高度清单，用于校验矢量数据里 height 不准的部分。
+-- 入参说明：p_project_id 为项目ID（32位hex），用于定位 gis_buildings_<project_id> 和 tilt_block。
+-- 返回说明：返回 building_id / height_numeric（矢量标称）/ height_real（DSM屋顶Z - 地面Z），按 height_real 倒序。
+-- 注意事项：DSM 屋顶 Z 用 ST_Clip + ST_SummaryStats 取 max；地面 Z 用 gis_ground_z（区内走精细 DTM，区外兜底全省）。
+-- =============================================================================
+CREATE OR REPLACE FUNCTION gis_building_height_report(
+    p_project_id VARCHAR
+)
+RETURNS TABLE (
+    building_id    text,
+    height_numeric numeric,
+    height_real    real
 )
 LANGUAGE plpgsql STABLE AS $$
 DECLARE
-  v_project_id      text;
-  v_building_table text;
-  v_dsm_table      text;
-  v_dsm_reg        regclass;
-  v_footprint      geometry;
+    v_project_id      TEXT;
+    v_building_table TEXT;
+    v_dsm_table      TEXT;
+    v_dsm_reg        REGCLASS;
+    v_footprint      GEOMETRY;
 BEGIN
-  -- 1. 拼出项目建筑表名 + 取项目区的 DSM 表和外廓
-  v_project_id := btrim(p_project_id);
-  IF v_project_id IS NULL OR v_project_id !~ '^[0-9a-fA-F]{32}$' THEN
-    RAISE EXCEPTION 'project_id 必须是 32 位十六进制串';
-  END IF;
-  v_building_table := format('%I.%I', 'public', 'gis_buildings_' || v_project_id);
+    -- 1. 拼出项目建筑表名 + 取项目区的 DSM 表和外廓
+    v_project_id := regexp_replace(btrim(p_project_id), '[^0-9a-zA-Z_]', '', 'g');
+    IF v_project_id IS NULL OR v_project_id !~ '^[0-9a-fA-F]{32}$' THEN
+        RAISE EXCEPTION 'project_id 必须是 32 位十六进制串';
+    END IF;
+    v_building_table := format('%I.%I', current_schema(), 'gis_buildings_' || v_project_id);
 
-  SELECT b.active_table, b.footprint
-    INTO v_dsm_table, v_footprint
-  FROM public.tilt_block b
-  WHERE b.project_id = v_project_id
-    AND b.block_code = 'default';
+    SELECT b.active_table, b.footprint
+      INTO v_dsm_table, v_footprint
+    FROM public.tilt_block b
+    WHERE b.project_id = v_project_id
+      AND b.block_code = 'default';
 
-  IF v_dsm_table IS NULL THEN
-    RAISE EXCEPTION '项目未配置：%', v_project_id;
-  END IF;
-  v_dsm_reg := to_regclass(v_dsm_table);
-  IF v_dsm_reg IS NULL THEN
-    RAISE EXCEPTION 'DSM active 表不存在：%', v_dsm_table;
-  END IF;
+    IF v_dsm_table IS NULL THEN
+        RAISE EXCEPTION '项目未配置：%', v_project_id;
+    END IF;
+    v_dsm_reg := to_regclass(v_dsm_table);
+    IF v_dsm_reg IS NULL THEN
+        RAISE EXCEPTION 'DSM active 表不存在：%', v_dsm_table;
+    END IF;
 
-  -- 2. 逐建筑输出：用 DSM 与建筑面的交集 max 当屋顶Z，中心点 gis_ground_z 当地面Z
-  RETURN QUERY EXECUTE format($sql$
-    SELECT
-      b.id::text,
-      b.height::numeric,
-       (
-         COALESCE(
-           (SELECT MAX((ST_SummaryStats(ST_Clip(r.rast, 1, b.geom, true), 1, true)).max)
-            FROM %s r
-            WHERE r.rast && b.geom
-           ),
-           ST_Z(public.gis_dem_elevation_base(ST_Centroid(b.geom), %L))
-         )
-        - public.gis_ground_z(ST_Centroid(b.geom))
-      )::real AS height_real
-    FROM %s b
-    WHERE b.geom && $1
-    ORDER BY height_real DESC NULLS LAST
-    $sql$, v_dsm_reg, v_dsm_reg, v_building_table)
-    USING v_footprint;
+    -- 2. 逐建筑输出：用 DSM 与建筑面的交集 max 当屋顶Z，中心点 gis_ground_z 当地面Z
+    RETURN QUERY EXECUTE format($sql$
+        SELECT
+          b.id::text,
+          b.height::numeric,
+           (
+             COALESCE(
+               (SELECT MAX((ST_SummaryStats(ST_Clip(r.rast, 1, b.geom, true), 1, true)).max)
+                FROM %s r
+                WHERE r.rast && b.geom
+               ),
+               ST_Z(public.gis_dem_elevation_base(ST_Centroid(b.geom), %L))
+             )
+            - public.gis_ground_z(ST_Centroid(b.geom))
+          )::real AS height_real
+        FROM %s b
+        WHERE b.geom && $1
+        ORDER BY height_real DESC NULLS LAST
+        $sql$, v_dsm_reg, v_dsm_reg, v_building_table)
+        USING v_footprint;
 END;
 $$;
 
-COMMENT ON FUNCTION public.gis_building_height_report IS
+COMMENT ON FUNCTION gis_building_height_report IS
   '按项目输出建筑标称高度和DSM校准真实高度（DSM屋顶Z - 地面Z）';
 
 -- 调用示例（project_id 为 32 位十六进制串，与 gis_buildings_<project_id> / gis_grid_nodes_<project_id> 表名后缀一致）：
@@ -781,120 +808,157 @@ COMMENT ON FUNCTION public.gis_building_height_report IS
 新增一个最小函数，按项目和 clearance 把 DSM 命中的体素写到 `block_mask & 8`：
 
 ~~~sql
--- 函数：gis_mark_dsm_obstacle
--- 作用：把项目网格表中，位于项目区当前生效 DSM 下方（含 clearance）的体素标记为倾斜摄影障碍
--- 参数：
---   p_project_id   : 项目ID（32位hex），同时定位 gis_grid_nodes_<project_id> 网格表 和 tilt_block 配置
---   p_clearance    : 飞行净空（米），默认 15；网格点 alt <= dsm_z + clearance 即视为障碍
--- 返回：code=200 成功，400 项目未配置；msg 为描述信息
--- 实现思路：
---   1) 从 public.tilt_block 取 active_table（按 project_id 定位）
---   2) 先清旧 block_mask & ~8
---   3) 用 ST_Value 采样该点 DSM 高程，命中则 block_mask | 8
---   4) 旧期次切换时，先清后写，保证不残留
-CREATE OR REPLACE FUNCTION public.gis_mark_dsm_obstacle(
-  p_project_id text,
-  p_clearance double precision DEFAULT 15
+SELECT gis_drop_function('gis_mark_dsm_obstacle');
+
+-- =============================================================================
+-- 函数介绍：gis_mark_dsm_obstacle
+-- 主要作用：按项目当前生效 DSM，把项目网格中位于 DSM 下方（含净空）的体素标记为倾斜摄影障碍。
+-- 入参说明：p_project_id 为项目ID（32位hex），用于定位 gis_grid_nodes_<project_id> 和 tilt_block；
+--          p_clearance 为飞行净空（米），默认 15，网格点 alt <= dsm_z + clearance 即视为障碍。
+-- 返回说明：返回 code / table_name / msg / count，count 为本次新标记的体素数。
+-- 注意事项：先清旧 block_mask & ~8 再写新 hit；block_mask & 8 由本函数独占维护。
+-- =============================================================================
+CREATE OR REPLACE FUNCTION gis_mark_dsm_obstacle(
+    p_project_id VARCHAR,
+    p_clearance DOUBLE PRECISION DEFAULT 15
 )
-RETURNS TABLE (code integer, msg text)
-LANGUAGE plpgsql AS $$
+RETURNS TABLE (code integer, table_name text, msg text, count bigint)
+LANGUAGE plpgsql
+AS $$
 DECLARE
-  v_project_id  text;
-  v_dsm_table text;
-  v_dsm_reg   regclass;
-  v_grid_table text;
-  v_grid_reg   regclass;
-  v_footprint geometry;
-  v_cleared_rows bigint := 0;
-  v_marked_rows bigint := 0;
+    v_start_time timestamptz := clock_timestamp();
+    v_project_id TEXT;
+    v_dsm_table TEXT;
+    v_dsm_reg REGCLASS;
+    v_grid_table TEXT;
+    v_grid_reg REGCLASS;
+    v_footprint GEOMETRY;
+    v_cleared_rows BIGINT := 0;
+    v_marked_rows BIGINT := 0;
+    v_log_sql text;
 BEGIN
-  v_project_id := btrim(p_project_id);
-  IF v_project_id IS NULL OR v_project_id !~ '^[0-9a-fA-F]{32}$' THEN
-    RETURN QUERY SELECT 400, 'project_id 必须是 32 位十六进制串';
-    RETURN;
-  END IF;
-  PERFORM pg_advisory_xact_lock(
-    hashtextextended('gis_dsm_mark:' || v_project_id, 0)
-  );
+    v_log_sql := format('SELECT * FROM public.gis_mark_dsm_obstacle(%L, %s);',
+        p_project_id, COALESCE(p_clearance::text, 'NULL'));
 
-  -- 1. 取当前生效 DSM 表和项目区范围。footprint 用于限定本期重写范围。
-  SELECT active_table, footprint INTO v_dsm_table, v_footprint
-  FROM public.tilt_block
-  WHERE project_id = v_project_id AND block_code = 'default';
+    v_project_id := regexp_replace(btrim(p_project_id), '[^0-9a-fA-F]', '', 'g');
+    IF v_project_id IS NULL OR v_project_id !~ '^[0-9a-fA-F]{32}$' THEN
+        code := 400;
+        table_name := NULL;
+        msg := format('参数错误：project_id 必须是 32 位十六进制串，执行时间 %s 秒', ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
 
-  IF v_dsm_table IS NULL THEN
-    RETURN QUERY SELECT 400, format('项目未配置：%s', v_project_id);
-    RETURN;
-  END IF;
-  IF v_footprint IS NULL OR NOT ST_IsValid(v_footprint) THEN
-    RETURN QUERY SELECT 400, format('项目 footprint 无效：%s', v_project_id);
-    RETURN;
-  END IF;
-  v_dsm_reg := to_regclass(v_dsm_table);
-  IF v_dsm_reg IS NULL THEN
-    RETURN QUERY SELECT 404, format('DSM active 表不存在：%s', v_dsm_table);
-    RETURN;
-  END IF;
+    IF p_clearance IS NULL OR p_clearance < 0 THEN
+        code := 400;
+        table_name := NULL;
+        msg := format('参数错误：clearance 必须是大于等于 0 的数值，执行时间 %s 秒', ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
 
-  IF p_clearance IS NULL OR p_clearance < 0 THEN
-    RETURN QUERY SELECT 400, 'clearance 必须是大于等于 0 的数值';
-    RETURN;
-  END IF;
+    -- 同一项目不能并发打标，锁只在当前事务内有效
+    PERFORM pg_advisory_xact_lock(hashtextextended('gis_dsm_mark:' || v_project_id, 0));
 
-  v_grid_table := format('%I.%I', 'public', 'gis_grid_nodes_' || v_project_id);
-  v_grid_reg := to_regclass(v_grid_table);
-  IF v_grid_reg IS NULL THEN
-    RETURN QUERY SELECT 404, format('网格表不存在：%s', v_grid_table);
-    RETURN;
-  END IF;
+    -- 1. 取当前生效 DSM 表和项目区范围。footprint 用于限定本期重写范围。
+    SELECT active_table, footprint INTO v_dsm_table, v_footprint
+    FROM public.tilt_block
+    WHERE project_id = v_project_id AND block_code = 'default';
 
-  -- 2. 清理整张项目网格表中的旧 bit 8。bit 8 只由本函数维护，整表清理可覆盖重飞后缩小的范围。
-  EXECUTE format(
-    'UPDATE %s n
-     SET block_mask = COALESCE(n.block_mask, 0) & ~8,
-         is_flyable = ((COALESCE(n.block_mask, 0) & ~8) = 0)
-     WHERE (COALESCE(n.block_mask, 0) & 8) <> 0',
-    v_grid_table
-  );
-  GET DIAGNOSTICS v_cleared_rows = ROW_COUNT;
+    IF v_dsm_table IS NULL THEN
+        code := 400;
+        table_name := NULL;
+        msg := format('参数错误：项目未配置 tilt_block：%s，执行时间 %s 秒', v_project_id, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+    IF v_footprint IS NULL OR NOT ST_IsValid(v_footprint) THEN
+        code := 400;
+        table_name := NULL;
+        msg := format('参数错误：项目 footprint 无效：%s，执行时间 %s 秒', v_project_id, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
 
-  -- 3. 采样当前 DSM，命中则置 block_mask & 8，并让 A* 看到不可飞
-  EXECUTE format($sql$
-    WITH hits AS MATERIALIZED (
-      SELECT n.id,
-             s.dsm_z
-      FROM %s AS n
-      LEFT JOIN LATERAL (
-        SELECT ST_Value(r.rast, 1, n.geom2d) AS dsm_z
-        FROM %s AS r
-        WHERE r.rast IS NOT NULL
-          AND r.rast && n.geom2d
-        ORDER BY r.rid
-        LIMIT 1
-      ) AS s ON true
-      WHERE n.geom2d && $1
-    )
-    UPDATE %s AS n
-    SET block_mask = COALESCE(n.block_mask, 0) | 8,
-        is_flyable = false
-    FROM hits AS h
-    WHERE n.id = h.id
-      AND h.dsm_z IS NOT NULL
-      AND n.alt <= h.dsm_z + $2
-    $sql$, v_grid_table, v_dsm_reg, v_grid_table)
+    v_dsm_reg := to_regclass(v_dsm_table);
+    IF v_dsm_reg IS NULL THEN
+        code := 404;
+        table_name := NULL;
+        msg := format('DSM active 表不存在：%s，执行时间 %s 秒', v_dsm_table, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    v_grid_table := 'gis_grid_nodes_' || v_project_id;
+    table_name := v_grid_table;
+    v_grid_reg := to_regclass(format('%I.%I', current_schema(), v_grid_table));
+    IF v_grid_reg IS NULL THEN
+        code := 404;
+        msg := format('网格表不存在：%s.%s，执行时间 %s 秒', current_schema(), v_grid_table, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    -- 2. 清理整张项目网格表中的旧 bit 8。bit 8 只由本函数维护，整表清理可覆盖重飞后缩小的范围。
+    EXECUTE format(
+        'UPDATE %I.%I n
+         SET block_mask = COALESCE(n.block_mask, 0) & ~8,
+             is_flyable = ((COALESCE(n.block_mask, 0) & ~8) = 0)
+         WHERE (COALESCE(n.block_mask, 0) & 8) <> 0',
+        current_schema(), v_grid_table
+    );
+    GET DIAGNOSTICS v_cleared_rows = ROW_COUNT;
+
+    -- 3. 采样当前 DSM，命中则置 block_mask & 8，并让 A* 看到不可飞
+    EXECUTE format($sql$
+        WITH hits AS MATERIALIZED (
+          SELECT n.id,
+                 s.dsm_z
+          FROM %I.%I AS n
+          LEFT JOIN LATERAL (
+            SELECT ST_Value(r.rast, 1, n.geom2d) AS dsm_z
+            FROM %s AS r
+            WHERE r.rast IS NOT NULL
+              AND r.rast && n.geom2d
+            ORDER BY r.rid
+            LIMIT 1
+          ) AS s ON true
+          WHERE n.geom2d && $1
+        )
+        UPDATE %I.%I AS n
+        SET block_mask = COALESCE(n.block_mask, 0) | 8,
+            is_flyable = false
+        FROM hits AS h
+        WHERE n.id = h.id
+          AND h.dsm_z IS NOT NULL
+          AND n.alt <= h.dsm_z + $2
+    $sql$, current_schema(), v_grid_table, v_dsm_reg, current_schema(), v_grid_table)
     USING v_footprint, p_clearance;
-  GET DIAGNOSTICS v_marked_rows = ROW_COUNT;
-  EXECUTE format('ANALYZE %s', v_grid_table);
+    GET DIAGNOSTICS v_marked_rows = ROW_COUNT;
+    EXECUTE format('ANALYZE %I.%I', current_schema(), v_grid_table);
 
-  RETURN QUERY SELECT 200, format(
-    'DSM 障碍已写入 %s，bit=8，clearance=%s，清理=%s，新增=%s',
-    v_grid_table, p_clearance, v_cleared_rows, v_marked_rows
-  );
+    code := 200;
+    count := v_marked_rows;
+    msg := format('DSM 障碍已写入 %s.%s，bit=8，clearance=%s，清理=%s，新增=%s，执行时间 %s 秒',
+        current_schema(), v_grid_table, p_clearance, v_cleared_rows, v_marked_rows,
+        ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+    RETURN NEXT;
 END;
 $$;
 
--- 函数注释
-COMMENT ON FUNCTION public.gis_mark_dsm_obstacle IS '按项目当前生效 DSM 表，把下方体素标记为倾斜摄影障碍（block_mask & 8），并同步 is_flyable';
+COMMENT ON FUNCTION gis_mark_dsm_obstacle IS '按项目当前生效 DSM 表，把下方体素标记为倾斜摄影障碍（block_mask & 8），并同步 is_flyable';
 ~~~
 
 路径经过的体素是否显示为蓝色，由前端读取 `gis_grid_nodes_<project_id>` 时按路径覆盖范围过滤即可，不需要专门往表里写 `display_class = 'BLUE'`。
@@ -1076,143 +1140,183 @@ WHERE (COALESCE(block_mask, 0) & 8) <> 0;
 ### 11.3 统一更新函数 `gis_dem_patch_update()`
 
 ~~~sql
--- 函数：gis_dem_patch_update
--- 作用：把 tilt_block 中项目的精细 DTM，物理覆盖回全省底图 gis_dem_henan
--- 参数：
---   p_project_id : 项目ID（32位hex）
---   p_buffer_m   : 缓冲距离（米），默认 0；扩大一点防止边界突变
---   p_do_backup   : 是否先备份被覆盖范围的旧 DEM，默认 true
--- 返回：code=200 成功；msg 描述信息
--- 注意：
---   1. dtm_active_table 必须已存在且已验证
---   2. 函数内部自动把 DTM 投影到 gis_dem_henan 的实际 SRID
---   3. 分辨率不同时按目标栅格重采样（最近邻）
-CREATE OR REPLACE FUNCTION public.gis_dem_patch_update(
-  p_project_id text,
-  p_buffer_m double precision DEFAULT 0,
-  p_do_backup boolean DEFAULT true
+SELECT gis_drop_function('gis_dem_patch_update');
+
+-- =============================================================================
+-- 函数介绍：gis_dem_patch_update
+-- 主要作用：把 tilt_block 中项目的精细 DTM，物理覆盖回全省底图 gis_dem_henan。
+-- 入参说明：p_project_id 为项目ID（32位hex）；p_buffer_m 为缓冲距离（米），默认 0；
+--          p_do_backup 是否先备份被覆盖范围的旧 DEM，默认 true。
+-- 返回说明：返回 code / table_name / msg / count，count 为被覆盖的切片行数。
+-- 注意事项：dtm_active_table 必须已存在且已验证；函数内部自动投影 DTM 到 gis_dem_henan 的实际 SRID；
+--          分辨率不同时按目标栅格重采样（最近邻）。
+-- =============================================================================
+CREATE OR REPLACE FUNCTION gis_dem_patch_update(
+    p_project_id VARCHAR,
+    p_buffer_m DOUBLE PRECISION DEFAULT 0,
+    p_do_backup BOOLEAN DEFAULT true
 )
-RETURNS TABLE (code integer, msg text)
-LANGUAGE plpgsql AS $$
+RETURNS TABLE (code integer, table_name text, msg text, count bigint)
+LANGUAGE plpgsql
+AS $$
 DECLARE
-  v_project_id     text;
-  v_dtm_table      text;
-  v_dtm_reg        regclass;
-  v_footprint      geometry;
-  v_patch_geom     geometry;     -- 加缓冲后投影到全省 DEM 的范围
-  v_source_geom    geometry;     -- 转到 DTM 源栅格 SRID 的范围
-  v_henan_srid     integer;
-  v_dtm_srid       integer;
-  v_dtm_rast       raster;       -- 投影到全省 DEM SRID 后的 DTM
-  v_backup_table    text;
-  v_affected_rows   integer;
+    v_start_time timestamptz := clock_timestamp();
+    v_project_id     TEXT;
+    v_dtm_table      TEXT;
+    v_dtm_reg        REGCLASS;
+    v_footprint      GEOMETRY;
+    v_patch_geom     GEOMETRY;
+    v_source_geom    GEOMETRY;
+    v_henan_srid     INTEGER;
+    v_dtm_srid       INTEGER;
+    v_dtm_rast       RASTER;
+    v_backup_table   TEXT;
+    v_affected_rows  BIGINT := 0;
+    v_log_sql text;
 BEGIN
-  v_project_id := btrim(p_project_id);
-  IF v_project_id IS NULL OR v_project_id !~ '^[0-9a-fA-F]{32}$' THEN
-    RETURN QUERY SELECT 400, 'project_id 必须是 32 位十六进制串';
-    RETURN;
-  END IF;
+    v_log_sql := format('SELECT * FROM public.gis_dem_patch_update(%L, %s, %L);',
+        p_project_id, COALESCE(p_buffer_m::text, 'NULL'), p_do_backup);
 
-  -- 1. 取项目的 dtm_active_table 和 footprint
-  SELECT b.dtm_active_table, b.footprint INTO v_dtm_table, v_footprint
-  FROM public.tilt_block b
-  WHERE b.project_id = v_project_id
-    AND b.block_code = 'default';
+    v_project_id := regexp_replace(btrim(p_project_id), '[^0-9a-fA-F]', '', 'g');
+    IF v_project_id IS NULL OR v_project_id !~ '^[0-9a-fA-F]{32}$' THEN
+        code := 400;
+        table_name := NULL;
+        msg := format('参数错误：project_id 必须是 32 位十六进制串，执行时间 %s 秒', ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
 
-  IF v_dtm_table IS NULL THEN
-    RETURN QUERY SELECT 400, format('项目未配置 DTM：%s', v_project_id);
-    RETURN;
-  END IF;
-  IF v_footprint IS NULL OR NOT ST_IsValid(v_footprint) THEN
-    RETURN QUERY SELECT 400, format('项目 footprint 无效：%s', v_project_id);
-    RETURN;
-  END IF;
+    -- 1. 取项目的 dtm_active_table 和 footprint
+    SELECT b.dtm_active_table, b.footprint INTO v_dtm_table, v_footprint
+    FROM public.tilt_block b
+    WHERE b.project_id = v_project_id
+      AND b.block_code = 'default';
 
-  v_dtm_reg := to_regclass(v_dtm_table);
-  IF v_dtm_reg IS NULL THEN
-    RETURN QUERY SELECT 404, format('DTM active 表不存在：%s', v_dtm_table);
-    RETURN;
-  END IF;
-  IF p_buffer_m IS NULL OR p_buffer_m < 0 THEN
-    RETURN QUERY SELECT 400, 'buffer_m 必须是大于等于 0 的数值';
-    RETURN;
-  END IF;
+    IF v_dtm_table IS NULL THEN
+        code := 400;
+        table_name := NULL;
+        msg := format('参数错误：项目未配置 DTM：%s，执行时间 %s 秒', v_project_id, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+    IF v_footprint IS NULL OR NOT ST_IsValid(v_footprint) THEN
+        code := 400;
+        table_name := NULL;
+        msg := format('参数错误：项目 footprint 无效：%s，执行时间 %s 秒', v_project_id, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+    table_name := v_dtm_table;
 
-  -- 2. 取目标 DEM 和源 DTM 的实际 SRID
-  SELECT ST_SRID(rast) INTO v_henan_srid
-  FROM public.gis_dem_henan
-  LIMIT 1;
+    v_dtm_reg := to_regclass(v_dtm_table);
+    IF v_dtm_reg IS NULL THEN
+        code := 404;
+        msg := format('DTM active 表不存在：%s，执行时间 %s 秒', v_dtm_table, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+    IF p_buffer_m IS NULL OR p_buffer_m < 0 THEN
+        code := 400;
+        msg := format('参数错误：buffer_m 必须是大于等于 0 的数值，执行时间 %s 秒', ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
 
-  EXECUTE format('SELECT ST_SRID(rast) FROM %s LIMIT 1', v_dtm_reg)
-    INTO v_dtm_srid;
-  IF v_henan_srid IS NULL OR v_dtm_srid IS NULL THEN
-    RETURN QUERY SELECT 500, '目标 DEM 或项目 DTM 缺少有效 SRID';
-    RETURN;
-  END IF;
+    -- 2. 取目标 DEM 和源 DTM 的实际 SRID
+    SELECT ST_SRID(rast) INTO v_henan_srid
+    FROM public.gis_dem_henan
+    LIMIT 1;
 
-  -- 3. footprint 加缓冲（米），分别转换到目标和源栅格 SRID
-  v_patch_geom := ST_Transform(
-    ST_Buffer(v_footprint::geography, p_buffer_m)::geometry,
-    v_henan_srid
-  );
-  v_source_geom := ST_Transform(v_patch_geom, v_dtm_srid);
+    EXECUTE format('SELECT ST_SRID(rast) FROM %s LIMIT 1', v_dtm_reg)
+      INTO v_dtm_srid;
+    IF v_henan_srid IS NULL OR v_dtm_srid IS NULL THEN
+        code := 500;
+        msg := format('目标 DEM 或项目 DTM 缺少有效 SRID，执行时间 %s 秒', ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
 
-  -- 4. 可选：备份被覆盖范围的旧 DEM 到临时表
-  IF p_do_backup THEN
-    v_backup_table := format('gis_dem_henan_bak_%s_%s',
-                             v_project_id, to_char(now(), 'YYYYMMDDHH24MISS'));
+    -- 3. footprint 加缓冲（米），分别转换到目标和源栅格 SRID
+    v_patch_geom := ST_Transform(
+        ST_Buffer(v_footprint::geography, p_buffer_m)::geometry,
+        v_henan_srid
+    );
+    v_source_geom := ST_Transform(v_patch_geom, v_dtm_srid);
+
+    -- 4. 可选：备份被覆盖范围的旧 DEM 到临时表
+    IF p_do_backup THEN
+        v_backup_table := format('gis_dem_henan_bak_%s_%s',
+                                 v_project_id, to_char(now(), 'YYYYMMDDHH24MISS'));
+        EXECUTE format(
+            'CREATE TABLE %I.%I AS
+             SELECT rid, rast FROM public.gis_dem_henan
+             WHERE ST_Intersects(ST_ConvexHull(rast), $1)', current_schema(), v_backup_table
+        ) USING v_patch_geom;
+    END IF;
+
+    -- 5. 把项目 DTM 投影到目标 SRID，合并成一张单栅格
     EXECUTE format(
-      'CREATE TABLE public.%I AS
-       SELECT rid, rast FROM public.gis_dem_henan
-       WHERE ST_Intersects(ST_ConvexHull(rast), $1)', v_backup_table
-    ) USING v_patch_geom;
-  END IF;
+        'SELECT ST_Union(ST_Transform(r.rast, %s))
+           FROM %s r
+          WHERE ST_Intersects(ST_ConvexHull(r.rast), $1)',
+        v_henan_srid, v_dtm_reg
+    ) INTO v_dtm_rast USING v_source_geom;
 
-  -- 5. 把项目 DTM 投影到目标 SRID，合并成一张单栅格
-  EXECUTE format(
-    'SELECT ST_Union(ST_Transform(r.rast, %s))
-       FROM %s r
-      WHERE ST_Intersects(ST_ConvexHull(r.rast), $1)',
-    v_henan_srid, v_dtm_reg
-  ) INTO v_dtm_rast USING v_source_geom;
+    IF v_dtm_rast IS NULL THEN
+        code := 500;
+        msg := format('DTM 投影合并失败，未更新，执行时间 %s 秒', ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
 
-  IF v_dtm_rast IS NULL THEN
-    RETURN QUERY SELECT 500, 'DTM 投影合并失败，未更新';
-    RETURN;
-  END IF;
+    -- 6. 逐切片覆盖：把 v_dtm_rast 重采样到每个目标切片的分辨率。
+    --    DTM 有效像元覆盖原值，DTM NoData 像元保留原值。
+    WITH target AS (
+        SELECT rid, rast FROM public.gis_dem_henan
+        WHERE ST_Intersects(ST_ConvexHull(rast), v_patch_geom)
+    )
+    UPDATE public.gis_dem_henan h
+    SET rast = ST_MapAlgebra(
+                 h.rast,
+                 1,
+                 ST_Resample(v_dtm_rast, h.rast, 'NearestNeighbor'),
+                 1,
+                 'CASE WHEN [rast2.val] IS NULL THEN [rast1.val] ELSE [rast2.val] END',
+                 '32BF',
+                 'UNION'
+               )
+    FROM target t
+    WHERE h.rid = t.rid;
+    GET DIAGNOSTICS v_affected_rows = ROW_COUNT;
 
-  -- 6. 逐切片覆盖：把 v_dtm_rast 重采样到每个目标切片的分辨率。
-  --    DTM 有效像元覆盖原值，DTM NoData 像元保留原值。
-  WITH target AS (
-    SELECT rid, rast FROM public.gis_dem_henan
-    WHERE ST_Intersects(ST_ConvexHull(rast), v_patch_geom)
-  )
-  UPDATE public.gis_dem_henan h
-  SET rast = ST_MapAlgebra(
-               h.rast,
-               1,
-               ST_Resample(v_dtm_rast, h.rast, 'NearestNeighbor'),
-               1,
-               'CASE WHEN [rast2.val] IS NULL THEN [rast1.val] ELSE [rast2.val] END',
-               '32BF',
-               'UNION'
-             )
-  FROM target t
-  WHERE h.rid = t.rid;
-  GET DIAGNOSTICS v_affected_rows = ROW_COUNT;
+    -- 7. 刷新所有切片的空间统计
+    ANALYZE public.gis_dem_henan;
 
-  -- 7. 刷新所有切片的空间统计
-  ANALYZE public.gis_dem_henan;
-
-  RETURN QUERY SELECT 200, format(
-    '已用 %s 覆盖 gis_dem_henan 范围 %s（%s 行切片）；备份表 %s',
-    v_dtm_table, v_patch_geom::text, v_affected_rows,
-    COALESCE(v_backup_table, '无')
-  );
+    code := 200;
+    count := v_affected_rows;
+    msg := format('已用 %s 覆盖 gis_dem_henan 范围 %s（%s 行切片）；备份表 %s，执行时间 %s 秒',
+        v_dtm_table, v_patch_geom::text, v_affected_rows,
+        COALESCE(v_backup_table, '无'),
+        ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+    RETURN NEXT;
 END;
 $$;
 
-COMMENT ON FUNCTION public.gis_dem_patch_update IS
+COMMENT ON FUNCTION gis_dem_patch_update IS
   '把项目的精细 DTM 物理回写到全省 gis_dem_henan；调用前请确认业务已切换或叠加查询已停用';
 ~~~
 
