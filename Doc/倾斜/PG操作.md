@@ -1393,3 +1393,93 @@ DROP TABLE public.gis_dem_henan_bak_2c95908e958f3b75019593551f520126_20261211153
 3. 项目范围边缘可能出现高程跳变。需要缓冲时使用米制 `p_buffer_m`，并在覆盖前检查缓冲范围是否误伤相邻项目。
 4. `gis_ground_z()` 在项目区内优先读取精细 DTM。物理覆盖不会改变该函数的项目区结果。
 5. 大范围切片更新会产生较大 IO。建议先在副本库用同样的 PostGIS 版本执行并记录耗时。
+
+## 12. 倾斜数据的其他使用扩展
+
+除了写 `block_mask & 8` 障碍位之外，同一套 DSM / DTM 栅格还可以支撑以下扩展场景，全部**复用现有 active 表**，不需要重新导入。
+
+### 12.1 建筑高度校准（已有函数）
+
+- **入口**：`SELECT * FROM public.gis_building_height_report(<project_id>);`
+- **能干嘛**：列出项目区内每栋建筑的矢量标称高度 vs DSM 反推真实高度，找出矢量 `height` 字段不准的建筑
+- **典型用法**：
+  1. 找出最高的几栋建筑，核对矢量数据是否漏了层数
+  2. 找出 `height_real` 为 NULL 的建筑（DSM 没覆盖到的），检查 footprint 或栅格导入范围
+
+### 12.2 单点高程查询（前端鼠标悬停用）
+
+```sql
+-- 前端 Cesium 鼠标移动时，把经纬度传给后端，返回该点的地面 Z 和屋顶 Z
+SELECT
+  public.gis_ground_z(ST_SetSRID(ST_MakePoint(<lon>, <lat>), 4326)) AS ground_z,
+  ST_Z(public.gis_dem_elevation_base(
+    ST_SetSRID(ST_MakePoint(<lon>, <lat>), 4326),
+    (SELECT active_table FROM public.tilt_block
+      WHERE project_id = '<project_id>' AND block_code = 'default')
+  )) AS dsm_z;
+```
+
+- **ground_z**：该点的地面海拔（区内走 DTM，区外兜底全省 DEM）
+- **dsm_z**：该点的屋顶/地物海拔（DSM）
+- **差值**：`dsm_z - ground_z` = 该点的"地物高度"，前端可以拿来画柱状图、标注
+
+### 12.3 任意多边形内的最大地物高度
+
+```sql
+-- 给一个任意多边形（比如用户画的勘察范围），返回范围内的最高屋顶 Z
+SELECT
+  ST_Z(public.gis_dem_elevation_base(
+    ST_PointOnSurface(<用户画的多边形>),
+    (SELECT active_table FROM public.tilt_block
+      WHERE project_id = '<project_id>' AND block_code = 'default')
+  )) AS max_dsm_z;
+```
+
+- **场景**：用户在前端画一块"我想看这片区域最高多高"，直接返回最高点海拔
+- **注意**：如果要更精确的"多边形内最大值"，用 `ST_Clip` + `ST_SummaryStats`（参考 7.3.1 建筑高度函数里的写法）
+
+### 12.4 生成 3D Tiles 给 Cesium 显示真实地形
+
+- **思路**：把项目 active DSM 栅格转成 Cesium 能直接吃的 quantized-mesh 或 3D Tiles
+- **工具**：`gdal2tiles`、`tippecanoe`、自建 PostGIS → glTF 管道
+- **好处**：前端 Cesium 飞行时能看到真实屋顶起伏，不只是网格点标记
+- **复用资源**：直接读 `gis_dsm_<project_id>_active`，不用重新跑 WebODM
+
+### 12.5 施工前的土方量估算
+
+```sql
+-- 给定一个施工范围多边形，用 active DTM 算平均地面海拔
+-- 与设计标高比较，得出挖方/填方量
+WITH patch AS (
+  SELECT ST_SetSRID(ST_GeomFromText('<施工范围 WKT>'), 4326) AS geom
+)
+SELECT
+  ST_Area((ST_Transform(p.geom, 32650))) AS area_m2,
+  (SELECT AVG((ss).mean)
+   FROM (SELECT ST_SummaryStats(ST_Clip(r.rast, 1, p.geom, true), 1, true) AS ss
+         FROM public.gis_dtm_<project_id>_active r, patch p
+         WHERE r.rast && p.geom) t) AS avg_ground_z
+FROM patch p;
+```
+
+- **场景**：无人机飞一次拿到高精度 DTM，给施工方算土方
+- **注意**：这里 DTM 是"裸地面"，不含建筑/树冠，正适合算土方
+
+### 12.6 积水/汇水分析
+
+- **思路**：用 active DTM 跑 PostGIS 的 `ST_TPI`（地形位置指数）或自建流向分析
+- **场景**：找出项目区内的洼地、汇水线，给排水设计提供依据
+- **复用**：DTM 栅格已入库，直接 SQL 跑，不用额外数据
+
+### 12.7 多期 DSM 对比（变化检测）
+
+- **现状**：当前设计是"每块只有 active 一张表"，**多期历史不保留**
+- **如果以后要做变化检测**（比如"这次飞跟上次飞哪里变了"）：
+  1. 在 `gis_tilt_swap` 切换前，把旧 active DSM 备份到 `gis_dsm_<project_id>_bak_<period>`
+  2. 切换完成后跑 `ST_MapAlgebra(new.rast, old.rast, '[rast1.val] - [rast2.val]')` 算差值栅格
+  3. 差值大于阈值的区域 = 新变化（新建建筑、拆楼、树冠变化）
+- **当前不做**：这是有需求时的扩展方向，不在本期落地范围内
+
+---
+
+**以上 12.1 ~ 12.7 全部复用现有 `gis_dsm_<project_id>_active` / `gis_dtm_<project_id>_active` 两张表，不需要新增导入流程。** 哪一个先用就先做哪一个，函数风格跟 6.2 / 7 / 8 节保持一致（`gis_drop_function` + 头部注释块 + `gis_error_log`）。
