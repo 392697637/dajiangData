@@ -278,9 +278,6 @@ CREATE TABLE IF NOT EXISTS public.gis_tilt_product (
   active_table  text NOT NULL,             -- 当前生效 DSM 表名，例如 'public.gis_dsm_<project_id>_active'
   dtm_active_table text,                  -- 当前生效 DTM 表名，例如 'public.gis_dtm_<project_id>_active'
   webodm_task_id text,                     -- 本次切换对应的 WebODM 任务 ID（可空），用于反查具体飞行任务与精度报告
-  orthophoto_url text,                     -- 正射影像（odm_orthophoto.tif）发布路径或对象存储 URL（可空），RGB 底图由 Cesium 直接加载
-  pointcloud_url text,                     -- 点云（odm_georeferenced_model.laz）文件路径或对象存储 URL（可空），仅核验留档
-  tiles3d_url text,                         -- 3D Tiles 发布 URL（可空），前后端链路消费
   updated_at timestamptz NOT NULL DEFAULT now(),
   CHECK (project_id ~ '^[0-9a-fA-F]{32}$'),
   CHECK (active_period ~ '^[0-9]{6}$'),
@@ -291,7 +288,7 @@ CREATE TABLE IF NOT EXISTS public.gis_tilt_product (
 CREATE INDEX IF NOT EXISTS idx_gis_tilt_product_geom ON public.gis_tilt_product USING gist (footprint);
 
 -- 表和字段注释
-COMMENT ON TABLE public.gis_tilt_product IS '倾斜成果登记表：每项目一行，记录本期 DSM/DTM 栅格表名、正射/点云/3D Tiles 路径引用、期次和 footprint';
+COMMENT ON TABLE public.gis_tilt_product IS '倾斜成果登记表：每项目一行，记录本期 DSM/DTM 栅格表名、期次和 footprint';
 COMMENT ON COLUMN public.gis_tilt_product.id IS '主键';
 COMMENT ON COLUMN public.gis_tilt_product.project_id IS '项目ID（32位hex），与 gis_grid_nodes_/gis_buildings_ 表名后缀一致';
 COMMENT ON COLUMN public.gis_tilt_product.block_code IS '占位字段，每项目固定 default，不进表名';
@@ -300,9 +297,6 @@ COMMENT ON COLUMN public.gis_tilt_product.active_period IS '当前 active 表对
 COMMENT ON COLUMN public.gis_tilt_product.active_table IS '当前生效 DSM 栅格表全名，如 public.gis_dsm_<project_id>_active';
 COMMENT ON COLUMN public.gis_tilt_product.dtm_active_table IS '当前生效 DTM 栅格表全名；为空表示没入过 DTM，走全省 gis_dem_henan 兜底';
 COMMENT ON COLUMN public.gis_tilt_product.webodm_task_id IS '本次切换对应的 WebODM 任务 ID（可空），用于反查具体飞行任务、照片数量和精度报告';
-COMMENT ON COLUMN public.gis_tilt_product.orthophoto_url IS '正射影像发布路径或对象存储 URL（可空）；RGB 影像不入 PG 栅格，只登记引用地址';
-COMMENT ON COLUMN public.gis_tilt_product.pointcloud_url IS '点云文件路径或对象存储 URL（可空）；不装 pgpointcloud，只登记引用地址供核验';
-COMMENT ON COLUMN public.gis_tilt_product.tiles3d_url IS '3D Tiles 发布 URL（可空），由前后端链路直接消费';
 COMMENT ON COLUMN public.gis_tilt_product.updated_at IS '最近一次切换时间';
 ~~~
 
@@ -310,38 +304,27 @@ COMMENT ON COLUMN public.gis_tilt_product.updated_at IS '最近一次切换时�
 
 ### 6.1 raster2pgsql 导入 staging
 
-`raster2pgsql` 和 `psql` 可以在 Windows cmd 或 PowerShell 中执行。推荐使用 `PGPASSFILE` 提供密码，避免把密码写进命令行。下方示例只展示参数和路径，连接信息请替换成当前环境值。
+以下命令直接复制粘贴执行（cmd 窗口），所有库名、表名、路径已写死。
 
-**第 0 步：准备连接变量并清理残留 staging**
+**第 0 步：连接数据库并清理残留 staging**
 
-~~~powershell
-$env:PGHOST = '<DB_HOST>'
-$env:PGPORT = '<DB_PORT>'
-$env:PGDATABASE = '<DB_NAME>'
-$env:PGUSER = '<DB_USER>'
-$env:PGPASSFILE = 'C:\secure\pgpass.conf'
-$project = '2c95908e958f3b75019593551f520126'   # 项目ID（32位hex），与 gis_grid_nodes_ 表名后缀一致
-$outDir = 'D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem'
-
-psql -v ON_ERROR_STOP=1 -c "DROP TABLE IF EXISTS public.gis_dsm_${project}_staging; DROP TABLE IF EXISTS public.gis_dtm_${project}_staging;"
+~~~cmd
+set PGPASSWORD=KtdpostSQL@2026!@#
+psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -c "DROP TABLE IF EXISTS public.gis_dsm_2c95908e958f3b75019593551f520126_staging; DROP TABLE IF EXISTS public.gis_dtm_2c95908e958f3b75019593551f520126_staging;"
 ~~~
-
-如果当前任务没有 DTM 文件，只删除并导入 DSM staging。不要因为缺少 DTM 删除已有的 DTM active。
 
 **第 1 步：生成导入 SQL**
 
-~~~powershell
-raster2pgsql -s 4326 -I -C -M -t 256x256 "$outDir\dsm.tif" "public.gis_dsm_${project}_staging" | Set-Content -Encoding UTF8 "$outDir\gis_dsm_${project}_staging.sql"
-raster2pgsql -s 4326 -I -C -M -t 256x256 "$outDir\dtm.tif" "public.gis_dtm_${project}_staging" | Set-Content -Encoding UTF8 "$outDir\gis_dtm_${project}_staging.sql"
+~~~cmd
+raster2pgsql -s 4326 -I -C -M -t 256x256 "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\dsm.tif" public.gis_dsm_2c95908e958f3b75019593551f520126_staging > "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dsm_2c95908e958f3b75019593551f520126_staging.sql"
+raster2pgsql -s 4326 -I -C -M -t 256x256 "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\dtm.tif" public.gis_dtm_2c95908e958f3b75019593551f520126_staging > "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dtm_2c95908e958f3b75019593551f520126_staging.sql"
 ~~~
-
-对于超大栅格，优先将输出写入本地磁盘，再执行导入。`-s 4326` 只适用于源文件实际坐标系就是 WGS84 的情况。源文件是其他坐标系时，应先用 GDAL 重投影，不能用 `-s` 伪造 SRID。
 
 **第 2 步：导入 staging**
 
-~~~powershell
-psql -v ON_ERROR_STOP=1 -f "$outDir\gis_dsm_${project}_staging.sql"
-psql -v ON_ERROR_STOP=1 -f "$outDir\gis_dtm_${project}_staging.sql"
+~~~cmd
+psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -f "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dsm_2c95908e958f3b75019593551f520126_staging.sql"
+psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -f "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dtm_2c95908e958f3b75019593551f520126_staging.sql"
 ~~~
 
 **第 3 步：验证栅格元数据和范围**
@@ -410,18 +393,14 @@ SELECT gis_drop_function('gis_tilt_swap');
 -- 主要作用：把项目 staging 栅格切换成 active，并自动登记 gis_tilt_product 项目配置。
 -- 入参说明：p_project_id 为项目ID（32位hex），用于拼栅格表名和定位 gis_tilt_product；
 --          p_active_period 为成果期次 YYYYMM，省略时使用当前月份；
---          p_webodm_task_id 为本次飞行对应的 WebODM 任务 ID（可空），用于反查任务与精度报告；
---          p_orthophoto_url / p_pointcloud_url / p_tiles3d_url 分别为正射影像、点云、3D Tiles 的发布路径引用（可空），只登记地址不入物理文件。
+--          p_webodm_task_id 为本次飞行对应的 WebODM 任务 ID（可空），用于反查任务与精度报告。
 -- 返回说明：返回 code / table_name / msg / count，供自动化入库判断成功与失败。
 -- 注意事项：DSM 永远切换；DTM 仅当 staging 存在时切换；footprint 自动从 DSM active 栅格取 extent。
 -- =============================================================================
 CREATE OR REPLACE FUNCTION gis_tilt_swap(
     p_project_id VARCHAR,
     p_active_period VARCHAR DEFAULT NULL,
-    p_webodm_task_id VARCHAR DEFAULT NULL,
-    p_orthophoto_url VARCHAR DEFAULT NULL,
-    p_pointcloud_url VARCHAR DEFAULT NULL,
-    p_tiles3d_url VARCHAR DEFAULT NULL
+    p_webodm_task_id VARCHAR DEFAULT NULL
 )
 RETURNS TABLE (code integer, table_name text, msg text, count bigint)
 LANGUAGE plpgsql
@@ -444,9 +423,8 @@ DECLARE
     v_dtm_srid_max INTEGER;
     v_log_sql text;
 BEGIN
-    v_log_sql := format('SELECT * FROM public.gis_tilt_swap(%L, %L, %L, %L, %L, %L);',
-        p_project_id, COALESCE(p_active_period, 'NULL'), COALESCE(p_webodm_task_id, 'NULL'),
-        COALESCE(p_orthophoto_url, 'NULL'), COALESCE(p_pointcloud_url, 'NULL'), COALESCE(p_tiles3d_url, 'NULL'));
+    v_log_sql := format('SELECT * FROM public.gis_tilt_swap(%L, %L, %L);',
+        p_project_id, COALESCE(p_active_period, 'NULL'), COALESCE(p_webodm_task_id, 'NULL'));
 
     v_project_id := regexp_replace(btrim(p_project_id), '[^0-9a-fA-F]', '', 'g');
     IF v_project_id IS NULL OR v_project_id !~ '^[0-9a-fA-F]{32}$' THEN
@@ -552,16 +530,13 @@ BEGIN
     END IF;
 
     -- 4. 登记 / 更新 gis_tilt_product（DTM 没切时 dtm_active_table 保留原值）
-    INSERT INTO public.gis_tilt_product(project_id, block_code, footprint, active_period, active_table, dtm_active_table, webodm_task_id, orthophoto_url, pointcloud_url, tiles3d_url)
+    INSERT INTO public.gis_tilt_product(project_id, block_code, footprint, active_period, active_table, dtm_active_table, webodm_task_id)
     VALUES (
         v_project_id, 'default', v_footprint,
         v_active_period,
         current_schema() || '.' || v_dsm_active,
         CASE WHEN v_dtm_existed THEN current_schema() || '.' || v_dtm_active ELSE NULL END,
-        NULLIF(btrim(p_webodm_task_id), ''),
-        NULLIF(btrim(p_orthophoto_url), ''),
-        NULLIF(btrim(p_pointcloud_url), ''),
-        NULLIF(btrim(p_tiles3d_url), '')
+        NULLIF(btrim(p_webodm_task_id), '')
     )
     ON CONFLICT (project_id, block_code) DO UPDATE
         SET active_period    = EXCLUDED.active_period,
@@ -571,9 +546,6 @@ BEGIN
                                     ELSE public.gis_tilt_product.dtm_active_table END,
             footprint        = EXCLUDED.footprint,
             webodm_task_id   = EXCLUDED.webodm_task_id,
-            orthophoto_url   = EXCLUDED.orthophoto_url,
-            pointcloud_url   = EXCLUDED.pointcloud_url,
-            tiles3d_url      = EXCLUDED.tiles3d_url,
             updated_at       = now();
 
     code := 200;
@@ -596,10 +568,7 @@ COMMENT ON FUNCTION gis_tilt_swap(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, V
 SELECT * FROM public.gis_tilt_swap(
   '2c95908e958f3b75019593551f520126',
   '202609',
-  'task-2026-09-15T083826897Z',
-  'https://oss.example.com/tilt/proj2c95/ortho.tif',
-  'https://oss.example.com/tilt/proj2c95/model.laz',
-  'https://cdn.example.com/tiles/proj2c95/tileset.json'
+  'task-2026-09-15T083826897Z'
 );
 -- 返回示例： code=200  msg="project=2c95908e958f3b75019593551f520126 DSM 已切为 public.gis_dsm_2c95908e958f3b75019593551f520126_active；DTM 未动（无 staging）；footprint 已自动取自栅格"
 ~~~
