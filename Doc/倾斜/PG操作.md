@@ -31,7 +31,7 @@
   - [10.1 数据库和 active 配置检查](#101-数据库和-active-配置检查)
   - [10.2 高程和阻塞位检查](#102-高程和阻塞位检查)
   - [10.3 接口和前端检查](#103-接口和前端检查)
-- [11. 更新全省 gis_dem_henan 的方案](#11-更新全省-gis_dem_henan-的方案)
+- [11. 更新全省/全区粗底图 gis_dem_henan 的方案](#11-更新全省全区粗底图-gis_dem_henan-的方案)
   - [11.1 与叠加查询方案的取舍](#111-与叠加查询方案的取舍)
   - [11.2 更新思路](#112-更新思路)
   - [11.3 统一更新函数 gis_dem_patch_update()](#113-统一更新函数-gis_dem_patch_update)
@@ -109,18 +109,8 @@ WebODM 下载和成果归档见 [WebODM操作.md](./WebODM操作.md) 第 6 节�
    - 数据：`dtm.tif`
    - 要求：推荐。没有 DTM 时可以只切换 DSM，地面高程使用 `public.gis_dem_henan`
    - 用途：按项目导入 Raster，用于项目区精细地面高程；项目区外或 NoData 自动兜底 `public.gis_dem_henan`
-3. **点云文件**
-   - 数据：`.las` 或 `.laz`
-   - 要求：建议
-   - 用途：核验高程和补查细小障碍，不入 PG
-4. **WebODM 任务参数和质量报告**
-   - 数据：WebODM 任务参数和质量报告
-   - 要求：**必须留档**
-   - 用途：记录成果版本和质量检查结果
-5. **规划坐标系和垂直基准**
-   - 数据：规划坐标系和垂直基准
-   - 要求：**必须确认**
-   - 用途：统一 Raster、网格、路径和 Cesium 高程
+
+**全局约定**：所有 Raster、网格、路径和 Cesium 统一使用 EPSG:4326 坐标系、海拔（椭球高）垂直基准；点云核验与质量报告留档见 [WebODM操作.md](./WebODM操作.md)。
 
 建议为每一期成果保存一个入库清单，至少包含项目编码、实际期次、WebODM task ID、DSM/DTM 文件路径、文件 SHA-256、源文件 SRID、垂直基准、质量报告路径和入库操作者。双表模式回滚依赖这份清单中的上一期原始文件。
 
@@ -131,16 +121,22 @@ WebODM 下载和成果归档见 [WebODM操作.md](./WebODM操作.md) 第 6 节�
 当前后端 `backend/api/path_planning.py` 已调用以下数据库函数：
 
 ~~~text
-gis_generate_3d_grid()
-gis_astar_3d_flight_plan()
-gis_astar_3d_flight_plan_build()
+-- 输入项目范围 GeoJSON + 高度范围 + 分辨率，生成 gis_grid_nodes_<project_id> 三维网格表
+gis_generate_3d_grid()    
+
+-- 粗网格 A* 寻路，避开电子围栏障碍（block_mask & 1），倾斜新增 block_mask & 8 自动生效
+gis_astar_3d_flight_plan()    
+
+-- 建筑精细网格 A* 寻路，避开建筑障碍（block_mask & 2），倾斜新增 block_mask & 8 自动生效
+gis_astar_3d_flight_plan_build()    
 ~~~
 
 已落地的表和规则：
 
 1. **`public.gis_dem_henan`**
    - 现有对象：`public.gis_dem_henan`
-   - 说明：全省 DTM/地面高程栅格（**EPSG:32650**，与 11.2 节投影回写保持一致）
+   - 说明：全省（或全省/全区范围）DTM/地面高程栅格（**EPSG:32650**，与 11.2 节投影回写保持一致）
+   - 命名提醒：表名 `henan` 是项目历史遗留（最早为河南省部署），实际部署到其他省份/区域时表名不变，含义以"本项目覆盖的全省/全区粗 DEM 底图"为准
 2. **`public.bo_electric_fence`**
    - 现有对象：`public.bo_electric_fence`
    - 说明：电子围栏面
@@ -156,7 +152,7 @@ gis_astar_3d_flight_plan_build()
 
 本次倾斜摄影在现有体系上新增以下对象（其余路径规划、电子围栏、建筑打标函数全部沿用）：
 
-1. **`public.tilt_block` 表**：登记项目的 active DSM/DTM 表名、footprint、期次（每项目一行）
+1. **`public.gis_tilt_product` 表**：登记项目的 active DSM/DTM 表名、footprint、期次（每项目一行）
 2. **每项目 4 张栅格表**：`gis_dsm_/gis_dtm_<proj>_active/staging`（DSM + DTM 各一张 active、一张 staging）
 3. **`gis_ground_z(geom)`**：统一地面高程选源，项目区内走精细 DTM、区外兜底全省 DEM
 4. **`gis_mark_dsm_obstacle(...)`**：按项目当前生效 DSM 写倾斜摄影位 `block_mask & 8`
@@ -252,7 +248,7 @@ public.gis_dtm_<project_id>_staging
    - 要素：`_active` / `_staging`
    - 说明：`active` 是当前生效表，`staging` 是本次更新的临时表
 
-**期次不进表名**：重飞同一片区域时，staging 导入新成果 → 切换成 active，表名不变；期次只记在 `tilt_block.active_period` 字段里。
+**期次不进表名**：重飞同一片区域时，staging 导入新成果 → 切换成 active，表名不变；期次只记在 `gis_tilt_product.active_period` 字段里。
 
 示例：
 
@@ -273,7 +269,7 @@ public.gis_dtm_<project_id>_staging
 
 ~~~sql
 -- 倾斜项目配置：每项目一行，记录 active 表和元数据，staging 表名按规则推导
-CREATE TABLE IF NOT EXISTS public.tilt_block (
+CREATE TABLE IF NOT EXISTS public.gis_tilt_product (
   id bigserial PRIMARY KEY,
   project_id text NOT NULL,                    -- 32位hex串，与 gis_grid_nodes_/gis_buildings_ 表名后缀一致，全项目唯一
   block_code text NOT NULL DEFAULT 'default',  -- 每项目一行，占位用，不进表名
@@ -281,6 +277,10 @@ CREATE TABLE IF NOT EXISTS public.tilt_block (
   active_period text NOT NULL,              -- 当前 active 表对应的期次，例如 '202612'
   active_table  text NOT NULL,             -- 当前生效 DSM 表名，例如 'public.gis_dsm_<project_id>_active'
   dtm_active_table text,                  -- 当前生效 DTM 表名，例如 'public.gis_dtm_<project_id>_active'
+  webodm_task_id text,                     -- 本次切换对应的 WebODM 任务 ID（可空），用于反查具体飞行任务与精度报告
+  orthophoto_url text,                     -- 正射影像（odm_orthophoto.tif）发布路径或对象存储 URL（可空），RGB 底图由 Cesium 直接加载
+  pointcloud_url text,                     -- 点云（odm_georeferenced_model.laz）文件路径或对象存储 URL（可空），仅核验留档
+  tiles3d_url text,                         -- 3D Tiles 发布 URL（可空），前后端链路消费
   updated_at timestamptz NOT NULL DEFAULT now(),
   CHECK (project_id ~ '^[0-9a-fA-F]{32}$'),
   CHECK (active_period ~ '^[0-9]{6}$'),
@@ -288,18 +288,22 @@ CREATE TABLE IF NOT EXISTS public.tilt_block (
   CHECK (ST_IsValid(footprint)),
   UNIQUE (project_id, block_code)
 );
-CREATE INDEX IF NOT EXISTS idx_tilt_block_geom ON public.tilt_block USING gist (footprint);
+CREATE INDEX IF NOT EXISTS idx_gis_tilt_product_geom ON public.gis_tilt_product USING gist (footprint);
 
 -- 表和字段注释
-COMMENT ON TABLE public.tilt_block IS '倾斜项目配置：每项目一行，对应一张 active DSM 和一张 active DTM 栅格表';
-COMMENT ON COLUMN public.tilt_block.id IS '主键';
-COMMENT ON COLUMN public.tilt_block.project_id IS '项目ID（32位hex），与 gis_grid_nodes_/gis_buildings_ 表名后缀一致';
-COMMENT ON COLUMN public.tilt_block.block_code IS '占位字段，每项目固定 default，不进表名';
-COMMENT ON COLUMN public.tilt_block.footprint IS '项目区外廓范围，EPSG:4326';
-COMMENT ON COLUMN public.tilt_block.active_period IS '当前 active 表对应的期次，格式 YYYYMM';
-COMMENT ON COLUMN public.tilt_block.active_table IS '当前生效 DSM 栅格表全名，如 public.gis_dsm_<project_id>_active';
-COMMENT ON COLUMN public.tilt_block.dtm_active_table IS '当前生效 DTM 栅格表全名；为空表示没入过 DTM，走全省 gis_dem_henan 兜底';
-COMMENT ON COLUMN public.tilt_block.updated_at IS '最近一次切换时间';
+COMMENT ON TABLE public.gis_tilt_product IS '倾斜成果登记表：每项目一行，记录本期 DSM/DTM 栅格表名、正射/点云/3D Tiles 路径引用、期次和 footprint';
+COMMENT ON COLUMN public.gis_tilt_product.id IS '主键';
+COMMENT ON COLUMN public.gis_tilt_product.project_id IS '项目ID（32位hex），与 gis_grid_nodes_/gis_buildings_ 表名后缀一致';
+COMMENT ON COLUMN public.gis_tilt_product.block_code IS '占位字段，每项目固定 default，不进表名';
+COMMENT ON COLUMN public.gis_tilt_product.footprint IS '项目区外廓范围，EPSG:4326';
+COMMENT ON COLUMN public.gis_tilt_product.active_period IS '当前 active 表对应的期次，格式 YYYYMM';
+COMMENT ON COLUMN public.gis_tilt_product.active_table IS '当前生效 DSM 栅格表全名，如 public.gis_dsm_<project_id>_active';
+COMMENT ON COLUMN public.gis_tilt_product.dtm_active_table IS '当前生效 DTM 栅格表全名；为空表示没入过 DTM，走全省 gis_dem_henan 兜底';
+COMMENT ON COLUMN public.gis_tilt_product.webodm_task_id IS '本次切换对应的 WebODM 任务 ID（可空），用于反查具体飞行任务、照片数量和精度报告';
+COMMENT ON COLUMN public.gis_tilt_product.orthophoto_url IS '正射影像发布路径或对象存储 URL（可空）；RGB 影像不入 PG 栅格，只登记引用地址';
+COMMENT ON COLUMN public.gis_tilt_product.pointcloud_url IS '点云文件路径或对象存储 URL（可空）；不装 pgpointcloud，只登记引用地址供核验';
+COMMENT ON COLUMN public.gis_tilt_product.tiles3d_url IS '3D Tiles 发布 URL（可空），由前后端链路直接消费';
+COMMENT ON COLUMN public.gis_tilt_product.updated_at IS '最近一次切换时间';
 ~~~
 
 ## 6. DSM / DTM 导入
@@ -403,15 +407,21 @@ SELECT gis_drop_function('gis_tilt_swap');
 
 -- =============================================================================
 -- 函数介绍：gis_tilt_swap
--- 主要作用：把项目 staging 栅格切换成 active，并自动登记 tilt_block 项目配置。
--- 入参说明：p_project_id 为项目ID（32位hex），用于拼栅格表名和定位 tilt_block；
---          p_active_period 为成果期次 YYYYMM，省略时使用当前月份。
+-- 主要作用：把项目 staging 栅格切换成 active，并自动登记 gis_tilt_product 项目配置。
+-- 入参说明：p_project_id 为项目ID（32位hex），用于拼栅格表名和定位 gis_tilt_product；
+--          p_active_period 为成果期次 YYYYMM，省略时使用当前月份；
+--          p_webodm_task_id 为本次飞行对应的 WebODM 任务 ID（可空），用于反查任务与精度报告；
+--          p_orthophoto_url / p_pointcloud_url / p_tiles3d_url 分别为正射影像、点云、3D Tiles 的发布路径引用（可空），只登记地址不入物理文件。
 -- 返回说明：返回 code / table_name / msg / count，供自动化入库判断成功与失败。
 -- 注意事项：DSM 永远切换；DTM 仅当 staging 存在时切换；footprint 自动从 DSM active 栅格取 extent。
 -- =============================================================================
 CREATE OR REPLACE FUNCTION gis_tilt_swap(
     p_project_id VARCHAR,
-    p_active_period VARCHAR DEFAULT NULL
+    p_active_period VARCHAR DEFAULT NULL,
+    p_webodm_task_id VARCHAR DEFAULT NULL,
+    p_orthophoto_url VARCHAR DEFAULT NULL,
+    p_pointcloud_url VARCHAR DEFAULT NULL,
+    p_tiles3d_url VARCHAR DEFAULT NULL
 )
 RETURNS TABLE (code integer, table_name text, msg text, count bigint)
 LANGUAGE plpgsql
@@ -434,8 +444,9 @@ DECLARE
     v_dtm_srid_max INTEGER;
     v_log_sql text;
 BEGIN
-    v_log_sql := format('SELECT * FROM public.gis_tilt_swap(%L, %L);',
-        p_project_id, COALESCE(p_active_period, 'NULL'));
+    v_log_sql := format('SELECT * FROM public.gis_tilt_swap(%L, %L, %L, %L, %L, %L);',
+        p_project_id, COALESCE(p_active_period, 'NULL'), COALESCE(p_webodm_task_id, 'NULL'),
+        COALESCE(p_orthophoto_url, 'NULL'), COALESCE(p_pointcloud_url, 'NULL'), COALESCE(p_tiles3d_url, 'NULL'));
 
     v_project_id := regexp_replace(btrim(p_project_id), '[^0-9a-fA-F]', '', 'g');
     IF v_project_id IS NULL OR v_project_id !~ '^[0-9a-fA-F]{32}$' THEN
@@ -540,21 +551,29 @@ BEGIN
         RETURN;
     END IF;
 
-    -- 4. 登记 / 更新 tilt_block（DTM 没切时 dtm_active_table 保留原值）
-    INSERT INTO public.tilt_block(project_id, block_code, footprint, active_period, active_table, dtm_active_table)
+    -- 4. 登记 / 更新 gis_tilt_product（DTM 没切时 dtm_active_table 保留原值）
+    INSERT INTO public.gis_tilt_product(project_id, block_code, footprint, active_period, active_table, dtm_active_table, webodm_task_id, orthophoto_url, pointcloud_url, tiles3d_url)
     VALUES (
         v_project_id, 'default', v_footprint,
         v_active_period,
         current_schema() || '.' || v_dsm_active,
-        CASE WHEN v_dtm_existed THEN current_schema() || '.' || v_dtm_active ELSE NULL END
+        CASE WHEN v_dtm_existed THEN current_schema() || '.' || v_dtm_active ELSE NULL END,
+        NULLIF(btrim(p_webodm_task_id), ''),
+        NULLIF(btrim(p_orthophoto_url), ''),
+        NULLIF(btrim(p_pointcloud_url), ''),
+        NULLIF(btrim(p_tiles3d_url), '')
     )
     ON CONFLICT (project_id, block_code) DO UPDATE
         SET active_period    = EXCLUDED.active_period,
             active_table     = EXCLUDED.active_table,
             dtm_active_table = CASE WHEN v_dtm_existed
                                     THEN EXCLUDED.dtm_active_table
-                                    ELSE public.tilt_block.dtm_active_table END,
+                                    ELSE public.gis_tilt_product.dtm_active_table END,
             footprint        = EXCLUDED.footprint,
+            webodm_task_id   = EXCLUDED.webodm_task_id,
+            orthophoto_url   = EXCLUDED.orthophoto_url,
+            pointcloud_url   = EXCLUDED.pointcloud_url,
+            tiles3d_url      = EXCLUDED.tiles3d_url,
             updated_at       = now();
 
     code := 200;
@@ -567,14 +586,21 @@ BEGIN
 END;
 $$;
 
-COMMENT ON FUNCTION gis_tilt_swap(VARCHAR, VARCHAR) IS
-  '把项目 staging 切换成 active 并自动登记 tilt_block；DTM 按 staging 是否存在自动决定是否切换';
+COMMENT ON FUNCTION gis_tilt_swap(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR) IS
+  '把项目 staging 切换成 active 并自动登记 gis_tilt_product；DTM 按 staging 是否存在自动切换；webodm_task_id / 正射 / 点云 / 3D Tiles 路径引用一并登记';
 ~~~
 
 **每次切换只需一行**：
 
 ~~~sql
-SELECT * FROM public.gis_tilt_swap('2c95908e958f3b75019593551f520126', '202609');
+SELECT * FROM public.gis_tilt_swap(
+  '2c95908e958f3b75019593551f520126',
+  '202609',
+  'task-2026-09-15T083826897Z',
+  'https://oss.example.com/tilt/proj2c95/ortho.tif',
+  'https://oss.example.com/tilt/proj2c95/model.laz',
+  'https://cdn.example.com/tiles/proj2c95/tileset.json'
+);
 -- 返回示例： code=200  msg="project=2c95908e958f3b75019593551f520126 DSM 已切为 public.gis_dsm_2c95908e958f3b75019593551f520126_active；DTM 未动（无 staging）；footprint 已自动取自栅格"
 ~~~
 
@@ -680,7 +706,7 @@ BEGIN
 
   -- 1. 查点落在哪个项目区内（footprint 是 polygon 走 GiST 索引；此处不是栅格，与"rast && 点"不同，无需移除 ST_Intersects）
   SELECT b.dtm_active_table INTO v_dtm_table
-  FROM public.tilt_block b
+  FROM public.gis_tilt_product b
   WHERE b.dtm_active_table IS NOT NULL
     AND ST_Intersects(b.footprint, v_geom_4326)
   LIMIT 1;
@@ -722,7 +748,7 @@ SELECT
   public.gis_ground_z(p_geom)                               AS ground_z,
   ST_Z(public.gis_dem_elevation_base(p_geom, active_table))
     - public.gis_ground_z(p_geom)                            AS building_height_m
-FROM public.tilt_block
+FROM public.gis_tilt_product
 WHERE project_id = '2c95908e958f3b75019593551f520126' AND block_code = 'default';
 ~~~
 
@@ -736,7 +762,7 @@ SELECT gis_drop_function('gis_building_height_report');
 -- =============================================================================
 -- 函数介绍：gis_building_height_report
 -- 主要作用：输出项目区内所有建筑的标称/校准高度清单，用于校验矢量数据里 height 不准的部分。
--- 入参说明：p_project_id 为项目ID（32位hex），用于定位 gis_buildings_<project_id> 和 tilt_block。
+-- 入参说明：p_project_id 为项目ID（32位hex），用于定位 gis_buildings_<project_id> 和 gis_tilt_product。
 -- 返回说明：返回 building_id / height_numeric（矢量标称）/ height_real（DSM屋顶Z - 地面Z），按 height_real 倒序。
 -- 注意事项：DSM 屋顶 Z 用 ST_Clip + ST_SummaryStats 取 max；地面 Z 用 gis_ground_z（区内走精细 DTM，区外兜底全省）。
 -- =============================================================================
@@ -765,7 +791,7 @@ BEGIN
 
     SELECT b.active_table, b.footprint
       INTO v_dsm_table, v_footprint
-    FROM public.tilt_block b
+    FROM public.gis_tilt_product b
     WHERE b.project_id = v_project_id
       AND b.block_code = 'default';
 
@@ -845,7 +871,7 @@ SELECT gis_drop_function('gis_mark_dsm_obstacle');
 -- =============================================================================
 -- 函数介绍：gis_mark_dsm_obstacle
 -- 主要作用：按项目当前生效 DSM，把项目网格中位于 DSM 下方（含净空）的体素标记为倾斜摄影障碍。
--- 入参说明：p_project_id 为项目ID（32位hex），用于定位 gis_grid_nodes_<project_id> 和 tilt_block；
+-- 入参说明：p_project_id 为项目ID（32位hex），用于定位 gis_grid_nodes_<project_id> 和 gis_tilt_product；
 --          p_clearance 为飞行净空（米），默认 15，网格点 alt <= dsm_z + clearance 即视为障碍。
 -- 返回说明：返回 code / table_name / msg / count，count 为本次新标记的体素数。
 -- 注意事项：先清旧 block_mask & ~8 再写新 hit；block_mask & 8 由本函数独占维护。
@@ -898,13 +924,13 @@ BEGIN
 
     -- 1. 取当前生效 DSM 表和项目区范围。footprint 用于限定本期重写范围。
     SELECT active_table, footprint INTO v_dsm_table, v_footprint
-    FROM public.tilt_block
+    FROM public.gis_tilt_product
     WHERE project_id = v_project_id AND block_code = 'default';
 
     IF v_dsm_table IS NULL THEN
         code := 400;
         table_name := NULL;
-        msg := format('参数错误：项目未配置 tilt_block：%s，执行时间 %s 秒', v_project_id, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        msg := format('参数错误：项目未配置 gis_tilt_product：%s，执行时间 %s 秒', v_project_id, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
         count := 0;
         INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
         RETURN NEXT;
@@ -1060,8 +1086,8 @@ LIMIT $7;
 
 ### 9.3 首次飞 / 重飞 两种场景
 
-1. **首次飞（项目没历史 active）**：正常走 6.1 / 6.2，6.2 里的 DROP 语句因表不存在自动跳过，`tilt_block` 走 INSERT 新行
-2. **重飞同一片区域**：6.2 的 DROP + RENAME 正常执行，`tilt_block` 走 ON CONFLICT 更新，表名不变，只更新 `active_period` 和 `footprint`
+1. **首次飞（项目没历史 active）**：正常走 6.1 / 6.2，6.2 里的 DROP 语句因表不存在自动跳过，`gis_tilt_product` 走 INSERT 新行
+2. **重飞同一片区域**：6.2 的 DROP + RENAME 正常执行，`gis_tilt_product` 走 ON CONFLICT 更新，表名不变，只更新 `active_period` 和 `footprint`
 3. **staging 验证不通过**：直接 DROP staging，active 表保持不动，业务不中断
 
 ## 10. PG 验收顺序
@@ -1069,7 +1095,7 @@ LIMIT $7;
 ~~~text
 1. postgis / postgis_raster 扩展已启用
 2. 新一期 DSM Raster SRID、分辨率、范围和高程检查通过
-3. public.tilt_block 已有该项目记录，active_table 指向新一期
+3. public.gis_tilt_product 已有该项目记录，active_table 指向新一期
 4. gis_ground_z(geom) 在项目区内/区外/NoData 三种场景都能返回正确高程
 5. gis_mark_dsm_obstacle() 能把 block_mask & 8 写入 gis_grid_nodes_<project_id>，并同步 is_flyable
 6. gis_astar_3d_flight_plan() 能基于更新后的 is_flyable 返回路径
@@ -1094,7 +1120,7 @@ SELECT project_id,
        dtm_active_table,
        ST_SRID(footprint) AS footprint_srid,
        ST_IsValid(footprint) AS footprint_valid
-FROM public.tilt_block
+FROM public.gis_tilt_product
 WHERE project_id = '2c95908e958f3b75019593551f520126'
   AND block_code = 'default';
 
@@ -1103,7 +1129,7 @@ SELECT to_regclass('public.gis_dsm_2c95908e958f3b75019593551f520126_active') AS 
        to_regclass('public.gis_grid_nodes_2c95908e958f3b75019593551f520126') AS grid_table;
 ~~~
 
-`dsm_active`、`tilt_block.active_table` 和网格表都必须存在。`footprint_srid` 必须为 4326 且 `footprint_valid` 为 true。
+`dsm_active`、`gis_tilt_product.active_table` 和网格表都必须存在。`footprint_srid` 必须为 4326 且 `footprint_valid` 为 true。
 
 ### 10.2 高程和阻塞位检查
 
@@ -1113,7 +1139,7 @@ WITH sample AS (
   SELECT
     ST_PointOnSurface(footprint) AS inside_geom,
     ST_SetSRID(ST_Point(<outside_lon>, <outside_lat>), 4326) AS outside_geom
-  FROM public.tilt_block
+  FROM public.gis_tilt_product
   WHERE project_id = '2c95908e958f3b75019593551f520126' AND block_code = 'default'
 )
 SELECT public.gis_ground_z(inside_geom) AS inside_ground_z,
@@ -1147,9 +1173,9 @@ WHERE (COALESCE(block_mask, 0) & 8) <> 0;
 4. Cesium 中抽查一个 bit 8 体素，确认其经纬度、高程和 DSM 栅格位置一致。
 5. 只有数据库切换、打标和路径规划全部成功后，才发送 `tilt:block.swap` 事件。
 
-## 11. 更新全省 gis_dem_henan 的方案
+## 11. 更新全省/全区粗底图 `gis_dem_henan` 的方案
 
-> 这是可选的反向方案。它会把精细 DTM 物理回写到全省粗底图 `gis_dem_henan` 对应范围。
+> 这是可选的反向方案。它会把精细 DTM 物理回写到全省/全区粗底图 `gis_dem_henan` 对应范围（表名 `henan` 为历史遗留，不代表部署区域一定是河南，见第 3 节命名提醒）。
 > 默认使用第 7 节的叠加查询。只有在确认所有依赖 `gis_dem_henan` 的业务都需要物理覆盖时，才执行本节。
 
 ### 11.1 与叠加查询方案的取舍
@@ -1176,7 +1202,7 @@ SELECT gis_drop_function('gis_dem_patch_update');
 
 -- =============================================================================
 -- 函数介绍：gis_dem_patch_update
--- 主要作用：把 tilt_block 中项目的精细 DTM，物理覆盖回全省底图 gis_dem_henan。
+-- 主要作用：把 gis_tilt_product 中项目的精细 DTM，物理覆盖回全省底图 gis_dem_henan。
 -- 入参说明：p_project_id 为项目ID（32位hex）；p_buffer_m 为缓冲距离（米），默认 0；
 --          p_do_backup 是否先备份被覆盖范围的旧 DEM，默认 true。
 -- 返回说明：返回 code / table_name / msg / count，count 为被覆盖的切片行数。
@@ -1222,7 +1248,7 @@ BEGIN
 
     -- 1. 取项目的 dtm_active_table 和 footprint
     SELECT b.dtm_active_table, b.footprint INTO v_dtm_table, v_footprint
-    FROM public.tilt_block b
+    FROM public.gis_tilt_product b
     WHERE b.project_id = v_project_id
       AND b.block_code = 'default';
 
@@ -1414,7 +1440,7 @@ SELECT
   public.gis_ground_z(ST_SetSRID(ST_MakePoint(<lon>, <lat>), 4326)) AS ground_z,
   ST_Z(public.gis_dem_elevation_base(
     ST_SetSRID(ST_MakePoint(<lon>, <lat>), 4326),
-    (SELECT active_table FROM public.tilt_block
+    (SELECT active_table FROM public.gis_tilt_product
       WHERE project_id = '<project_id>' AND block_code = 'default')
   )) AS dsm_z;
 ```
@@ -1430,7 +1456,7 @@ SELECT
 SELECT
   ST_Z(public.gis_dem_elevation_base(
     ST_PointOnSurface(<用户画的多边形>),
-    (SELECT active_table FROM public.tilt_block
+    (SELECT active_table FROM public.gis_tilt_product
       WHERE project_id = '<project_id>' AND block_code = 'default')
   )) AS max_dsm_z;
 ```
