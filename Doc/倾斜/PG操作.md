@@ -306,56 +306,321 @@ COMMENT ON COLUMN public.gis_tilt_product.updated_at IS '最近一次切换时�
 
 以下命令直接复制粘贴执行（cmd 窗口），所有库名、表名、路径已写死。
 
-**第 0 步：连接数据库并清理残留 staging**
+**全流程速查卡（从原始 tif 到 active 可用，按编号顺序执行）**
+
+```text
+原始 dsm.tif / dtm.tif (UTM 32638 米制)
+   │
+   ▼
+第 1 步：清残留 staging                          (cmd)
+   │
+   ▼
+第 2 步：gdalwarp 重投影成 4326                   (cmd)
+   │
+   ▼
+第 3 步：raster2pgsql 生成 .sql（读 4326 文件）    (cmd)
+   │
+   ▼
+第 4 步：psql -f 导入 staging                     (cmd)
+   │
+   ▼
+第 5 步：跑范围查询判断坐标                        (psql)
+   │
+   ├─ 113.x/34.x 小数 → 跳第 7 步
+   │
+   └─ 仍是大数 → 跑第 6 步兜底
+   │
+   ▼
+第 6 步：兜底修复 gis_dem_fix_srid（通常不会跑到） (psql)
+   │
+   ▼
+第 7 步：补表注释 + 抽样验证                       (psql)
+   │
+   ▼
+第 8 步：gis_tilt_swap 切换成 active              (psql)
+   │
+   ▼
+第 9 步：gis_mark_dsm_obstacle 打障碍             (psql)
+   │
+   ▼
+   active 表 + 网格 block_mask 已更新，A* 可直接跑
+```
+
+**第 1 步：连接数据库并清理残留 staging** (cmd)
 
 ~~~cmd
 set PGPASSWORD=KtdpostSQL@2026!@#
 psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -c "DROP TABLE IF EXISTS public.gis_dsm_2c95908e958f3b75019593551f520126_staging; DROP TABLE IF EXISTS public.gis_dtm_2c95908e958f3b75019593551f520126_staging;"
 ~~~
 
-**第 1 步：生成导入 SQL**
+**第 2 步：gdalwarp 把 UTM tif 重投影成 4326** (cmd)
+
+> 先确认 gdalwarp 路径（一般装 QGIS 或 OSGeo4W 后自带）：
+> ```cmd
+> where gdalwarp
+> dir /b /s "C:\Program Files\QGIS*\bin\gdalwarp.exe"
+> dir /b /s "C:\OSGeo4W\bin\gdalwarp.exe"
+> ```
+> 把下面命令里的 `gdalwarp` 换成查到的全路径。
+
+~~~cmd
+gdalwarp -t_srs EPSG:4326 -r bilinear "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\dsm.tif" "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\dsm_4326.tif"
+gdalwarp -t_srs EPSG:4326 -r bilinear "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\dtm.tif" "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\dtm_4326.tif"
+~~~
+
+**第 3 步：raster2pgsql 生成 .sql** (cmd)
+
+> 二选一：
+>
+> **路径 A（走了第 2 步 gdalwarp）**：文件已是 4326，读 `dsm_4326.tif` / `dtm_4326.tif`，`-s 4326` 是真标签。
+>
+> **路径 B（没装 GDAL，直接读原始 UTM tif）**：读 `dsm.tif` / `dtm.tif`，`-s 4326` 是假标签（坐标还是 UTM 米制），后面第 6 步函数自动转。
+
+路径 A（tif 已转 4326）：
+
+~~~cmd
+raster2pgsql -s 4326 -I -C -M -t 256x256 "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\dsm_4326.tif" public.gis_dsm_2c95908e958f3b75019593551f520126_staging > "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dsm_2c95908e958f3b75019593551f520126_staging.sql"
+raster2pgsql -s 4326 -I -C -M -t 256x256 "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\dtm_4326.tif" public.gis_dtm_2c95908e958f3b75019593551f520126_staging > "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dtm_2c95908e958f3b75019593551f520126_staging.sql"
+~~~
+
+路径 B（原始 UTM tif，靠第 6 步库里转）：
 
 ~~~cmd
 raster2pgsql -s 4326 -I -C -M -t 256x256 "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\dsm.tif" public.gis_dsm_2c95908e958f3b75019593551f520126_staging > "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dsm_2c95908e958f3b75019593551f520126_staging.sql"
 raster2pgsql -s 4326 -I -C -M -t 256x256 "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\dtm.tif" public.gis_dtm_2c95908e958f3b75019593551f520126_staging > "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dtm_2c95908e958f3b75019593551f520126_staging.sql"
 ~~~
 
-**第 2 步：导入 staging**
+**第 4 步：导入 staging** (cmd)
 
 ~~~cmd
+set PGPASSWORD=KtdpostSQL@2026!@#
 psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -f "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dsm_2c95908e958f3b75019593551f520126_staging.sql"
 psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -f "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dtm_2c95908e958f3b75019593551f520126_staging.sql"
 ~~~
 
-**第 3 步：验证栅格元数据和范围**
+**第 5 步：判断坐标是否误标** (psql)
 
 ~~~sql
--- 把表名替换成当前 staging 表
-SELECT COUNT(*) AS tile_count,
-       MIN(ST_SRID(rast)) AS min_srid,
-       MAX(ST_SRID(rast)) AS max_srid,
-       MIN(ST_ScaleX(rast)) AS min_pixel_x,
-       MAX(ST_ScaleX(rast)) AS max_pixel_x,
-       MIN(ST_ScaleY(rast)) AS min_pixel_y,
-       MAX(ST_ScaleY(rast)) AS max_pixel_y,
-       MIN(ST_XMin(ST_ConvexHull(rast))) AS min_x,
-       MIN(ST_YMin(ST_ConvexHull(rast))) AS min_y,
-       MAX(ST_XMax(ST_ConvexHull(rast))) AS max_x,
-       MAX(ST_YMax(ST_ConvexHull(rast))) AS max_y
+SELECT MIN(ST_XMin(ST_ConvexHull(rast))) AS min_x,
+       MIN(ST_YMin(ST_ConvexHull(rast))) AS min_y
 FROM public.gis_dsm_2c95908e958f3b75019593551f520126_staging;
-
-SELECT rid,
-       ST_SRID(rast) AS srid,
-       ST_Width(rast) AS width,
-       ST_Height(rast) AS height,
-       ST_ScaleX(rast) AS pixel_x,
-       ST_ScaleY(rast) AS pixel_y,
-       ST_BandNoDataValue(rast, 1) AS nodata,
-       ST_SummaryStats(rast, 1, true) AS stats
-FROM public.gis_dsm_2c95908e958f3b75019593551f520126_staging
-ORDER BY rid
-LIMIT 5;
 ~~~
+
+- `min_x/min_y` 是 `113.x/34.x` 小数 → 直接跳第 7 步
+- 仍是 `72万/385万` 大数 → 跑第 6 步兜底
+
+**第 6 步：兜底修复 gis_dem_fix_srid（通常不会跑到）** (psql)
+
+首次使用先建函数（只建一次，之后每次切项目直接调用）：
+
+~~~sql
+SELECT gis_drop_function('gis_dem_fix_srid');
+
+-- =============================================================================
+-- 函数介绍：gis_dem_fix_srid
+-- 主要作用：修复 raster2pgsql 误标 SRID 的 staging 栅格。先判断坐标是否已是 4326（是则跳过转换），
+--          否则自动探测 UTM zone，删 CHECK 约束，ST_Transform 重投影成 4326。
+-- 入参说明：p_project_id 为项目ID（32位hex），用于拼出 gis_dsm_<id>_staging / gis_dtm_<id>_staging 表名。
+-- 返回说明：返回 code=200 成功（含"无需转换"）；400 参数或前置条件错；500 内部错。
+-- 注意事项：依赖 staging 表已导入完成（第 3 步）；UTM zone 探测范围为中国经度 73~135°E；
+--          删约束是因为 ST_Transform 后瓦片宽度/高度/范围/对齐都会变，原 CHECK 约束会阻止 UPDATE。
+-- =============================================================================
+CREATE OR REPLACE FUNCTION public.gis_dem_fix_srid(
+    p_project_id VARCHAR
+)
+RETURNS TABLE (code integer, table_name text, msg text, count bigint)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_start_time timestamptz := clock_timestamp();
+    v_dsm_staging TEXT;
+    v_dtm_staging TEXT;
+    v_rec record;
+    v_rows_dsm BIGINT := 0;
+    v_rows_dtm BIGINT := 0;
+    v_src_srid INTEGER;
+    v_ulx DOUBLE PRECISION;
+    v_uly DOUBLE PRECISION;
+    v_z INTEGER;
+    v_err DOUBLE PRECISION;
+    v_back geometry;
+    v_log_sql text;
+BEGIN
+    v_log_sql := format('SELECT * FROM public.gis_dem_fix_srid(%L);', p_project_id);
+
+    IF p_project_id IS NULL OR btrim(p_project_id) = '' THEN
+        code := 400;
+        table_name := NULL;
+        msg := format('参数错误：项目ID不能为空，执行时间 %s 秒', ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    v_dsm_staging := 'gis_dsm_' || regexp_replace(p_project_id, '[^0-9a-zA-Z_]', '', 'g') || '_staging';
+    v_dtm_staging := 'gis_dtm_' || regexp_replace(p_project_id, '[^0-9a-zA-Z_]', '', 'g') || '_staging';
+    table_name := v_dsm_staging;
+
+    IF to_regclass(format('%I.%I', current_schema(), v_dsm_staging)) IS NULL THEN
+        code := 400;
+        msg := format('参数错误：DSM staging 表不存在：%s，请先跑第 3 步导入，执行时间 %s 秒', v_dsm_staging, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    -- 0. 先判断坐标是否已是 4326（小数坐标落在中国范围）：是则跳过转换，1 秒返回
+    EXECUTE format('SELECT ST_UpperLeftX(rast), ST_UpperLeftY(rast) FROM %I.%I LIMIT 1',
+                   current_schema(), v_dsm_staging) INTO v_ulx, v_uly;
+
+    IF v_ulx BETWEEN 73 AND 135 AND v_uly BETWEEN 18 AND 54 THEN
+        code := 200;
+        msg := format('坐标已是 4326（X=%s, Y=%s），无需转换，执行时间 %s 秒',
+                      round(v_ulx::numeric, 6), round(v_uly::numeric, 6),
+                      ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    -- 1. 坐标是大数（UTM 米制）：round-trip 闭环验证找正确 zone
+    --    原理：对每个 zone，把点转成 4326 再转回同一 zone 的 UTM，只有正确 zone 能回到原坐标（误差<1米）；
+    --    旧逻辑"经度落在中国范围"不可用——zone 43~52 全都能转出中国经度，会取错第一个匹配
+    FOREACH v_z IN ARRAY ARRAY[43,44,45,46,47,48,49,50,51,52,53] LOOP
+        v_back := ST_Transform(ST_Transform(ST_SetSRID(ST_MakePoint(v_ulx, v_uly), 32600 + v_z), 4326), 32600 + v_z);
+        v_err := ABS(ST_X(v_back) - v_ulx) + ABS(ST_Y(v_back) - v_uly);
+        IF v_err < 1 THEN
+            v_src_srid := 32600 + v_z;
+            EXIT;
+        END IF;
+    END LOOP;
+
+    IF v_src_srid IS NULL THEN
+        code := 400;
+        msg := format('自动探测 UTM zone 失败：瓦片坐标不在中国范围，请检查源 tif 是否为其他坐标系，执行时间 %s 秒',
+                       ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    -- 2. 删 DSM staging 所有 CHECK 约束（ST_Transform 后宽度/高度/范围/对齐都会变）
+    FOR v_rec IN
+        SELECT conname FROM pg_constraint
+        WHERE conrelid = format('%I.%I', current_schema(), v_dsm_staging)::regclass AND contype = 'c'
+    LOOP
+        EXECUTE format('ALTER TABLE %I.%I DROP CONSTRAINT %I;', current_schema(), v_dsm_staging, v_rec.conname);
+    END LOOP;
+
+    -- 3. 删 DTM staging 所有 CHECK 约束（如果表存在）
+    IF to_regclass(format('%I.%I', current_schema(), v_dtm_staging)) IS NOT NULL THEN
+        FOR v_rec IN
+            SELECT conname FROM pg_constraint
+            WHERE conrelid = format('%I.%I', current_schema(), v_dtm_staging)::regclass AND contype = 'c'
+        LOOP
+            EXECUTE format('ALTER TABLE %I.%I DROP CONSTRAINT %I;', current_schema(), v_dtm_staging, v_rec.conname);
+        END LOOP;
+    END IF;
+
+    -- 4. DSM：真实 SRID 标签 + 重投影成 4326
+    EXECUTE format('UPDATE %I.%I SET rast = ST_Transform(ST_SetSRID(rast, %s), 4326);', current_schema(), v_dsm_staging, v_src_srid);
+    GET DIAGNOSTICS v_rows_dsm = ROW_COUNT;
+
+    -- 5. DTM：同上（如果表存在）
+    IF to_regclass(format('%I.%I', current_schema(), v_dtm_staging)) IS NOT NULL THEN
+        EXECUTE format('UPDATE %I.%I SET rast = ST_Transform(ST_SetSRID(rast, %s), 4326);', current_schema(), v_dtm_staging, v_src_srid);
+        GET DIAGNOSTICS v_rows_dtm = ROW_COUNT;
+    END IF;
+
+    -- 6. 注意：VACUUM 不能在事务块内执行，函数返回后由调用方在 psql 里手动跑
+
+    code := 200;
+    msg := format('自动探测 zone=%s（EPSG:%s）；DSM 重投影 %s 片；DTM 重投影 %s 片；耗时 %s 秒',
+                  v_src_srid - 32600, v_src_srid, v_rows_dsm, v_rows_dtm,
+                  ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+    count := v_rows_dsm + v_rows_dtm;
+    RETURN NEXT;
+
+EXCEPTION WHEN OTHERS THEN
+    code := 500;
+    table_name := v_dsm_staging;
+    msg := format('ERR %s: %s，执行时间 %s 秒', SQLSTATE, SQLERRM, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+    count := 0;
+    INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+    RETURN NEXT;
+END $$;
+~~~
+
+每次使用直接调用（只需传项目 ID，zone 自动探测）：
+
+~~~sql
+SELECT * FROM public.gis_dem_fix_srid('2c95908e958f3b75019593551f520126');
+
+-- 函数返回成功后手动跑，作用：
+--   VACUUM   = 回收 UPDATE 产生的死元组（8046 片瓦片逐片 UPDATE，旧版本成为死元组占空间不释放）
+--   ANALYZE  = 刷新统计信息（新坐标范围、像元值分布），否则后续采样查询可能走错执行计划
+-- 不能在函数内执行：函数体是事务块，VACUUM 被 PostgreSQL 硬性禁止（ERR 25001）
+VACUUM ANALYZE public.gis_dsm_2c95908e958f3b75019593551f520126_staging;
+VACUUM ANALYZE public.gis_dtm_2c95908e958f3b75019593551f520126_staging;
+~~~
+
+跑完**重跑一次第 5 步**确认坐标已变成 `113.x/34.x`。
+
+**第 7 步：补表注释 + 抽样验证** (psql)
+
+~~~sql
+COMMENT ON TABLE public.gis_dsm_2c95908e958f3b75019593551f520126_staging IS '该项目当前期次的 DSM staging，含建筑、树冠和屋顶';
+COMMENT ON TABLE public.gis_dtm_2c95908e958f3b75019593551f520126_staging IS '该项目当前期次的 DTM staging，表示裸地面高程';
+ANALYZE public.gis_dsm_2c95908e958f3b75019593551f520126_staging;
+ANALYZE public.gis_dtm_2c95908e958f3b75019593551f520126_staging;
+
+-- 先查栅格真实范围（判断坐标是否已修正）：min_lon≈113.x / min_lat≈34.x 为正确
+SELECT 'DSM' AS layer,
+       MIN(ST_XMin(ST_ConvexHull(rast)))::numeric(10,6) AS min_lon,
+       MAX(ST_XMax(ST_ConvexHull(rast)))::numeric(10,6) AS max_lon,
+       MIN(ST_YMin(ST_ConvexHull(rast)))::numeric(10,6) AS min_lat,
+       MAX(ST_YMax(ST_ConvexHull(rast)))::numeric(10,6) AS max_lat
+FROM public.gis_dsm_2c95908e958f3b75019593551f520126_staging
+UNION ALL
+SELECT 'DTM',
+       MIN(ST_XMin(ST_ConvexHull(rast))),
+       MAX(ST_XMax(ST_ConvexHull(rast))),
+       MIN(ST_YMin(ST_ConvexHull(rast))),
+       MAX(ST_YMax(ST_ConvexHull(rast)))
+FROM public.gis_dtm_2c95908e958f3b75019593551f520126_staging;
+
+-- 抽样：返回 ~92 说明采样链路通（坐标必须用上面查到的范围内的值，不要写死）
+SELECT ST_Z(public.gis_dem_elevation_base(
+  ST_SetSRID(ST_MakePoint(113.71, 34.82), 4326),
+  'public.gis_dsm_2c95908e958f3b75019593551f520126_staging'));
+~~~
+
+**第 8 步：切换成 active** (psql)
+
+~~~sql
+SELECT * FROM public.gis_tilt_swap(
+  '2c95908e958f3b75019593551f520126',
+  '202609',
+  'task-2026-09-15T083826897Z'
+);
+~~~
+
+**第 9 步：给网格打 DSM 障碍位** (psql)
+
+~~~sql
+SELECT * FROM public.gis_mark_dsm_obstacle('2c95908e958f3b75019593551f520126', 15);
+~~~
+
+---
+
+**预检：导入后检查栅格坐标是否误标**
+
+WebODM 输出的 dsm.tif/dtm.tif 通常是 UTM 米制（如 EPSG:32638），`raster2pgsql -s 4326` 只是把标签标成 4326、坐标值没换算，导入后表现为 `ST_UpperLeftX` 是几十万的大数（正常应是 113.x 这类小数）。本机没有 GDAL 命令行，直接在库里判断和修复（见上面 ④⑤）。
+
+**补充：抽样点验证（可调）**
 
 抽样点验证 DSM 和 DTM 的高程范围。`ST_Value()` 返回 `NULL` 表示 NoData 或没有命中栅格，不能把它当成 0 米。
 
@@ -368,16 +633,7 @@ SELECT ST_Z(public.gis_dem_elevation_base(s.geom, 'public.gis_dsm_2c95908e958f3b
 FROM sample AS s;
 ~~~
 
-**第 4 步：补充表注释和统计信息**
-
-~~~sql
-COMMENT ON TABLE public.gis_dsm_2c95908e958f3b75019593551f520126_staging IS '该项目当前期次的 DSM staging，含建筑、树冠和屋顶';
-COMMENT ON TABLE public.gis_dtm_2c95908e958f3b75019593551f520126_staging IS '该项目当前期次的 DTM staging，表示裸地面高程';
-ANALYZE public.gis_dsm_2c95908e958f3b75019593551f520126_staging;
-ANALYZE public.gis_dtm_2c95908e958f3b75019593551f520126_staging;
-~~~
-
-必须确认 SRID、像元大小、NoData、范围和抽样高程。坐标错误时重新生成 Raster，不要只修改数据库 SRID 标签。验证不通过时删除 staging，active 表不做修改。
+必须确认 SRID、像元大小、NoData、范围和抽样高程。坐标误标时按上面 ⑤ 在库内 `ST_Transform` 重投影，不要只改 SRID 标签。验证不通过时删除 staging，active 表不做修改。
 
 ### 6.2 项目配置登记与双表切换
 
