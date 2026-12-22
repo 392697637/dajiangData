@@ -851,7 +851,7 @@ WebODM 参数为全局任务参数，完整清单和推荐值按界面顺序见 
 13. **`dsm`**：保持勾选
 14. **`dtm`**：保持勾选
 15. **`end-with`**：odm_postprocess
-16. **`fast-orthophoto`**：勾选（默认未勾选，需改）
+16. **`fast-orthophoto`**：未勾选（勾选会强制 `skip-3dmodel`，与 `3d-tiles`、`use-3dmesh` 冲突，稠密点云退化为稀疏点云）
 17. **`feature-quality`**：high
 18. **`feature-type`**：dspsift
 19. **`force-gps`**：未勾选
