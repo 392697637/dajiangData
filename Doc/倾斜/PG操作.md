@@ -298,38 +298,7 @@ public.gis_dtm_<project_id>_staging
 
 **项目区外廓**（footprint）用一张配置表登记：
 
-~~~sql
--- 倾斜项目配置：每项目一行，记录 active 表和元数据，staging 表名按规则推导
-CREATE TABLE IF NOT EXISTS public.gis_tilt_product (
-  id bigserial PRIMARY KEY,
-  project_id text NOT NULL,                    -- 32位hex串，与 gis_grid_nodes_/gis_buildings_ 表名后缀一致，全项目唯一
-  block_code text NOT NULL DEFAULT 'default',  -- 每项目一行，占位用，不进表名
-  footprint geometry(Polygon, 4326) NOT NULL,
-  active_period text NOT NULL,              -- 当前 active 表对应的期次，例如 '202612'
-  active_table  text NOT NULL,             -- 当前生效 DSM 表名，例如 'public.gis_dsm_<project_id>_active'
-  dtm_active_table text,                  -- 当前生效 DTM 表名，例如 'public.gis_dtm_<project_id>_active'
-  webodm_task_id text,                     -- 本次切换对应的 WebODM 任务 ID（可空），用于反查具体飞行任务与精度报告
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (project_id ~ '^[0-9a-fA-F]{32}$'),
-  CHECK (active_period ~ '^[0-9]{6}$'),
-  CHECK (ST_SRID(footprint) = 4326),
-  CHECK (ST_IsValid(footprint)),
-  UNIQUE (project_id, block_code)
-);
-CREATE INDEX IF NOT EXISTS idx_gis_tilt_product_geom ON public.gis_tilt_product USING gist (footprint);
-
--- 表和字段注释
-COMMENT ON TABLE public.gis_tilt_product IS '倾斜成果登记表：每项目一行，记录本期 DSM/DTM 栅格表名、期次和 footprint';
-COMMENT ON COLUMN public.gis_tilt_product.id IS '主键';
-COMMENT ON COLUMN public.gis_tilt_product.project_id IS '项目ID（32位hex），与 gis_grid_nodes_/gis_buildings_ 表名后缀一致';
-COMMENT ON COLUMN public.gis_tilt_product.block_code IS '占位字段，每项目固定 default，不进表名';
-COMMENT ON COLUMN public.gis_tilt_product.footprint IS '项目区外廓范围，EPSG:4326';
-COMMENT ON COLUMN public.gis_tilt_product.active_period IS '当前 active 表对应的期次，格式 YYYYMM';
-COMMENT ON COLUMN public.gis_tilt_product.active_table IS '当前生效 DSM 栅格表全名，如 public.gis_dsm_<project_id>_active';
-COMMENT ON COLUMN public.gis_tilt_product.dtm_active_table IS '当前生效 DTM 栅格表全名；为空表示没入过 DTM，走全省 gis_dem_henan 兜底';
-COMMENT ON COLUMN public.gis_tilt_product.webodm_task_id IS '本次切换对应的 WebODM 任务 ID（可空），用于反查具体飞行任务、照片数量和精度报告';
-COMMENT ON COLUMN public.gis_tilt_product.updated_at IS '最近一次切换时间';
-~~~
+建表 SQL 见 [倾斜建表.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜建表.sql#L16-L44)：`gis_tilt_product` 每项目一行，记录 `project_id`、`block_code`、`footprint`、`active_period`、`active_table`、`dtm_active_table`、`webodm_task_id`，staging 表名按规则推导（见上）。整个文件执行一次即可（重复执行不报错）。
 
 ## 6. DSM / DTM 导入
 
@@ -638,7 +607,7 @@ n.alt（网格点海拔） <= dsm_z（屋顶海拔） + clearance（净空）
 
 **建表（只建一次，永久复用）**：
 
-表定义见 [倾斜建表.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜建表.sql#L16-L43)：`gis_tilt_building` 存项目建筑面及其高度，字段为 `project_id`、`active_period`、`building_id`、`height_nominal`（矢量标称）、`ground_z`（地面海拔）、`roof_z`（DSM 屋顶海拔）、`height_real`（`roof_z - ground_z`）、`geom`（建筑面 EPSG:4326），唯一键 `(project_id, building_id)`，含 GiST 空间索引。整个文件执行一次即可（重复执行不报错）。
+表定义见 [倾斜建表.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜建表.sql#L52-L79)：`gis_tilt_building` 存项目建筑面及其高度，字段为 `project_id`、`active_period`、`building_id`、`height_nominal`（矢量标称）、`ground_z`（地面海拔）、`roof_z`（DSM 屋顶海拔）、`height_real`（`roof_z - ground_z`）、`geom`（建筑面 EPSG:4326），唯一键 `(project_id, building_id)`，含 GiST 空间索引。整个文件执行一次即可（重复执行不报错）。
 
 **每次刷新（重飞切换 active 后重跑，按项目整体重写，不残留已拆除建筑）**：
 
