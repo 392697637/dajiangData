@@ -324,6 +324,7 @@ SELECT public.gis_drop_function('gis_dem_elevation_base');
 -- 入参说明：
 --   1. p_geom      支持点、多点、线、多线、面、多面和集合，支持二维和三维输入。
 --   2. p_dem_table DEM 栅格表名，可选；为空时根据 p_geom 从 public.jc_sheng 自动获取对应省份的 DEM 表。
+--   3. p_scale     高程保留小数位数，默认 4（0.1 毫米）；传 0~15 可调整，调用方按需覆盖。
 -- 返回说明：返回带 DEM Z 值的新 geometry；已有 Z 会被 DEM 高程替换。
 -- 类型规则：单几何保持原单类型；Multi* 拆分补高程后再合成对应 Multi*；GeometryCollection 会忽略不支持的子类型。
 -- 处理逻辑（按几何类型自动分流，避免通用路径不必要开销）：
@@ -340,7 +341,8 @@ SELECT public.gis_drop_function('gis_dem_elevation_base');
 
 CREATE OR REPLACE FUNCTION public.gis_dem_elevation_base(
     p_geom      geometry,
-    p_dem_table text DEFAULT NULL
+    p_dem_table text DEFAULT NULL,
+    p_scale     integer DEFAULT 4
 )
 RETURNS geometry
 LANGUAGE plpgsql
@@ -352,10 +354,14 @@ DECLARE
     v_geom_4326  geometry;
     v_result     geometry;
     v_out_srid   integer;
+    v_scale      integer;
 BEGIN
     IF p_geom IS NULL THEN
         RETURN NULL;
     END IF;
+
+    -- 高程保留位数：默认 4 位，调用方可传 p_scale 覆盖
+    v_scale := COALESCE(p_scale, 4);
 
     -- ====== 1. 统一把 p_geom 转成 4326（jc_sheng 查询和 DEM ST_Value 都需要）======
     -- 提前到 jc_sheng 之前，避免 v_dem_table 传入时跳过该转换，
@@ -401,16 +407,21 @@ BEGIN
             SELECT ST_SetSRID(
                 ST_MakePoint(
                     ST_X($1), ST_Y($1),
-                    COALESCE(
+                    -- 按 p_scale 保留小数位（默认 4 位），避免上层再套 round
+                    ROUND(COALESCE(
                         (SELECT ST_Value(r.rast, 1, $1)
                            FROM %s r
                           WHERE r.rast IS NOT NULL
                             AND r.rast && $1
+                            -- 栅格 bbox 是 float4 精度，经度 113 附近约为 7.6e-6°（约 0.7 米），
+                            -- 分块重投影后瓦片间缝隙处会误命中相邻瓦片，ST_Value 越界返回 NULL，
+                            -- 必须跳过这些瓦片再取，否则 COALESCE 会兜底成 0（误判成海平面）
+                            AND ST_Value(r.rast, 1, $1) IS NOT NULL
                           LIMIT 1),
-                        0)
+                        0)::numeric, $3)::double precision
                 ),
                 $2)
-        $sql$, v_dem_reg) USING v_geom_4326, v_out_srid INTO v_result;
+        $sql$, v_dem_reg) USING v_geom_4326, v_out_srid, v_scale INTO v_result;
         RETURN v_result;
     END IF;
 
@@ -528,13 +539,16 @@ BEGIN
                    ST_MakePoint(
                        ST_X(v.point_geom),
                        ST_Y(v.point_geom),
-                       COALESCE(h.elev, 0)
+                       -- 与单点路径一致，按 p_scale 保留小数位
+                       ROUND(COALESCE(h.elev, 0)::numeric, $4)::double precision
                    ) AS point_geom
             FROM vertices v
             LEFT JOIN LATERAL (
                 SELECT ST_Value(ht.rast, 1, v.point_geom) AS elev
                 FROM hit_tiles ht
                 WHERE ht.rast && v.point_geom
+                  -- 同上：float4 bbox 会误命中缝隙瓦片，跳过取不到像元的瓦片，避免顶点被兜底成 0
+                  AND ST_Value(ht.rast, 1, v.point_geom) IS NOT NULL
                 ORDER BY ht.rid LIMIT 1
             ) h ON true
         ),
@@ -582,13 +596,13 @@ BEGIN
                 (SELECT srid FROM input_geom))
         END
         FROM input_geom, z_parts AS zp WHERE zp.geom IS NOT NULL;
-    $sql$, v_dem_reg) USING p_geom, v_geom_4326, v_out_srid INTO v_result;
+    $sql$, v_dem_reg) USING p_geom, v_geom_4326, v_out_srid, v_scale INTO v_result;
 
     RETURN v_result;
 END;
 $$;
 
-COMMENT ON FUNCTION public.gis_dem_elevation_base(geometry, text) IS 'DEM高程提取和补高程统一入口（唯一核心入口，p_dem_table 为空时按几何从jc_sheng自动获取）';
+COMMENT ON FUNCTION public.gis_dem_elevation_base(geometry, text, integer) IS 'DEM高程提取和补高程统一入口（唯一核心入口，p_dem_table 为空时按几何从jc_sheng自动获取，p_scale 控制高程小数位，默认 4）';
 
 
 -- =============================================================================

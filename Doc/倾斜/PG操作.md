@@ -394,7 +394,9 @@ raster2pgsql -s 4326 -I -C -M -t 256x256 "D:\DJDATA\out\Task-of-2026-09-15T08382
 
 ~~~cmd
 set PGPASSWORD=KtdpostSQL@2026!@#
+
 psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -f "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dsm_2c95908e958f3b75019593551f520126_staging.sql"
+
 psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -f "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dtm_2c95908e958f3b75019593551f520126_staging.sql"
 ~~~
 
@@ -419,10 +421,12 @@ SELECT gis_drop_function('gis_dem_fix_srid');
 -- =============================================================================
 -- 函数介绍：gis_dem_fix_srid
 -- 主要作用：修复 raster2pgsql 误标 SRID 的 staging 栅格。先判断坐标是否已是 4326（是则跳过转换），
---          否则自动探测 UTM zone，删 CHECK 约束，ST_Transform 重投影成 4326。
+--          否则用全省底图反推 UTM zone，删 CHECK 约束后 ST_Transform 重投影成 4326。
 -- 入参说明：p_project_id 为项目ID（32位hex），用于拼出 gis_dsm_<id>_staging / gis_dtm_<id>_staging 表名。
 -- 返回说明：返回 code=200 成功（含"无需转换"）；400 参数或前置条件错；500 内部错。
--- 注意事项：依赖 staging 表已导入完成（第 3 步）；UTM zone 探测范围为中国经度 73~135°E；
+-- 注意事项：依赖 staging 表已导入完成（第 3 步）；UTM 东/北坐标自身无法判断 zone（43~53 都能转出合法经纬度，
+--          round-trip 正反变换又是恒等），所以改为用 public.gis_dem_henan 的覆盖范围反推：
+--          只有正确 zone 转出来的点才落进底图范围；
 --          删约束是因为 ST_Transform 后瓦片宽度/高度/范围/对齐都会变，原 CHECK 约束会阻止 UPDATE。
 -- =============================================================================
 CREATE OR REPLACE FUNCTION public.gis_dem_fix_srid(
@@ -442,8 +446,8 @@ DECLARE
     v_ulx DOUBLE PRECISION;
     v_uly DOUBLE PRECISION;
     v_z INTEGER;
-    v_err DOUBLE PRECISION;
-    v_back geometry;
+    v_hit BOOLEAN;
+    v_dem_srid INTEGER;
     v_log_sql text;
 BEGIN
     v_log_sql := format('SELECT * FROM public.gis_dem_fix_srid(%L);', p_project_id);
@@ -471,11 +475,38 @@ BEGIN
         RETURN;
     END IF;
 
+    -- 前置：全省底图用于反推 zone，先确认存在并取其 SRID，后续把候选点转到底图坐标系做覆盖判断
+    IF to_regclass('public.gis_dem_henan') IS NULL THEN
+        code := 400;
+        msg := format('参数错误：全省底图 public.gis_dem_henan 不存在，无法判断 UTM zone，执行时间 %s 秒',
+                       ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+    SELECT ST_SRID(rast) INTO v_dem_srid FROM public.gis_dem_henan LIMIT 1;
+
     -- 0. 先判断坐标是否已是 4326（小数坐标落在中国范围）：是则跳过转换，1 秒返回
     EXECUTE format('SELECT ST_UpperLeftX(rast), ST_UpperLeftY(rast) FROM %I.%I LIMIT 1',
                    current_schema(), v_dsm_staging) INTO v_ulx, v_uly;
 
     IF v_ulx BETWEEN 73 AND 135 AND v_uly BETWEEN 18 AND 54 THEN
+        -- 已是经纬度还要落在底图范围内：不在说明之前按错误 zone 转过，不能当成正常跳过
+        SELECT EXISTS (
+            SELECT 1 FROM public.gis_dem_henan
+            WHERE rast && ST_Transform(ST_SetSRID(ST_MakePoint(v_ulx, v_uly), 4326), v_dem_srid)
+        ) INTO v_hit;
+        IF NOT v_hit THEN
+            code := 400;
+            msg := format('坐标已是 4326 但不在全省底图范围（X=%s, Y=%s），疑似之前按错误 zone 转过，库内无法二次纠正：请删表重导，执行时间 %s 秒',
+                          round(v_ulx::numeric, 6), round(v_uly::numeric, 6),
+                          ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+            count := 0;
+            INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+            RETURN NEXT;
+            RETURN;
+        END IF;
         code := 200;
         msg := format('坐标已是 4326（X=%s, Y=%s），无需转换，执行时间 %s 秒',
                       round(v_ulx::numeric, 6), round(v_uly::numeric, 6),
@@ -485,13 +516,14 @@ BEGIN
         RETURN;
     END IF;
 
-    -- 1. 坐标是大数（UTM 米制）：round-trip 闭环验证找正确 zone
-    --    原理：对每个 zone，把点转成 4326 再转回同一 zone 的 UTM，只有正确 zone 能回到原坐标（误差<1米）；
-    --    旧逻辑"经度落在中国范围"不可用——zone 43~52 全都能转出中国经度，会取错第一个匹配
+    -- 1. 坐标是 UTM 米制：逐个候选 zone 转成经纬度，只有正确 zone 转出来的点能落进全省底图范围
+    --    UTM 东/北坐标自身无法判断 zone，round-trip 正反变换对任何 zone 都是恒等，旧写法必然取第一个 43
     FOREACH v_z IN ARRAY ARRAY[43,44,45,46,47,48,49,50,51,52,53] LOOP
-        v_back := ST_Transform(ST_Transform(ST_SetSRID(ST_MakePoint(v_ulx, v_uly), 32600 + v_z), 4326), 32600 + v_z);
-        v_err := ABS(ST_X(v_back) - v_ulx) + ABS(ST_Y(v_back) - v_uly);
-        IF v_err < 1 THEN
+        SELECT EXISTS (
+            SELECT 1 FROM public.gis_dem_henan
+            WHERE rast && ST_Transform(ST_SetSRID(ST_MakePoint(v_ulx, v_uly), 32600 + v_z), v_dem_srid)
+        ) INTO v_hit;
+        IF v_hit THEN
             v_src_srid := 32600 + v_z;
             EXIT;
         END IF;
@@ -499,7 +531,7 @@ BEGIN
 
     IF v_src_srid IS NULL THEN
         code := 400;
-        msg := format('自动探测 UTM zone 失败：瓦片坐标不在中国范围，请检查源 tif 是否为其他坐标系，执行时间 %s 秒',
+        msg := format('自动判断 UTM zone 失败：瓦片坐标按 43~53 任一 zone 转换都不在全省底图范围内，请检查源 tif 坐标系或 gis_dem_henan 覆盖范围，执行时间 %s 秒',
                        ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
         count := 0;
         INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
@@ -538,7 +570,7 @@ BEGIN
     -- 6. 注意：VACUUM 不能在事务块内执行，函数返回后由调用方在 psql 里手动跑
 
     code := 200;
-    msg := format('自动探测 zone=%s（EPSG:%s）；DSM 重投影 %s 片；DTM 重投影 %s 片；耗时 %s 秒',
+    msg := format('自动判断 zone=%s（EPSG:%s）；DSM 重投影 %s 片；DTM 重投影 %s 片；耗时 %s 秒',
                   v_src_srid - 32600, v_src_srid, v_rows_dsm, v_rows_dtm,
                   ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
     count := v_rows_dsm + v_rows_dtm;
@@ -592,9 +624,9 @@ SELECT 'DTM',
        MAX(ST_YMax(ST_ConvexHull(rast)))
 FROM public.gis_dtm_2c95908e958f3b75019593551f520126_staging;
 
--- 抽样：返回 ~92 说明采样链路通（坐标必须用上面查到的范围内的值，不要写死）
+-- 抽样：返回 ~99.7849 说明采样链路通（113.475/34.816 落在上面查到的范围内，函数默认保留 4 位小数）
 SELECT ST_Z(public.gis_dem_elevation_base(
-  ST_SetSRID(ST_MakePoint(113.71, 34.82), 4326),
+  ST_SetSRID(ST_MakePoint(113.475, 34.816), 4326),
   'public.gis_dsm_2c95908e958f3b75019593551f520126_staging'));
 ~~~
 
@@ -945,6 +977,8 @@ BEGIN
         FROM %s AS r
         WHERE r.rast IS NOT NULL
           AND r.rast && $1
+          -- 同上：跳过 float4 误命中的缝隙瓦片，否则区内点会被误兜底到省 DEM
+          AND ST_Value(r.rast, 1, $1) IS NOT NULL
         ORDER BY r.rid
         LIMIT 1
       $sql$, v_dtm_reg)
@@ -1215,6 +1249,8 @@ BEGIN
             FROM %s AS r
             WHERE r.rast IS NOT NULL
               AND r.rast && n.geom2d
+              -- float4 bbox 会在瓦片缝隙处误命中相邻瓦片（ST_Value 越界返回 NULL），跳过它，避免网格点被漏标
+              AND ST_Value(r.rast, 1, n.geom2d) IS NOT NULL
             ORDER BY r.rid
             LIMIT 1
           ) AS s ON true
