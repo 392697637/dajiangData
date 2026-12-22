@@ -646,6 +646,15 @@ SELECT * FROM public.gis_tilt_swap(
 SELECT * FROM public.gis_mark_dsm_obstacle('2c95908e958f3b75019593551f520126', 15);
 ~~~
 
+第 9 步要求 `gis_grid_nodes_<project_id>` 已存在，该表由现有函数 `gis_generate_3d_grid` 生成，函数定义在 `PGSQL/函数/2电子围栏/3.1粗三维网格生成.sql`（本库尚未部署，先整体执行该文件创建函数）。函数建好后按项目 footprint 生成网格（高程 90~140 米、间距 50 米），再跑上面的打标：
+
+~~~sql
+SELECT * FROM public.gis_generate_3d_grid(
+  '2c95908e958f3b75019593551f520126',
+  '{"type":"Polygon","coordinates":[[[113.467644946,34.810705092],[113.467644946,34.821653029],[113.482335711,34.821653029],[113.482335711,34.810705092],[113.467644946,34.810705092]]]}',
+  90, 140, 50);
+~~~
+
 ---
 
 **预检：导入后检查栅格坐标是否误标**
@@ -878,14 +887,14 @@ COMMIT;
 **不再新建 `uav_dsm_height()`**。底层采样函数复用现有的 `gis_dem_elevation_base`：
 
 ~~~sql
-public.gis_dem_elevation_base(p_geom geometry, p_dem_table text)
+public.gis_dem_elevation_base(p_geom geometry, p_dem_table text, p_scale integer DEFAULT 4)
 ~~~
 
-该函数返回带 Z 值的 geometry。例如，点位数值高程写法如下：
+该函数返回带 Z 值的 geometry（高程默认保留 4 位小数，传 `p_scale` 可调）。点位必须落在该项目的 DSM/DTM 覆盖范围内（本项目为 113.4676~113.4823 / 34.8107~34.8217），范围外的点函数兜底返回 Z=0。例如：
 
 ~~~sql
 SELECT ST_Z(public.gis_dem_elevation_base(
-  ST_SetSRID(ST_Point(113.732, 34.761), 4326),
+  ST_SetSRID(ST_Point(113.475, 34.816), 4326),
   'public.gis_dsm_2c95908e958f3b75019593551f520126_active'
 )) AS elevation_m;
 ~~~
