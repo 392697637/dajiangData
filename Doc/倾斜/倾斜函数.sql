@@ -15,16 +15,14 @@
 --   - 公共表 public.gis_error_log、public.jc_sheng、public.gis_grid_nodes_<project_id>
 -- ========================================================================================
 
-
 -- ========================================================================================
--- gis_dem_fix_srid
+-- 重建函数前清理
 -- ========================================================================================
 SELECT public.gis_drop_function('gis_dem_fix_srid');
 
-
 -- =============================================================================
--- 函数介绍：gis_dem_fix_srid
--- 主要作用：修复 raster2pgsql 误标 SRID 的 staging 栅格。先判断坐标是否已是 4326（是则跳过转换），
+-- 函数名称：gis_dem_fix_srid
+-- 函数功能：修复 raster2pgsql 误标 SRID 的 staging 栅格。先判断坐标是否已是 4326（是则跳过转换），
 --          否则用全省底图反推 UTM zone，删 CHECK 约束后 ST_Transform 重投影成 4326。
 -- 入参说明：p_project_id 为项目ID（32位hex），用于拼出 gis_dsm_<id>_staging / gis_dtm_<id>_staging 表名。
 -- 返回说明：返回 code=200 成功（含"无需转换"）；400 参数或前置条件错；500 内部错。
@@ -190,14 +188,13 @@ EXCEPTION WHEN OTHERS THEN
 END $$;
 
 -- ========================================================================================
--- gis_tilt_swap
+-- 重建函数前清理
 -- ========================================================================================
 SELECT public.gis_drop_function('gis_tilt_swap');
 
-
 -- =============================================================================
--- 函数介绍：gis_tilt_swap
--- 主要作用：把项目 staging 栅格切换成 active，并自动登记 gis_tilt_product 项目配置。
+-- 函数名称：gis_tilt_swap
+-- 函数功能：把项目 staging 栅格切换成 active，并自动登记 gis_tilt_product 项目配置。
 -- 入参说明：p_project_id 为项目ID（32位hex），用于拼栅格表名和定位 gis_tilt_product；
 --          p_active_period 为成果期次 YYYYMM，省略时使用当前月份；
 --          p_webodm_task_id 为本次飞行对应的 WebODM 任务 ID（可空），用于反查任务与精度报告。
@@ -369,14 +366,13 @@ COMMENT ON FUNCTION gis_tilt_swap(VARCHAR, VARCHAR, VARCHAR) IS
   '把项目 staging 切换成 active 并自动登记 gis_tilt_product；DTM 按 staging 是否存在自动切换；webodm_task_id / 正射 / 点云 / 3D Tiles 路径引用一并登记';
 
 -- ========================================================================================
--- gis_ground_z
+-- 重建函数前清理
 -- ========================================================================================
 SELECT public.gis_drop_function('gis_ground_z');
 
-
 -- =============================================================================
--- 函数介绍：gis_ground_z
--- 主要作用：统一地面高程入口；点在项目区内走精细 DTM，区外/NoData 兜底走全省 gis_dem_henan。
+-- 函数名称：gis_ground_z
+-- 函数功能：统一地面高程入口；点在项目区内走精细 DTM，区外/NoData 兜底走全省 gis_dem_henan。
 -- 入参说明：p_geom 采样点几何（EPSG:4326），其他 SRID 自动转换。
 -- 返回说明：返回地面高程 double precision；输入为 NULL 时返回 NULL。
 -- 注意事项：footprint 是 polygon 走 GiST 索引；区内 DTM 是 NoData 时继续兜底全省 DEM。
@@ -423,14 +419,13 @@ $$;
 COMMENT ON FUNCTION gis_ground_z IS '统一地面高程入口：区内走精细 DTM，区外/NoData 兜底走全省 gis_dem_henan';
 
 -- ========================================================================================
--- gis_building_height_report
+-- 重建函数前清理
 -- ========================================================================================
 SELECT public.gis_drop_function('gis_building_height_report');
 
-
 -- =============================================================================
--- 函数介绍：gis_building_height_report
--- 主要作用：输出项目区内所有建筑的标称/校准高度清单，用于校验矢量数据里 height 不准的部分。
+-- 函数名称：gis_building_height_report
+-- 函数功能：输出项目区内所有建筑的标称/校准高度清单，用于校验矢量数据里 height 不准的部分。
 -- 入参说明：p_project_id 为项目ID（32位hex），用于定位 gis_buildings_<project_id> 和 gis_tilt_product。
 -- 返回说明：返回 building_id / height_numeric（矢量标称）/ height_real（DSM屋顶Z - 地面Z），按 height_real 倒序。
 -- 注意事项：DSM 屋顶 Z 用 ST_Clip + ST_SummaryStats 取 max；地面 Z 用 gis_ground_z（区内走精细 DTM，区外兜底全省）。
@@ -499,14 +494,13 @@ COMMENT ON FUNCTION gis_building_height_report IS
   '按项目输出建筑标称高度和DSM校准真实高度（DSM屋顶Z - 地面Z）';
 
 -- ========================================================================================
--- gis_mark_dsm_obstacle
+-- 重建函数前清理
 -- ========================================================================================
 SELECT public.gis_drop_function('gis_mark_dsm_obstacle');
 
-
 -- =============================================================================
--- 函数介绍：gis_mark_dsm_obstacle
--- 主要作用：按项目当前生效 DSM，把项目网格中位于 DSM 下方（含净空）的体素标记为倾斜摄影障碍。
+-- 函数名称：gis_mark_dsm_obstacle
+-- 函数功能：按项目当前生效 DSM，把项目网格中位于 DSM 下方（含净空）的体素标记为倾斜摄影障碍。
 -- 入参说明：p_project_id 为项目ID（32位hex），用于定位 gis_grid_nodes_<project_id> 和 gis_tilt_product；
 --          p_clearance 为飞行净空（米），默认 15，网格点 alt <= dsm_z + clearance 即视为障碍。
 -- 返回说明：返回 code / table_name / msg / count，count 为本次新标记的体素数。
@@ -650,14 +644,13 @@ $$;
 COMMENT ON FUNCTION gis_mark_dsm_obstacle IS '按项目当前生效 DSM 表，把下方体素标记为倾斜摄影障碍（block_mask & 8），并同步 is_flyable';
 
 -- ========================================================================================
--- gis_dem_patch_update
+-- 重建函数前清理
 -- ========================================================================================
 SELECT public.gis_drop_function('gis_dem_patch_update');
 
-
 -- =============================================================================
--- 函数介绍：gis_dem_patch_update
--- 主要作用：把 gis_tilt_product 中项目的精细 DTM，物理覆盖回全省底图 gis_dem_henan。
+-- 函数名称：gis_dem_patch_update
+-- 函数功能：把 gis_tilt_product 中项目的精细 DTM，物理覆盖回全省底图 gis_dem_henan。
 -- 入参说明：p_project_id 为项目ID（32位hex）；p_buffer_m 为缓冲距离（米），默认 0；
 --          p_do_backup 是否先备份被覆盖范围的旧 DEM，默认 true。
 -- 返回说明：返回 code / table_name / msg / count，count 为被覆盖的切片行数。
