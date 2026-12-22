@@ -9,7 +9,7 @@
 --   4. gis_building_height_report  建筑高度报表
 --   5. gis_tilt_building_refresh   建筑面 + 高度写成果表 gis_tilt_building
 --   6. gis_mark_dsm_obstacle       按 DSM 给网格体素打倾斜摄影障碍位 block_mask & 8
---   7. gis_dem_patch_update        按项目 DSM/DTM 批量回填已有对象高程
+--   7. gis_dem_patch_update        把项目 DTM 物理回写全省底图 gis_dem_henan
 -- 依赖（不在本文件内）：
 --   - gis_dem_elevation_base(p_geom, p_dem_table, p_scale) 见 PGSQL/函数/6DEM/6.1DEM.sql
 --   - gis_generate_3d_grid(...)                           见 PGSQL/函数/2电子围栏/3.1粗三维网格生成.sql
@@ -364,7 +364,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION gis_tilt_swap(VARCHAR, VARCHAR, VARCHAR) IS
-  '把项目 staging 切换成 active 并自动登记 gis_tilt_product；DTM 按 staging 是否存在自动切换；webodm_task_id / 正射 / 点云 / 3D Tiles 路径引用一并登记';
+  '把项目 staging 切换成 active 并自动登记 gis_tilt_product；DSM 必切，DTM 按 staging 是否存在自动切换；footprint 自动取自 active DSM 栅格';
 
 -- ========================================================================================
 -- 重建函数前清理
@@ -504,7 +504,7 @@ SELECT public.gis_drop_function('gis_tilt_building_refresh');
 -- 函数功能：把项目建筑面连同标称高度、DSM 校准高度一起写入成果表 public.gis_tilt_building。
 -- 入参说明：p_project_id 为项目ID（32位hex），用于定位 gis_buildings_<project_id>、gis_tilt_product 和 DSM active 表。
 -- 返回说明：返回 code / table_name / msg / count，count 为本次写入的建筑数量。
--- 注意事项：成果表由 PG操作.md 7.3 节 DDL 先建好，本函数不隐式建表，避免与文档定义不一致；
+-- 注意事项：成果表由 Doc/倾斜/倾斜建表.sql 中的 gis_tilt_building 建表语句先建好，本函数不隐式建表，避免与文档定义不一致；
 --          按项目整体重写（先 DELETE 再 INSERT），重飞后不残留已拆除建筑；
 --          屋顶 Z 取建筑面范围内 DSM 最大值，地面 Z 走 gis_ground_z（区内 DTM、区外兜底全省 DEM）。
 -- =============================================================================
@@ -541,10 +541,10 @@ BEGIN
 
     table_name := 'gis_tilt_building';
 
-    -- 1. 成果表必须先按 7.3 节 DDL 建好
+    -- 1. 成果表必须先按 Doc/倾斜/倾斜建表.sql 建好
     IF to_regclass(format('%I.%I', current_schema(), 'gis_tilt_building')) IS NULL THEN
         code := 404;
-        msg := format('成果表不存在：%s.gis_tilt_building，请先执行 7.3 节建表 DDL，执行时间 %s 秒',
+        msg := format('成果表不存在：%s.gis_tilt_building，请先执行 Doc/倾斜/倾斜建表.sql 中的建表语句，执行时间 %s 秒',
                       current_schema(), ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
         count := 0;
         INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
