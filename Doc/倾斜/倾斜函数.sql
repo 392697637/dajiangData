@@ -7,8 +7,9 @@
 --   2. gis_tilt_swap               staging 校验通过后切换成 active，并登记 gis_tilt_product
 --   3. gis_ground_z                统一地面高程入口：区内走项目 DTM，区外兜底全省 DEM
 --   4. gis_building_height_report  建筑高度报表
---   5. gis_mark_dsm_obstacle       按 DSM 给网格体素打倾斜摄影障碍位 block_mask & 8
---   6. gis_dem_patch_update        按项目 DSM/DTM 批量回填已有对象高程
+--   5. gis_tilt_building_refresh   建筑面 + 高度写成果表 gis_tilt_building
+--   6. gis_mark_dsm_obstacle       按 DSM 给网格体素打倾斜摄影障碍位 block_mask & 8
+--   7. gis_dem_patch_update        按项目 DSM/DTM 批量回填已有对象高程
 -- 依赖（不在本文件内）：
 --   - gis_dem_elevation_base(p_geom, p_dem_table, p_scale) 见 PGSQL/函数/6DEM/6.1DEM.sql
 --   - gis_generate_3d_grid(...)                           见 PGSQL/函数/2电子围栏/3.1粗三维网格生成.sql
@@ -492,6 +493,171 @@ $$;
 
 COMMENT ON FUNCTION gis_building_height_report IS
   '按项目输出建筑标称高度和DSM校准真实高度（DSM屋顶Z - 地面Z）';
+
+-- ========================================================================================
+-- 重建函数前清理
+-- ========================================================================================
+SELECT public.gis_drop_function('gis_tilt_building_refresh');
+
+-- =============================================================================
+-- 函数名称：gis_tilt_building_refresh
+-- 函数功能：把项目建筑面连同标称高度、DSM 校准高度一起写入成果表 public.gis_tilt_building。
+-- 入参说明：p_project_id 为项目ID（32位hex），用于定位 gis_buildings_<project_id>、gis_tilt_product 和 DSM active 表。
+-- 返回说明：返回 code / table_name / msg / count，count 为本次写入的建筑数量。
+-- 注意事项：成果表由 PG操作.md 7.3 节 DDL 先建好，本函数不隐式建表，避免与文档定义不一致；
+--          按项目整体重写（先 DELETE 再 INSERT），重飞后不残留已拆除建筑；
+--          屋顶 Z 取建筑面范围内 DSM 最大值，地面 Z 走 gis_ground_z（区内 DTM、区外兜底全省 DEM）。
+-- =============================================================================
+CREATE OR REPLACE FUNCTION public.gis_tilt_building_refresh(
+    p_project_id VARCHAR
+)
+RETURNS TABLE (code integer, table_name text, msg text, count bigint)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_start_time timestamptz := clock_timestamp();
+    v_project_id TEXT;
+    v_building_table TEXT;
+    v_building_reg REGCLASS;
+    v_dsm_table TEXT;
+    v_footprint GEOMETRY;
+    v_period TEXT;
+    v_id_col TEXT;
+    v_rows BIGINT := 0;
+    v_log_sql text;
+BEGIN
+    v_log_sql := format('SELECT * FROM public.gis_tilt_building_refresh(%L);', p_project_id);
+
+    v_project_id := regexp_replace(btrim(p_project_id), '[^0-9a-fA-F]', '', 'g');
+    IF v_project_id IS NULL OR v_project_id !~ '^[0-9a-fA-F]{32}$' THEN
+        code := 400;
+        table_name := NULL;
+        msg := format('参数错误：project_id 必须是 32 位十六进制串，执行时间 %s 秒', ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    table_name := 'gis_tilt_building';
+
+    -- 1. 成果表必须先按 7.3 节 DDL 建好
+    IF to_regclass(format('%I.%I', current_schema(), 'gis_tilt_building')) IS NULL THEN
+        code := 404;
+        msg := format('成果表不存在：%s.gis_tilt_building，请先执行 7.3 节建表 DDL，执行时间 %s 秒',
+                      current_schema(), ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    -- 2. 取项目当前生效 DSM、期次和外廓（footprint 用于限定本项目建筑范围）
+    SELECT b.active_table, b.footprint, b.active_period
+      INTO v_dsm_table, v_footprint, v_period
+    FROM public.gis_tilt_product b
+    WHERE b.project_id = v_project_id
+      AND b.block_code = 'default';
+
+    IF v_dsm_table IS NULL OR v_footprint IS NULL THEN
+        code := 400;
+        msg := format('项目未在 gis_tilt_product 登记或 footprint 为空：%s，执行时间 %s 秒',
+                      v_project_id, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    -- 3. 建筑表必须存在（由现有工程按项目建好）
+    v_building_table := 'gis_buildings_' || v_project_id;
+    v_building_reg := to_regclass(format('%I.%I', current_schema(), v_building_table));
+    IF v_building_reg IS NULL THEN
+        code := 404;
+        msg := format('建筑表不存在：%s.%s，执行时间 %s 秒',
+                      current_schema(), v_building_table, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    -- 4. 建筑主键列兼容 id / gid（现有建筑表两种写法都有）
+    SELECT c.column_name INTO v_id_col
+    FROM information_schema.columns c
+    WHERE c.table_schema = current_schema()
+      AND c.table_name = v_building_table
+      AND c.column_name IN ('id', 'gid')
+    ORDER BY CASE WHEN c.column_name = 'id' THEN 1 ELSE 2 END
+    LIMIT 1;
+
+    IF v_id_col IS NULL THEN
+        code := 404;
+        msg := format('建筑表缺少 id / gid 主键列：%s.%s，执行时间 %s 秒',
+                      current_schema(), v_building_table, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+        count := 0;
+        INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    -- 同一项目不能并发重写，锁只在当前事务内有效
+    PERFORM pg_advisory_xact_lock(hashtextextended('gis_tilt_building:' || v_project_id, 0));
+
+    -- 5. 按项目整体重写：先删旧记录，避免重飞后残留已拆除建筑
+    DELETE FROM public.gis_tilt_building WHERE project_id = v_project_id;
+
+    -- 6. 逐建筑写入：建筑面 + 标称高度 + 地面Z + 屋顶Z + 反推高度
+    EXECUTE format($sql$
+        INSERT INTO public.gis_tilt_building
+            (project_id, active_period, building_id, height_nominal, ground_z, roof_z, height_real, geom, updated_at)
+        SELECT
+            $1,
+            $2,
+            b.%1$s::text,
+            NULLIF(btrim(b.height::text), '')::numeric,
+            g.ground_z,
+            r.roof_z,
+            CASE WHEN r.roof_z IS NULL OR g.ground_z IS NULL THEN NULL ELSE r.roof_z - g.ground_z END,
+            ST_SetSRID(ST_Force2D(b.geom), 4326),
+            now()
+        FROM %2$s AS b
+        CROSS JOIN LATERAL (
+            SELECT public.gis_ground_z(ST_Centroid(b.geom)) AS ground_z
+        ) AS g
+        CROSS JOIN LATERAL (
+            SELECT COALESCE(
+                     MAX((ST_SummaryStats(ST_Clip(rs.rast, 1, b.geom, true), 1, true)).max),
+                     ST_Z(public.gis_dem_elevation_base(ST_Centroid(b.geom), $3))
+                   ) AS roof_z
+            FROM %3$s AS rs
+            WHERE rs.rast && b.geom
+        ) AS r
+        WHERE b.geom IS NOT NULL
+          AND b.geom && $4
+    $sql$, v_id_col, v_building_reg, v_dsm_table)
+    USING v_project_id, v_period, v_dsm_table, v_footprint;
+
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    EXECUTE format('ANALYZE %I.%I', current_schema(), 'gis_tilt_building');
+
+    code := 200;
+    count := v_rows;
+    msg := format('建筑数据已写入 %s.gis_tilt_building，项目=%s，期次=%s，共 %s 栋，执行时间 %s 秒',
+        current_schema(), v_project_id, COALESCE(v_period, '未知'), v_rows,
+        ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+    RETURN NEXT;
+EXCEPTION WHEN OTHERS THEN
+    code := 500;
+    table_name := 'gis_tilt_building';
+    msg := format('ERR %s: %s，执行时间 %s 秒', SQLSTATE, SQLERRM, ROUND(EXTRACT(epoch FROM clock_timestamp() - v_start_time)::numeric, 3));
+    count := 0;
+    INSERT INTO public.gis_error_log(code, msg, sqlstring) VALUES (code, msg, v_log_sql);
+    RETURN NEXT;
+END $$;
+
+COMMENT ON FUNCTION gis_tilt_building_refresh IS
+  '按项目把建筑面、标称高度和DSM校准高度写入成果表 gis_tilt_building（先删后插整体重写）';
 
 -- ========================================================================================
 -- 重建函数前清理

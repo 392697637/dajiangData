@@ -7,7 +7,9 @@
 ## 目录
 
 - [0. 快速执行清单](#0-快速执行清单)
+  - [0.1 操作约定](#01-操作约定)
 - [1. 最终目的和实现效果](#1-最终目的和实现效果)
+  - [实现效果](#实现效果)
 - [2. 前置数据](#2-前置数据)
 - [3. 与当前工程的对应关系](#3-与当前工程的对应关系)
   - [3.1 `block_mask` 和 `is_flyable` 的约定](#31-block_mask-和-is_flyable-的约定)
@@ -15,13 +17,32 @@
 - [5. 双表命名规则](#5-双表命名规则)
 - [6. DSM / DTM 导入](#6-dsm--dtm-导入)
   - [6.1 raster2pgsql 导入 staging](#61-raster2pgsql-导入-staging)
+    - [全流程速查卡](#全流程速查卡)
+    - [第 1 步：连接数据库并清理残留 staging（cmd）](#第-1-步连接数据库并清理残留-stagingcmd)
+    - [第 2 步：gdalwarp 把 UTM tif 重投影成 4326（cmd）](#第-2-步gdalwarp-把-utm-tif-重投影成-4326cmd)
+    - [第 3 步：raster2pgsql 生成 .sql（cmd）](#第-3-步raster2pgsql-生成-sqlcmd)
+    - [第 4 步：导入 staging（cmd）](#第-4-步导入-stagingcmd)
+    - [第 5 步：判断坐标是否误标（psql）](#第-5-步判断坐标是否误标psql)
+    - [第 6 步：兜底修复 gis_dem_fix_srid（通常不会跑到）（psql）](#第-6-步兜底修复-gis_dem_fix_srid通常不会跑到psql)
+    - [第 7 步：补表注释与抽样验证（psql）](#第-7-步补表注释与抽样验证psql)
+    - [第 8 步：切换成 active（psql）](#第-8-步切换成-activepsql)
+    - [第 9 步：给网格打 DSM 障碍位（psql）](#第-9-步给网格打-dsm-障碍位psql)
+    - [预检：导入后检查栅格坐标是否误标](#预检导入后检查栅格坐标是否误标)
+    - [补充：抽样点验证（可调）](#补充抽样点验证可调)
   - [6.2 项目配置登记与双表切换](#62-项目配置登记与双表切换)
+    - [函数定义（建一次，永久复用）](#函数定义建一次永久复用)
+    - [每次切换只需一行](#每次切换只需一行)
 - [7. 高程采样：统一选源函数](#7-高程采样统一选源函数)
   - [7.1 高程数据源的选择规则](#71-高程数据源的选择规则)
-  - [7.2 新增统一选源函数 gis_ground_z()](#72-新增统一选源函数-gis_ground_z)
-  - [7.3 建筑相对高度](#73-建筑相对高度)
+    - [高度基准：全系统统一海拔（椭球高），不存在"离地高度"](#高度基准全系统统一海拔椭球高不存在离地高度)
+    - [海拔基准对齐说明（网格点 / DSM / DTM / 地面Z 全部同基准）](#海拔基准对齐说明网格点--dsm--dtm--地面z-全部同基准)
+    - [障碍判定为什么能直接比](#障碍判定为什么能直接比)
+    - [为什么必须是海拔，不能用"离地高度"](#为什么必须是海拔不能用离地高度)
+  - [7.2 新增统一选源函数 `gis_ground_z()`](#72-新增统一选源函数-gis_ground_z)
+  - [7.3 获取建筑数据（建筑面 + 高度）建表](#73-获取建筑数据建筑面--高度建表)
+  - [7.3.1 建筑高度清单（DSM 校准）](#731-建筑高度清单dsm-校准)
   - [7.4 速查：什么时候用哪个源](#74-速查什么时候用哪个源)
-- [8. 网格生成：复用 gis_grid_nodes_<project_id>](#8-网格生成复用-gis_grid_nodes_project_id)
+- [8. 网格生成：复用 `gis_grid_nodes_<project_id>`](#8-网格生成复用-gis_grid_nodes_project_id)
   - [8.1 给 Cesium 的网格接口](#81-给-cesium-的网格接口)
 - [9. 自动入库与展示流程](#9-自动入库与展示流程)
   - [9.1 一次自动入库的标准动作](#91-一次自动入库的标准动作)
@@ -31,13 +52,21 @@
   - [10.1 数据库和 active 配置检查](#101-数据库和-active-配置检查)
   - [10.2 高程和阻塞位检查](#102-高程和阻塞位检查)
   - [10.3 接口和前端检查](#103-接口和前端检查)
-- [11. 更新全省/全区粗底图 gis_dem_henan 的方案](#11-更新全省全区粗底图-gis_dem_henan-的方案)
+- [11. 更新全省/全区粗底图 `gis_dem_henan` 的方案](#11-更新全省全区粗底图-gis_dem_henan-的方案)
   - [11.1 与叠加查询方案的取舍](#111-与叠加查询方案的取舍)
   - [11.2 更新思路](#112-更新思路)
-  - [11.3 统一更新函数 gis_dem_patch_update()](#113-统一更新函数-gis_dem_patch_update)
+  - [11.3 统一更新函数 `gis_dem_patch_update()`](#113-统一更新函数-gis_dem_patch_update)
   - [11.4 调用方式](#114-调用方式)
   - [11.5 回滚](#115-回滚)
   - [11.6 风险与注意事项](#116-风险与注意事项)
+- [12. 倾斜数据的其他使用扩展](#12-倾斜数据的其他使用扩展)
+  - [12.1 建筑高度校准（已有函数）](#121-建筑高度校准已有函数)
+  - [12.2 单点高程查询（前端鼠标悬停用）](#122-单点高程查询前端鼠标悬停用)
+  - [12.3 任意多边形内的最大地物高度](#123-任意多边形内的最大地物高度)
+  - [12.4 生成 3D Tiles 给 Cesium 显示真实地形](#124-生成-3d-tiles-给-cesium-显示真实地形)
+  - [12.5 施工前的土方量估算](#125-施工前的土方量估算)
+  - [12.6 积水/汇水分析](#126-积水汇水分析)
+  - [12.7 多期 DSM 对比（变化检测）](#127-多期-dsm-对比变化检测)
 
 ## 0. 快速执行清单
 
@@ -75,7 +104,7 @@ DB_USER=<数据库用户>
 
 **最终目的**：把 WebODM 产出的倾斜摄影 DSM 变成可用的三维障碍数据，直接喂给现有路径规划函数，让无人机在真实地形和建筑之上自动算出一条既能飞、又不会撞的航线。
 
-**实现效果**：
+### 实现效果
 
 1. **数据入库**
    - 环节：数据入库
@@ -156,8 +185,10 @@ gis_astar_3d_flight_plan_build()
 2. **每项目 4 张栅格表**：`gis_dsm_/gis_dtm_<proj>_active/staging`（DSM + DTM 各一张 active、一张 staging）
 3. **`gis_ground_z(geom)`**：统一地面高程选源，项目区内走精细 DTM、区外兜底全省 DEM
 4. **`gis_mark_dsm_obstacle(...)`**：按项目当前生效 DSM 写倾斜摄影位 `block_mask & 8`
-5. **`gis_building_height_report(...)`**：按项目输出建筑标称高度与 DSM 校准真实高度（见 7.3.1）
-6. **`gis_dem_patch_update(...)`**：可选，把项目 DTM 物理回写全省 gis_dem_henan（见第 11 节）
+5. **`public.gis_tilt_building` 表**：建筑面 + 标称高度 + DSM 校准高度成果表（见 7.3）
+6. **`gis_tilt_building_refresh(...)`**：按项目整体重写建筑高度成果表（见 7.3）
+7. **`gis_building_height_report(...)`**：按项目输出建筑标称高度与 DSM 校准真实高度（见 7.3.1）
+8. **`gis_dem_patch_update(...)`**：可选，把项目 DTM 物理回写全省 gis_dem_henan（见第 11 节）
 
 ### 3.1 `block_mask` 和 `is_flyable` 的约定
 
@@ -306,7 +337,9 @@ COMMENT ON COLUMN public.gis_tilt_product.updated_at IS '最近一次切换时�
 
 以下命令直接复制粘贴执行（cmd 窗口），所有库名、表名、路径已写死。
 
-**全流程速查卡（从原始 tif 到 active 可用，按编号顺序执行）**
+#### 全流程速查卡
+
+从原始 tif 到 active 可用，按编号顺序执行。
 
 ```text
 原始 dsm.tif / dtm.tif (UTM 32638 米制)
@@ -346,14 +379,14 @@ COMMENT ON COLUMN public.gis_tilt_product.updated_at IS '最近一次切换时�
    active 表 + 网格 block_mask 已更新，A* 可直接跑
 ```
 
-**第 1 步：连接数据库并清理残留 staging** (cmd)
+#### 第 1 步：连接数据库并清理残留 staging（cmd）
 
 ~~~cmd
 set PGPASSWORD=KtdpostSQL@2026!@#
 psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -c "DROP TABLE IF EXISTS public.gis_dsm_2c95908e958f3b75019593551f520126_staging; DROP TABLE IF EXISTS public.gis_dtm_2c95908e958f3b75019593551f520126_staging;"
 ~~~
 
-**第 2 步：gdalwarp 把 UTM tif 重投影成 4326** (cmd)
+#### 第 2 步：gdalwarp 把 UTM tif 重投影成 4326（cmd）
 
 > 先确认 gdalwarp 路径（一般装 QGIS 或 OSGeo4W 后自带）：
 > ```cmd
@@ -368,7 +401,7 @@ gdalwarp -t_srs EPSG:4326 -r bilinear "D:\DJDATA\out\Task-of-2026-09-15T08382689
 gdalwarp -t_srs EPSG:4326 -r bilinear "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\dtm.tif" "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\dtm_4326.tif"
 ~~~
 
-**第 3 步：raster2pgsql 生成 .sql** (cmd)
+#### 第 3 步：raster2pgsql 生成 .sql（cmd）
 
 > 二选一：
 >
@@ -390,7 +423,7 @@ raster2pgsql -s 4326 -I -C -M -t 256x256 "D:\DJDATA\out\Task-of-2026-09-15T08382
 raster2pgsql -s 4326 -I -C -M -t 256x256 "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\dtm.tif" public.gis_dtm_2c95908e958f3b75019593551f520126_staging > "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dtm_2c95908e958f3b75019593551f520126_staging.sql"
 ~~~
 
-**第 4 步：导入 staging** (cmd)
+#### 第 4 步：导入 staging（cmd）
 
 ~~~cmd
 set PGPASSWORD=KtdpostSQL@2026!@#
@@ -400,7 +433,7 @@ psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -f "D:\DJDATA\out\Task-of
 psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_test -f "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\odm_dem\gis_dtm_2c95908e958f3b75019593551f520126_staging.sql"
 ~~~
 
-**第 5 步：判断坐标是否误标** (psql)
+#### 第 5 步：判断坐标是否误标（psql）
 
 ~~~sql
 SELECT MIN(ST_XMin(ST_ConvexHull(rast))) AS min_x,
@@ -411,11 +444,11 @@ FROM public.gis_dsm_2c95908e958f3b75019593551f520126_staging;
 - `min_x/min_y` 是 `113.x/34.x` 小数 → 直接跳第 7 步
 - 仍是 `72万/385万` 大数 → 跑第 6 步兜底
 
-**第 6 步：兜底修复 gis_dem_fix_srid（通常不会跑到）** (psql)
+#### 第 6 步：兜底修复 gis_dem_fix_srid（通常不会跑到）（psql）
 
 首次使用先建函数（只建一次，之后每次切项目直接调用）：
 
-函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L36-L190)：`gis_dem_fix_srid(p_project_id)` 单参数，坐标已是 4326 时直接返回，米制坐标用全省底图 `gis_dem_henan` 的覆盖范围反推 UTM zone 后重投影。
+函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L35-L188)：`gis_dem_fix_srid(p_project_id)` 单参数，坐标已是 4326 时直接返回，米制坐标用全省底图 `gis_dem_henan` 的覆盖范围反推 UTM zone 后重投影。
 
 每次使用直接调用（只需传项目 ID，zone 自动探测）：
 
@@ -432,7 +465,7 @@ VACUUM ANALYZE public.gis_dtm_2c95908e958f3b75019593551f520126_staging;
 
 跑完**重跑一次第 5 步**确认坐标已变成 `113.x/34.x`。
 
-**第 7 步：补表注释 + 抽样验证** (psql)
+#### 第 7 步：补表注释与抽样验证（psql）
 
 ~~~sql
 COMMENT ON TABLE public.gis_dsm_2c95908e958f3b75019593551f520126_staging IS '该项目当前期次的 DSM staging，含建筑、树冠和屋顶';
@@ -461,7 +494,7 @@ SELECT ST_Z(public.gis_dem_elevation_base(
   'public.gis_dsm_2c95908e958f3b75019593551f520126_staging'));
 ~~~
 
-**第 8 步：切换成 active** (psql)
+#### 第 8 步：切换成 active（psql）
 
 ~~~sql
 SELECT * FROM public.gis_tilt_swap(
@@ -471,7 +504,7 @@ SELECT * FROM public.gis_tilt_swap(
 );
 ~~~
 
-**第 9 步：给网格打 DSM 障碍位** (psql)
+#### 第 9 步：给网格打 DSM 障碍位（psql）
 
 ~~~sql
 SELECT * FROM public.gis_mark_dsm_obstacle('2c95908e958f3b75019593551f520126', 15);
@@ -488,11 +521,11 @@ SELECT * FROM public.gis_generate_3d_grid(
 
 ---
 
-**预检：导入后检查栅格坐标是否误标**
+#### 预检：导入后检查栅格坐标是否误标
 
 WebODM 输出的 dsm.tif/dtm.tif 通常是 UTM 米制（如 EPSG:32638），`raster2pgsql -s 4326` 只是把标签标成 4326、坐标值没换算，导入后表现为 `ST_UpperLeftX` 是几十万的大数（正常应是 113.x 这类小数）。本机没有 GDAL 命令行，直接在库里判断和修复（见上面 ④⑤）。
 
-**补充：抽样点验证（可调）**
+#### 补充：抽样点验证（可调）
 
 抽样点验证 DSM 和 DTM 的高程范围。`ST_Value()` 返回 `NULL` 表示 NoData 或没有命中栅格，不能把它当成 0 米。
 
@@ -511,11 +544,11 @@ FROM sample AS s;
 
 staging 表验证通过后，调用一次 `gis_tilt_swap(project_id, active_period)` 完成切换。省略期次时可以使用兼容的一参数入口。**DSM 永远切换；DTM 是否切换由函数自动探测 staging 表是否存在**——没生成 dtm staging 时旧 active 保持不动，避免把还有效的 DTM 表 DROP 掉。
 
-**函数定义（建一次，永久复用）**：
+#### 函数定义（建一次，永久复用）
 
-函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L207-L366)：`gis_tilt_swap(p_project_id, p_active_period, p_webodm_task_id)`，校验 staging 后切换成 active，并自动登记 `gis_tilt_product`。
+函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L205-L366)：`gis_tilt_swap(p_project_id, p_active_period, p_webodm_task_id)`，校验 staging 后切换成 active，并自动登记 `gis_tilt_product`。
 
-**每次切换只需一行**：
+#### 每次切换只需一行
 
 ~~~sql
 SELECT * FROM public.gis_tilt_swap(
@@ -557,13 +590,13 @@ SELECT ST_Z(public.gis_dem_elevation_base(
 
 ### 7.1 高程数据源的选择规则
 
-**高度基准：全系统统一海拔（椭球高），不存在"离地高度"**
+#### 高度基准：全系统统一海拔（椭球高），不存在"离地高度"
 
 1. **项目区内**：用精细 DTM（`gis_dtm_<project>_active`），厘米级精度
 2. **项目区外 或 区内 DTM 是 NoData**：兜底走全省粗 DEM（`public.gis_dem_henan`），米级精度
 3. **不物理覆盖 `gis_dem_henan`**：全省底图保持不变，项目区的精细高程独立存表
 
-**海拔基准对齐说明（网格点 / DSM / DTM / 地面Z 全部同基准）**：
+#### 海拔基准对齐说明（网格点 / DSM / DTM / 地面Z 全部同基准）
 
 1. **网格点 `n.alt`**
    - 来源：`gis_generate_3d_grid` 从传入 GeoJSON 面外包框的 `(最小经度, 最小纬度)` 起，高度方向从 0 米（海平面）按 `p_resolution` 步长向上叠
@@ -575,7 +608,7 @@ SELECT ST_Z(public.gis_dem_elevation_base(
    - 来源：WebODM 输出的 `dtm.tif` 或全省 `gis_dem_henan`
    - 含义：该处裸地面的**绝对海拔**
 
-**障碍判定为什么能直接比**：
+#### 障碍判定为什么能直接比
 
 ```
 n.alt（网格点海拔） <= dsm_z（屋顶海拔） + clearance（净空）
@@ -587,7 +620,7 @@ n.alt（网格点海拔） <= dsm_z（屋顶海拔） + clearance（净空）
 - dsm_z=100（屋顶海拔）
 - 判断：`90 <= 100 + 15 = 115` → 命中，标障碍
 
-**为什么必须是海拔，不能用"离地高度"**：
+#### 为什么必须是海拔，不能用"离地高度"
 
 1. 多片飞行区地面海拔不同（A 区地面 50 米，B 区地面 500 米），网格用"离地高度"时 z=100 在 A 区是海拔 150，在 B 区是海拔 600，跨区 A* 航线会撞地/撞山
 2. DSM/DTM 栅格本身就是海拔栅格，拿来直接跟网格 `alt` 比，一次换算都不用做
@@ -597,25 +630,39 @@ n.alt（网格点海拔） <= dsm_z（屋顶海拔） + clearance（净空）
 
 调用方永远只调这一个函数，不用关心"这个点在不在项目区内"：
 
-函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L384-L436)：`gis_ground_z(p_geom)`，项目区内走精细 DTM，区外或 NoData 兜底全省 `gis_dem_henan`。
+函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L381-L420)：`gis_ground_z(p_geom)`，项目区内走精细 DTM，区外或 NoData 兜底全省 `gis_dem_henan`。
 
-### 7.3 建筑相对高度
+### 7.3 获取建筑数据（建筑面 + 高度）建表
 
-~~~sql
-SELECT
-  ST_Z(public.gis_dem_elevation_base(p_geom, active_table)) AS dsm_z,
-  public.gis_ground_z(p_geom)                               AS ground_z,
-  ST_Z(public.gis_dem_elevation_base(p_geom, active_table))
-    - public.gis_ground_z(p_geom)                            AS building_height_m
-FROM public.gis_tilt_product
-WHERE project_id = '2c95908e958f3b75019593551f520126' AND block_code = 'default';
-~~~
+从现有矢量建筑表 `gis_buildings_<project_id>` 取出**建筑面**，配上矢量里的**标称高度**和 DSM 反推的**真实高度**，一次性落成成果表 `public.gis_tilt_building`。前端直接读这张表拿面 + 高度渲染，不用每次现算。
+
+**建表（只建一次，永久复用）**：
+
+表定义见 [倾斜建表.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜建表.sql#L16-L43)：`gis_tilt_building` 存项目建筑面及其高度，字段为 `project_id`、`active_period`、`building_id`、`height_nominal`（矢量标称）、`ground_z`（地面海拔）、`roof_z`（DSM 屋顶海拔）、`height_real`（`roof_z - ground_z`）、`geom`（建筑面 EPSG:4326），唯一键 `(project_id, building_id)`，含 GiST 空间索引。整个文件执行一次即可（重复执行不报错）。
+
+**每次刷新（重飞切换 active 后重跑，按项目整体重写，不残留已拆除建筑）**：
+
+```sql
+SELECT * FROM public.gis_tilt_building_refresh('2c95908e958f3b75019593551f520126');
+-- 返回 code=200，count 为写入的建筑数量
+```
+
+函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L511-L659)：`gis_tilt_building_refresh(p_project_id)`，先按 `project_id` 删除旧记录再整体插入；`roof_z` 取建筑面范围内 `ST_Clip + ST_SummaryStats` 的 max（无覆盖时回退中心点 DSM 采样），`ground_z` 走 `gis_ground_z`（区内 DTM、区外兜底全省 DEM）。
+
+**取用示例（前端取建筑面 + 高度）**：
+
+```sql
+SELECT building_id, height_nominal, height_real, geom
+FROM public.gis_tilt_building
+WHERE project_id = '2c95908e958f3b75019593551f520126'
+ORDER BY height_real DESC NULLS LAST;
+```
 
 ### 7.3.1 建筑高度清单（DSM 校准）
 
 按"项目"一次性拉出所有建筑的**标称高度**和**DSM 反推真实高度**，用于校验矢量数据里 `height` 不准的部分。复用现有 `gis_buildings_<project_id>`、`gis_dem_elevation_base`、`gis_ground_z`，不新建表、不改 `gis_mark_buildings`。
 
-函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L453-L511)：`gis_building_height_report(p_project_id)`，一次输出全部建筑的标称高度、DSM 反推高度和差值。
+函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L434-L494)：`gis_building_height_report(p_project_id)`，一次输出全部建筑的标称高度、DSM 反推高度和差值。
 
 ### 7.4 速查：什么时候用哪个源
 
@@ -649,7 +696,7 @@ WHERE project_id = '2c95908e958f3b75019593551f520126' AND block_code = 'default'
 
 新增一个最小函数，按项目和 clearance 把 DSM 命中的体素写到 `block_mask & 8`：
 
-函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L530-L670)：`gis_mark_dsm_obstacle(p_project_id, p_clearance)`，按 `alt <= dsm_z + clearance` 把体素写入 `block_mask & 8` 并同步 `is_flyable`。
+函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L675-L810)：`gis_mark_dsm_obstacle(p_project_id, p_clearance)`，按 `alt <= dsm_z + clearance` 把体素写入 `block_mask & 8` 并同步 `is_flyable`。
 
 路径经过的体素是否显示为蓝色，由前端读取 `gis_grid_nodes_<project_id>` 时按路径覆盖范围过滤即可，不需要专门往表里写 `display_class = 'BLUE'`。
 
@@ -829,7 +876,7 @@ WHERE (COALESCE(block_mask, 0) & 8) <> 0;
 
 ### 11.3 统一更新函数 `gis_dem_patch_update()`
 
-函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L689-L852)：`gis_dem_patch_update(p_project_id, p_buffer_m, p_do_backup)`，把项目 DTM 重采样后覆盖到全省 `gis_dem_henan` 对应范围，事务内校验失败自动回滚。
+函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L826-L991)：`gis_dem_patch_update(p_project_id, p_buffer_m, p_do_backup)`，把项目 DTM 重采样后覆盖到全省 `gis_dem_henan` 对应范围，事务内校验失败自动回滚。
 
 ### 11.4 调用方式
 
