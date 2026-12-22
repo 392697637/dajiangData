@@ -9,6 +9,8 @@
 - [3. WebODM 任务操作](#3-webodm-任务操作)
   - [3.1 推荐初始参数](#31-推荐初始参数)
   - [3.2 本项目推荐的倾斜摄影参数](#32-本项目推荐的倾斜摄影参数)
+    - [3.2.1 参数分组说明](#321-参数分组说明)
+    - [3.2.2 三套预设参数数值](#322-三套预设参数数值)
   - [3.3 不能同时作为生产预设的选项](#33-不能同时作为生产预设的选项)
 - [4. WebODM 设置](#4-webodm-设置)
   - [4.1 WebODM 参数（WebODM 4.1.1 项目推荐值）](#41-webodm-参数webodm-411-项目推荐值)
@@ -18,9 +20,27 @@
   - [5.3 导出文件与 PG/前端的关系](#53-导出文件与-pg前端的关系)
 - [6. 数据分析所需](#6-数据分析所需)
   - [6.1 倾斜摄影模型](#61-倾斜摄影模型)
+    - [WebODM 设置](#webodm-设置)
+    - [PG 所需数据](#pg-所需数据)
+    - [前后端所需数据](#前后端所需数据)
+    - [成果缺失补救](#成果缺失补救)
   - [6.2 正射影像](#62-正射影像)
+    - [PG 所需数据](#pg-所需数据-1)
+    - [前后端所需数据](#前后端所需数据-1)
+    - [WebODM 设置](#webodm-设置-1)
+    - [成果缺失补救](#成果缺失补救-1)
   - [6.3 点云](#63-点云)
+    - [PG 所需数据](#pg-所需数据-2)
+    - [前后端所需数据](#前后端所需数据-2)
+    - [WebODM 设置](#webodm-设置-2)
+    - [成果缺失补救](#成果缺失补救-2)
   - [6.4 所有资产压缩包内容](#64-所有资产压缩包内容)
+  - [6.5 倾斜 3D Tiles 数据处理加载](#65-倾斜-3d-tiles-数据处理加载)
+    - [6.5.1 产出位置与下载项](#651-产出位置与下载项)
+    - [WebODM 设置](#webodm-设置-3)
+    - [6.5.2 数据处理五步](#652-数据处理五步)
+    - [6.5.3 Cesium 加载](#653-cesium-加载)
+    - [6.5.4 常见故障](#654-常见故障)
 - [7. 其他延伸用途](#7-其他延伸用途)
   - [7.1 WebODM 直接产出、未单独展开的成果](#71-webodm-直接产出未单独展开的成果)
   - [7.2 WebODM 之外的延伸分析（QGIS/PDAL/自研脚本）](#72-webodm-之外的延伸分析qgispdal自研脚本)
@@ -796,6 +816,197 @@ WebODM 参数为全局任务参数，完整清单和推荐值按界面顺序见 
 其中第 1、2 项（`3d_tiles/`、`entwine_pointcloud/`）和第 9~13 项的任务级文件是每次任务都有的基础内容；第 3 项 `odm_dem/` 是否出现取决于参数是否开启。
 
 解压后按上述清单逐项核对，缺目录的补救步骤统一见各成果小节末尾的「成果缺失补救」：缺 `odm_dem/` 见 6.1 第 1 条；缺 `odm_texturing/` 或 `3d_tiles/` 见 6.1 第 2 条；缺 `odm_orthophoto/` 或 `orthophoto_tiles/` 见 6.2 第 1 条；缺 `odm_georeferencing/` 或 `entwine_pointcloud/` 见 6.3 第 1、2 条；缺 `odm_report/` 见 6.1/6.2/6.3 各自末尾条。
+
+### 6.5 倾斜 3D Tiles 数据处理加载
+
+本小节把 WebODM 产出的 `3d_tiles/` 变成前端 Cesium 能直接加载的图层。3D Tiles 只负责可视化底图和建筑外观，障碍判定和路径规划仍走 DSM + 网格，见 [PG操作.md](./PG操作.md)。
+
+#### 6.5.1 产出位置与下载项
+
+1. **`3d_tiles/model/tileset.json`**（倾斜模型 3D Tiles）：
+   - 下载项：纹理模型（Tiles），或所有资产 → `3d_tiles/model`
+   - 用途：Cesium 加载倾斜模型外观
+2. **`3d_tiles/pointcloud/tileset.json`**（点云 3D Tiles）：
+   - 下载项：点云（3D Tiles）→ `3d_tiles/pointcloud`
+   - 用途：只有需要点云图层时才下载，体积大、加载慢
+
+前提参数必须是：`3d-tiles` 启用、`tiles` 启用、`use-3dmesh` 启用、`skip-3dmodel` 未勾选（见 3.3 和 4.1）。缺 `3d_tiles/` 的补救见 6.1 第 2 条。
+
+#### WebODM 设置
+
+按 4.1 界面顺序逐项设置，一项不省：
+
+1. **`3d-tiles`**：勾选（默认未勾选，需改）
+2. **`auto-boundary`**：勾选（默认未勾选，需改）
+3. **`auto-boundary-distance`**：0
+4. **`bg-removal`**：未勾选
+5. **`boundary`**：留空（有测区文件时上传 GeoJSON）
+6. **`camera-lens`**：auto
+7. **`cameras`**：留空
+8. **`crop`**：3
+9. **`dem-decimation`**：1
+10. **`dem-euclidean-map`**：勾选（默认未勾选，需改）
+11. **`dem-gapfill-steps`**：3
+12. **`dem-resolution`**：5
+13. **`dsm`**：保持勾选
+14. **`dtm`**：保持勾选
+15. **`end-with`**：odm_postprocess
+16. **`fast-orthophoto`**：勾选（默认未勾选，需改）
+17. **`feature-quality`**：high
+18. **`feature-type`**：dspsift
+19. **`force-gps`**：未勾选
+20. **`gps-accuracy`**：3
+21. **`gps-z-offset`**：0
+22. **`ignore-gsd`**：未勾选
+23. **`matcher-neighbors`**：0
+24. **`matcher-order`**：0
+25. **`matcher-type`**：auto
+26. **`max-concurrency`**：28
+27. **`merge`**：all
+28. **`mesh-octree-depth`**：11
+29. **`mesh-size`**：200000
+30. **`min-num-features`**：10000
+31. **`no-gpu`**：未勾选（没有 GPU 时勾选）
+32. **`optimize-disk-space`**：勾选（默认未勾选，需改）
+33. **`orthophoto-cutline`**：勾选（默认未勾选，需改）
+34. **`orthophoto-resolution`**：5
+35. **`pc-classify`**：勾选（默认未勾选，需改）
+36. **`pc-filter`**：5
+37. **`pc-quality`**：medium
+38. **`pc-sample`**：0
+39. **`pc-skip-geometric`**：未勾选
+40. **`primary-band`**：auto
+41. **`radiometric-calibration`**：none
+42. **`report-units`**：m
+43. **`rerun-from`**：留空
+44. **`rolling-shutter`**：未勾选
+45. **`rolling-shutter-readout`**：0
+46. **`sfm-algorithm`**：incremental
+47. **`sfm-no-partial`**：勾选（默认未勾选，需改）
+48. **`skip-3dmodel`**：未勾选
+49. **`skip-band-alignment`**：勾选（默认未勾选，需改）
+50. **`skip-orthophoto`**：未勾选
+51. **`skip-report`**：未勾选
+52. **`sky-removal`**：勾选（默认未勾选，需改）
+53. **`sm-cluster`**：None
+54. **`sm-no-align`**：未勾选
+55. **`smrf-scalar`**：1.25
+56. **`smrf-slope`**：0.15
+57. **`smrf-threshold`**：0.5
+58. **`smrf-window`**：18
+59. **`split`**：999999
+60. **`split-overlap`**：150
+61. **`texturing-keep-unseen-faces`**：勾选（默认未勾选，需改）
+62. **`texturing-single-material`**：未勾选
+63. **`texturing-skip-global-seam-leveling`**：未勾选
+64. **`tiles`**：勾选（默认未勾选，需改）
+65. **`use-3dmesh`**：勾选（默认未勾选，需改）
+66. **`use-exif`**：勾选（默认未勾选，需改）
+67. **`use-fixed-camera-params`**：未勾选
+68. **`use-hybrid-bundle-adjustment`**：勾选（默认未勾选，需改）
+69. **`video-limit`**：500
+70. **`video-resolution`**：4000
+
+**按大疆制图对齐**：输出格式 3D Tiles（B3DM）/ OSGB 对应第 1、64、65 项；清晰度 高/中/低 对应第 28、29 项 = 11+200000 / 10+150000 / 9+100000；高程基准椭球高对应第 21 项 `gps-z-offset=0`；输出坐标系 WGS84 在导出后用 gdalwarp 转 EPSG:4326（见 [PG操作.md](./PG操作.md) 第 2 步）。
+
+跑完后任务详情「选项」一行应出现 `3d-tiles:true, tiles:true, use-3dmesh:true, dsm:true, dtm:true, pc-classify:true`，所有资产包解压后必须有 `3d_tiles/model/tileset.json`。
+
+#### 6.5.2 数据处理五步
+
+**第 1 步：解压并归档成固定目录**
+
+每项目一套目录，项目 ID 与 PG 的 `project_id` 一致；只改父目录名，不要动 `tileset.json` 里引用的相对路径。
+
+~~~powershell
+$src = "D:\DJDATA\out\Task-of-2026-09-15T083826897Z-all\3d_tiles\model"
+$dst = "D:\DJDATA\tiles\2c95908e958f3b75019593551f520126\mesh-3dtiles"
+New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
+Copy-Item $src $dst -Recurse -Force
+~~~
+
+归档后结构固定为：
+
+~~~text
+D:\DJDATA\tiles\2c95908e958f3b75019593551f520126\
+  mesh-3dtiles\tileset.json + 全部 b3dm/glb/纹理
+  pointcloud-3dtiles\tileset.json + 全部 pnts/b3dm
+~~~
+
+**第 2 步：检查 tileset.json 与内容文件**
+
+~~~powershell
+Get-Content "$dst\tileset.json" -TotalCount 40
+(Get-ChildItem $dst -Recurse -Include *.b3dm,*.glb | Measure-Object).Count
+[math]::Round((Get-ChildItem $dst -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB, 1)
+~~~
+
+核对三点：`asset.version` 为 `1.0`；`root.boundingVolume.region` 是弧度，换算成度应落在本项目范围（113.4676~113.4823 / 34.8107~34.8217，即弧度约 1.9804~1.9807 / 0.6076~0.6078）；`root.content.uri` 指向的 b3dm 文件确实存在。
+
+**第 3 步：登记到成果清单**
+
+~~~powershell
+Get-FileHash -Algorithm SHA256 "$dst\tileset.json"
+~~~
+
+把项目 ID、期次、瓦片数、总大小和 tileset.json 的 SHA-256 记入 5.1 的入库清单，便于重飞后比对。
+
+**第 4 步：按需轻量化（不卡就不做）**
+
+1. 瓦片过大时用 `3d-tiles-tools` / `gltf-pipeline` 压缩 glb 与纹理，或把 b3dm 内容转成 draco 压缩的 glb
+2. 静态服务开 gzip，只对 `.glb`、`.json` 生效，`.b3dm`、`.pnts` 不要二次压缩
+3. 不要为了减小体积重跑 WebODM，重跑只会重新生成同样体积的成果
+
+**第 5 步：发布静态服务**
+
+只发布 `tileset.json` 及其引用的内容文件，不发布整个任务目录。nginx 加一段：
+
+~~~nginx
+location /tiles/ {
+    alias D:/DJDATA/tiles/;
+    autoindex off;
+    add_header Access-Control-Allow-Origin *;
+    add_header Cache-Control "public, max-age=86400";
+    types { application/octet-stream b3dm pnts glb; }
+}
+~~~
+
+自检：
+
+~~~powershell
+curl.exe -I "http://192.168.110.6/tiles/2c95908e958f3b75019593551f520126/mesh-3dtiles/tileset.json"
+~~~
+
+必须返回 `200` 且 `Content-Type: application/json`；再随机取一个 `root.content.uri` 里的 b3dm 地址，同样要能 200 下载。
+
+#### 6.5.3 Cesium 加载
+
+~~~js
+const tileset = viewer.scene.primitives.add(new Cesium.Cesium3DTileset({
+  url: 'http://192.168.110.6/tiles/2c95908e958f3b75019593551f520126/mesh-3dtiles/tileset.json',
+  maximumScreenSpaceError: 16,   // 越小越清晰越吃性能，卡了调到 32
+  skipLevelOfDetail: true
+}));
+await tileset.readyPromise;
+viewer.zoomTo(tileset);
+~~~
+
+1. **坐标**：模型自带 `region` 和 `transform`，已经是海拔基准，直接加载，不要再用 `modelMatrix` 做缩放
+2. **高程微调**：确实整体悬空或下沉时只做平移，例如 `tileset.modelMatrix = Cesium.Matrix4.fromTranslation(new Cesium.Cartesian3(0, 0, -1.5));`
+3. **半透明压底图**：`tileset.style = new Cesium.Cesium3DTileStyle({ color: "color('#ffffff', 0.85)" });`
+4. **销毁**：页面切换时 `viewer.scene.primitives.remove(tileset);`
+5. **点云图层**（需要时才加）：URL 换成 `pointcloud-3dtiles/tileset.json`，并加 `pointCloudShading: { attenuation: true, geometricErrorScale: 1.0 }`
+
+后端如果要代理而不让前端直连静态服务，`GET /api/v1/tiles/{project_id}/tileset.json` 必须把 tiles 子目录一起代理出去，否则相对路径全部 404，写法见 [前后端操作.md](./前后端操作.md) 第 3 节。
+
+#### 6.5.4 常见故障
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| `tileset.json` 404 | 路径或 nginx alias 拼错 | 用第 5 步的 curl 命令逐级确认 |
+| tileset 200 但场景空白 | 只发布了 `tileset.json`，b3dm 相对路径 404 | 按第 5 步整体发布目录 |
+| 模型整体悬空或下沉 | 高程基准或局部平移偏差 | 用 6.5.3 第 2 条微调，不改 tileset.json |
+| 加载卡顿、内存高 | 瓦片量太大或点云同时加载 | `maximumScreenSpaceError` 调 32，先不加载点云 |
+| 浏览器报跨域 | 静态服务没开 CORS | nginx 加 `Access-Control-Allow-Origin *` |
 
 ## 7. 其他延伸用途
 
