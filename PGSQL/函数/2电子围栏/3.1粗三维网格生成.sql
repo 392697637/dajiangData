@@ -361,6 +361,167 @@ COMMENT ON FUNCTION gis_generate_3d_grid(VARCHAR, TEXT, NUMERIC, NUMERIC, INT) I
 -- =============================================================================
 -- 函数调用示例
 -- =============================================================================
+-- =============================================================================
+-- 按项目、视域和高度分页读取三维网格，供前端 Cesium 加载
+-- =============================================================================
+SELECT gis_drop_function('gis_get_project_grid');
+
+CREATE OR REPLACE FUNCTION public.gis_get_project_grid(
+    p_project_id VARCHAR,
+    p_min_lon DOUBLE PRECISION DEFAULT NULL,
+    p_min_lat DOUBLE PRECISION DEFAULT NULL,
+    p_max_lon DOUBLE PRECISION DEFAULT NULL,
+    p_max_lat DOUBLE PRECISION DEFAULT NULL,
+    p_min_z INTEGER DEFAULT NULL,
+    p_max_z INTEGER DEFAULT NULL,
+    p_only_blocked BOOLEAN DEFAULT FALSE,
+    p_limit INTEGER DEFAULT 20000,
+    p_offset INTEGER DEFAULT 0
+)
+RETURNS TABLE (
+    code INTEGER,
+    msg TEXT,
+    table_name TEXT,
+    total_count BIGINT,
+    id BIGINT,
+    x INTEGER,
+    y INTEGER,
+    z INTEGER,
+    lon DOUBLE PRECISION,
+    lat DOUBLE PRECISION,
+    alt DOUBLE PRECISION,
+    is_flyable BOOLEAN,
+    block_mask INTEGER,
+    zone_type VARCHAR(20),
+    geom_geojson JSONB
+)
+LANGUAGE plpgsql
+STABLE
+AS $$
+DECLARE
+    v_table TEXT;
+    v_project_key TEXT;
+    v_table_reg REGCLASS;
+    v_bbox GEOMETRY;
+    v_total BIGINT := 0;
+    v_limit INTEGER := LEAST(GREATEST(COALESCE(p_limit, 20000), 1), 20000);
+    v_offset INTEGER := GREATEST(COALESCE(p_offset, 0), 0);
+BEGIN
+    IF p_project_id IS NULL OR btrim(p_project_id) = '' THEN
+        v_table := 'gis_grid_nodes_default';
+    ELSE
+        v_project_key := regexp_replace(btrim(p_project_id), '[^0-9a-zA-Z_]', '', 'g');
+        IF v_project_key = '' THEN
+            code := 400;
+            msg := 'project_id is invalid';
+            table_name := NULL;
+            total_count := 0;
+            RETURN NEXT;
+            RETURN;
+        END IF;
+        v_table := 'gis_grid_nodes_' || v_project_key;
+    END IF;
+
+    IF (p_min_lon IS NULL OR p_min_lat IS NULL OR p_max_lon IS NULL OR p_max_lat IS NULL)
+       AND NOT (p_min_lon IS NULL AND p_min_lat IS NULL AND p_max_lon IS NULL AND p_max_lat IS NULL) THEN
+        code := 400;
+        msg := 'bbox requires min_lon, min_lat, max_lon and max_lat';
+        table_name := v_table;
+        total_count := 0;
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    IF p_min_lon IS NOT NULL AND (p_min_lon > p_max_lon OR p_min_lat > p_max_lat) THEN
+        code := 400;
+        msg := 'bbox min values must be less than or equal to max values';
+        table_name := v_table;
+        total_count := 0;
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    IF p_min_z IS NOT NULL AND p_max_z IS NOT NULL AND p_min_z > p_max_z THEN
+        code := 400;
+        msg := 'min_z must be less than or equal to max_z';
+        table_name := v_table;
+        total_count := 0;
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    SELECT to_regclass(format('%I.%I', 'public', v_table))
+    INTO v_table_reg;
+
+    IF v_table_reg IS NULL THEN
+        code := 404;
+        msg := format('grid table does not exist: public.%s', v_table);
+        table_name := v_table;
+        total_count := 0;
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    IF p_min_lon IS NOT NULL THEN
+        v_bbox := ST_MakeEnvelope(p_min_lon, p_min_lat, p_max_lon, p_max_lat, 4326);
+    END IF;
+
+    EXECUTE format($sql$
+        SELECT count(*)
+        FROM public.%I g
+        WHERE ($1 IS NULL OR g.geom && $1)
+          AND ($2 IS NULL OR g.z >= $2)
+          AND ($3 IS NULL OR g.z <= $3)
+          AND (NOT $4 OR (COALESCE(g.block_mask, 0) & 63) <> 0)
+    $sql$, v_table)
+    INTO v_total
+    USING v_bbox, p_min_z, p_max_z, COALESCE(p_only_blocked, FALSE);
+
+    IF v_total = 0 OR v_offset >= v_total THEN
+        code := 200;
+        msg := 'grid query success: 0 rows';
+        table_name := v_table;
+        total_count := v_total;
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    RETURN QUERY EXECUTE format($sql$
+        SELECT
+            200::integer,
+            'grid query success'::text,
+            %L::text,
+            $5::bigint,
+            g.id::bigint,
+            g.x::integer,
+            g.y::integer,
+            g.z::integer,
+            g.lon::double precision,
+            g.lat::double precision,
+            g.alt::double precision,
+            g.is_flyable::boolean,
+            g.block_mask::integer,
+            g.zone_type::varchar(20),
+            ST_AsGeoJSON(g.geom)::jsonb
+        FROM public.%I g
+        WHERE ($1 IS NULL OR g.geom && $1)
+          AND ($2 IS NULL OR g.z >= $2)
+          AND ($3 IS NULL OR g.z <= $3)
+          AND (NOT $4 OR (COALESCE(g.block_mask, 0) & 63) <> 0)
+        ORDER BY g.z, g.y, g.x
+        LIMIT $6
+        OFFSET $7
+    $sql$, v_table, v_table)
+    USING v_bbox, p_min_z, p_max_z, COALESCE(p_only_blocked, FALSE),
+          v_total, v_limit, v_offset;
+END;
+$$;
+
+COMMENT ON FUNCTION public.gis_get_project_grid(
+    VARCHAR, DOUBLE PRECISION, DOUBLE PRECISION, DOUBLE PRECISION, DOUBLE PRECISION,
+    INTEGER, INTEGER, BOOLEAN, INTEGER, INTEGER
+) IS '按项目、视域和高度分页读取三维网格，供前端 Cesium 加载';
+
 -- SELECT * FROM gis_generate_3d_grid(
 --     '2c95908e958f3b75019593551f520126',
 --     '{"type":"Polygon","coordinates":[[[112.70,34.20],[114.20,34.20],[114.20,35.00],[112.70,35.00],[112.70,34.20]]]}',

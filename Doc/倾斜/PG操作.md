@@ -780,18 +780,23 @@ DROP TABLE public.gis_dem_henan_bak_2c95908e958f3b75019593551f520126_20261211153
 
 ## 6.1 按视域返回网格
 
-后端必须按视域返回，不能一次把整张表拉到浏览器：
+后端使用 `gis_get_project_grid` 按项目、视域和高度分页返回，不能一次把整张表拉到浏览器：
 
 ~~~sql
-SELECT x, y, z, lon, lat, alt, block_mask, is_flyable
-FROM gis_grid_nodes_<project_id>
-WHERE geom2d && ST_MakeEnvelope($3, $4, $5, $6, 4326)
-  AND (block_mask & 63) > 0       -- 只返回带阻塞位的体素
-ORDER BY z, y, x
-LIMIT $7;
+SELECT *
+FROM public.gis_get_project_grid(
+    $1,             -- project_id
+    $2, $3, $4, $5, -- min_lon, min_lat, max_lon, max_lat
+    $6, $7,         -- min_z, max_z，可传 NULL
+    false,          -- false 返回全部网格，true 只返回 block_mask 非零网格
+    $8,             -- limit，函数上限 20000
+    $9              -- offset
+);
 ~~~
 
-`gis_grid_nodes_<project_id>` 是动态表名，不能走普通参数绑定。后端先按项目 ID 白名单校验，再用服务端安全标识符拼表名；经纬度范围、层级和条数仍然用参数绑定。
+`false` 会返回倾斜网格生成的全部节点，包括 `block_mask = 0` 的可飞节点。函数返回 `lon`、`lat`、`alt`、`block_mask`、`is_flyable` 和带 Z 值的 `geom_geojson`，前端可以直接转换成 Cesium 的点或立方体中心。
+
+`total_count` 是当前过滤条件下的总节点数，前端根据 `limit` 和 `offset` 继续分页。项目级粗网格表已有 `geom` GiST 索引，视域条件使用 `g.geom && bbox`，包含全部高度层。
 
 ## 6.2 返回结构与着色
 
