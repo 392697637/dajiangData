@@ -401,26 +401,35 @@ BEGIN
     -- 直接一条 SQL 搞定：命中瓦片 GiST 索引 → ST_Value 取像元 → 组装点，
     -- 绕开 ST_Dump / ST_DumpPoints / hit_tiles 物化 / z_vertices LATERAL /
     -- z_lines/z_rings/z_polygons 重组 / 末尾 8 分支 CASE —— 全部不需要。
-    -- 服务器端耗时约 1~3ms（DEM GiST 命中 ~0.3ms + ST_Value ~0.4ms + 其他 ~1ms）。
+    -- 候选瓦片先物化，ST_Value 每个候选瓦片只计算一次，避免在 SELECT 和 WHERE 中重复读取栅格。
     IF ST_GeometryType(v_geom_4326) = 'ST_Point' AND v_dem_reg IS NOT NULL THEN
         EXECUTE format($sql$
+            WITH candidates AS MATERIALIZED (
+                SELECT
+                    r.rid,
+                    ST_Value(r.rast, 1, $1) AS elev
+                FROM %s r
+                WHERE r.rast IS NOT NULL
+                  AND r.rast && $1
+            )
             SELECT ST_SetSRID(
                 ST_MakePoint(
-                    ST_X($1), ST_Y($1),
+                    ST_X($1),
+                    ST_Y($1),
                     -- 按 p_scale 保留小数位（默认 4 位），避免上层再套 round
                     ROUND(COALESCE(
-                        (SELECT ST_Value(r.rast, 1, $1)
-                           FROM %s r
-                          WHERE r.rast IS NOT NULL
-                            AND r.rast && $1
-                            -- 栅格 bbox 是 float4 精度，经度 113 附近约为 7.6e-6°（约 0.7 米），
-                            -- 分块重投影后瓦片间缝隙处会误命中相邻瓦片，ST_Value 越界返回 NULL，
-                            -- 必须跳过这些瓦片再取，否则 COALESCE 会兜底成 0（误判成海平面）
-                            AND ST_Value(r.rast, 1, $1) IS NOT NULL
-                          LIMIT 1),
-                        0)::numeric, $3)::double precision
+                        (
+                            SELECT c.elev
+                            FROM candidates c
+                            WHERE c.elev IS NOT NULL
+                            ORDER BY c.rid
+                            LIMIT 1
+                        ),
+                        0
+                    )::numeric, $3)::double precision
                 ),
-                $2)
+                $2
+            )
         $sql$, v_dem_reg) USING v_geom_4326, v_out_srid, v_scale INTO v_result;
         RETURN v_result;
     END IF;
