@@ -511,6 +511,29 @@ SELECT * FROM public.gis_tilt_swap(
 -- 返回示例： code=200  msg="project=2c95908e958f3b75019593551f520126 DSM 已切为 public.gis_dsm_2c95908e958f3b75019593551f520126_active；DTM 未动（无 staging）；footprint 已自动取自栅格"
 ~~~
 
+`raster2pgsql -I` 会在 staging 导入时创建栅格 GiST 索引，`gis_tilt_swap` 会在切换前检查并补建缺失的 `rast` GiST 索引，再通过重命名保留该索引。切换完成后仍应确认 active 表的索引有效，避免单点 `ST_Value` 退化为全表扫描。
+
+```sql
+SELECT
+    indexrelid::regclass AS index_name,
+    indisvalid,
+    indisready,
+    pg_get_indexdef(indexrelid) AS index_definition
+FROM pg_index
+WHERE indrelid =
+      'public.gis_dsm_2c95908e958f3b75019593551f520126_active'::regclass;
+```
+
+如果没有看到 `USING gist (rast)`，在非事务环境中单独执行：
+
+```sql
+CREATE INDEX CONCURRENTLY IF NOT EXISTS gis_dsm_2c959_rast_gix
+ON public.gis_dsm_2c95908e958f3b75019593551f520126_active
+USING GIST (rast);
+
+ANALYZE public.gis_dsm_2c95908e958f3b75019593551f520126_active;
+```
+
 省略期次时可以使用兼容的一参数入口，等价于只切换 DSM、不登记新期次。
 
 ### 3.2.3 第 9 步：给网格打 DSM 障碍位（psql）

@@ -226,6 +226,9 @@ DECLARE
     v_dtm_count BIGINT;
     v_dtm_srid_min INTEGER;
     v_dtm_srid_max INTEGER;
+    v_has_dsm_rast_gist BOOLEAN;
+    v_has_dtm_rast_gist BOOLEAN;
+    v_rast_index_name TEXT;
     v_log_sql text;
 BEGIN
     v_log_sql := format('SELECT * FROM public.gis_tilt_swap(%L, %L, %L);',
@@ -304,6 +307,54 @@ BEGIN
     END IF;
 
     -- 1. DSM 切换（RENAME TO 后面只能写表名，不能带 schema 前缀）
+    -- raster2pgsql -I 通常已经创建 rast GiST 索引。这里再次校验 staging，
+    -- 缺失时在切换前补建，确保 RENAME 到 active 后单点采样可以走空间索引。
+    EXECUTE format($sql$
+        SELECT EXISTS (
+            SELECT 1
+            FROM pg_index i
+            WHERE i.indrelid = to_regclass(%L)
+              AND i.indisvalid
+              AND i.indisready
+              AND pg_get_indexdef(i.indexrelid) ILIKE '%%USING gist (rast)%%'
+        )
+    $sql$, format('%I.%I', current_schema(), v_dsm_staging))
+    INTO v_has_dsm_rast_gist;
+
+    IF NOT v_has_dsm_rast_gist THEN
+        v_rast_index_name := v_dsm_staging || '_rast_gix';
+        EXECUTE format(
+            'CREATE INDEX IF NOT EXISTS %I ON %I.%I USING GIST (rast)',
+            v_rast_index_name,
+            current_schema(),
+            v_dsm_staging
+        );
+    END IF;
+
+    IF v_dtm_existed THEN
+        EXECUTE format($sql$
+            SELECT EXISTS (
+                SELECT 1
+                FROM pg_index i
+                WHERE i.indrelid = to_regclass(%L)
+                  AND i.indisvalid
+                  AND i.indisready
+                  AND pg_get_indexdef(i.indexrelid) ILIKE '%%USING gist (rast)%%'
+            )
+        $sql$, format('%I.%I', current_schema(), v_dtm_staging))
+        INTO v_has_dtm_rast_gist;
+
+        IF NOT v_has_dtm_rast_gist THEN
+            v_rast_index_name := v_dtm_staging || '_rast_gix';
+            EXECUTE format(
+                'CREATE INDEX IF NOT EXISTS %I ON %I.%I USING GIST (rast)',
+                v_rast_index_name,
+                current_schema(),
+                v_dtm_staging
+            );
+        END IF;
+    END IF;
+
     EXECUTE format('DROP TABLE IF EXISTS %I.%I', current_schema(), v_dsm_active);
     EXECUTE format('ALTER TABLE %I.%I RENAME TO %I', current_schema(), v_dsm_staging, v_dsm_active);
 
