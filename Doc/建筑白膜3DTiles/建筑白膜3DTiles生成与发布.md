@@ -1,5 +1,9 @@
 # 3DTiles 生成完整流程
 
+**整理日期** 2026-12-29
+
+可先用仓库中的网页验证已发布的 tileset.json。把示例中的 `TILES_URL` 改为实际服务地址，打开页面检查模型加载。[3D Tiles 加载示例](../../HTML/3dtiles-demo.html)
+
 ## 环境要求
 
 - PostgreSQL 17+

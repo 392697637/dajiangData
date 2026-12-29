@@ -1,6 +1,6 @@
 # dajiangData
 
-**整理日期** 2026-12-02
+**整理日期** 2026-12-29
 
 ## 项目概览
 
@@ -10,10 +10,12 @@
 
 ### DATA · 数据采集与同步
 
-- **大疆禁飞区采集**支持按区域分块或按单点半径查询，将禁飞区数据写入 PostGIS，供后续围栏查询和空间分析使用。[大疆采集说明](DATA/DATADAJIANG/README.md)
-- **高德和天地图 POI 采集**支持按行政区域或矩形范围搜索，并用关键词筛选学校、公园等兴趣点。两个采集项目分别配置 API Key、数据库连接和入库表。[高德采集说明](DATA/DATAGAODE/README.md) · [天地图采集说明](DATA/DATATIANDI/README.md)
-- **公开地理数据采集**支持下载或转换 OpenStreetMap 提取包，将行政区划、建筑、道路、铁路、水系和土地利用导出为 GeoJSON。[DATAGEO 采集说明](DATA/DATAGEO/README.md)
-- **数据库同步**支持在 PostgreSQL 源库与目标库之间选择要同步的数据表、函数和视图，可用于迁移数据或更新环境中的数据库对象。[数据库同步说明](DATA/数据库同步/README.md)
+- **大疆禁飞区采集**支持按区域分块或按单点半径查询，将禁飞区数据写入 PostGIS，供后续围栏查询和空间分析使用。[大疆采集说明](DATA/11DATADAJIANG/README.md)
+- **高德和天地图 POI 采集**支持按行政区域或矩形范围搜索，并用关键词筛选学校、公园等兴趣点。两个采集项目分别配置 API Key、数据库连接和入库表。[高德采集说明](DATA/21DATAGAODE/README.md) · [天地图采集说明](DATA/22DATATIANDI/README.md)
+- **公开地理数据采集**支持下载或转换 OpenStreetMap 提取包，将行政区划、建筑、道路、铁路、水系和土地利用导出为 GeoJSON。[DATAGEO 采集说明](DATA/23DATAGEO/README.md)
+- **数据库同步**支持在 PostgreSQL 源库与目标库之间选择要同步的数据表、函数和视图，可用于迁移数据或更新环境中的数据库对象。[数据库同步说明](DATA/31数据库同步/README.md)
+
+- **GeoJSON 转 Shapefile**按几何类型导出点、线、面图层。**对象存储清单**通过 S3/MinIO 对象前缀列出文件和目录。[DATASHP](DATA/24DATASHP/README.md) · [DAYAFILES](DATA/41DAYAFILES/README.md)
 
 各项目的目录结构、配置位置和启动入口见 [DATA 项目架构](DATA/README.md#项目架构)。
 
@@ -30,7 +32,7 @@
 
 - `3d.html` 是 Cesium 三维场景示例，用于加载 3D Tiles 并查看模型在地图上的显示效果。[三维地图示例](HTML/3d.html)
 - `XYZ.HTML` 用于测试地图图层接入，可填写 XYZ 瓦片模板、WMS 或 WMTS 服务参数，也支持加载单张影像。[图层加载示例](HTML/XYZ.HTML)
-- `3dtiles.md` 说明如何准备数据库中的三维几何、转换并发布 3D Tiles，以及如何检查生成结果。[3D Tiles 生成说明](HTML/3dtiles.md)
+- `3dtiles-demo.html` 可加载 3D Tiles 服务，配套文档有建表、转换、静态服务发布和 Cesium 验证步骤。[加载示例](HTML/3dtiles-demo.html) · [建筑白膜 3D Tiles](Doc/建筑白膜3DTiles/建筑白膜3DTiles生成与发布.md)
 
 ### PGSQL · 空间数据库脚本
 
@@ -38,5 +40,7 @@
 - **电子围栏与航线规划**可创建项目围栏，检查点位或航线与围栏的关系，在三维网格中标记围栏和建筑障碍，并在可飞网格内规划航线。
 - **空域与飞行检查**管理空域区块和用空计划，校验任务范围、时段和限高，检查航线冲突及实时偏航，并提供起飞、返航和降落航段的构造函数。
 - **地形分析与 POI 查询**支持 DEM 栅格导入、几何补高程、坡度和剖面分析、净空计算及等高线生成。也可按名称或空间范围查询入库后的 POI。
+
+新库可使用全量初始化脚本。需要查找独立定义或补建部署专用对象时，可查看部署数据脚本中的路径索引和补充 SQL。[部署说明](PGSQL/部署/README.md)
 
 部署、迁移和接口联调的入口见 [PGSQL 概览](PGSQL/md_PgSql.md)。可以按业务、文件夹、SQL 文件和函数名查找源码。[函数目录](PGSQL/函数目录.md)

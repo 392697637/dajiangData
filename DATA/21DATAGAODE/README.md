@@ -1,6 +1,6 @@
 # DATAGAODE · 高德
 
-**整理日期** 2026-12-02
+**整理日期** 2026-12-29
 
 ## 1. 项目简介
 
@@ -18,7 +18,7 @@
 
 ```powershell
 # 进入高德项目目录
-cd DATA/DATAGAODE
+cd DATA/21DATAGAODE
 
 # 在项目目录下创建独立的 Python 虚拟环境
 python -m venv .venv
@@ -35,7 +35,7 @@ python -m pip install -e .
 源码包位于 `src/datagaode/`，安装后的 `datagaode` 命令由 `pyproject.toml` 指向 `datagaode.main:main`。
 
 ```text
-DATAGAODE/                          # 高德 POI 采集项目根目录
+21DATAGAODE/                          # 高德 POI 采集项目根目录
 ├── .gitignore                      # 忽略本机配置、虚拟环境、日志和构建产物
 ├── pyproject.toml                  # 定义项目元数据、打包规则和启动入口
 ├── requirements.txt                # 列出可通过 pip 安装的运行依赖

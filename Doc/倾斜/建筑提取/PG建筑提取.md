@@ -1,5 +1,7 @@
 # PG 建筑提取：倾斜 DSM 反推建筑高度
 
+**整理日期** 2026-12-29
+
 本文件负责从项目建筑矢量和当前生效 DSM 反推建筑真实高度，落成成果表 `public.gis_tilt_building`，供前端渲染和建筑高度清单使用。SQL 全部在现有 `public` schema 和 `gis_buildings_<project_id>` 项目表上执行。
 
 **核心原则**：不新建建筑主表，建筑面沿用 `gis_buildings_<project_id>`；高度只用当前 active DSM 减地面高程得到，不改 `gis_mark_buildings`，也不参与 `block_mask` 避障打标。
@@ -22,16 +24,16 @@
 
 | 对象 | 类型 | 位置 |
 | --- | --- | --- |
-| `gis_tilt_building` | 成果表 | [倾斜建表.sql#L47](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/函数/倾斜建表.sql#L47) |
-| `gis_building_height_report` | 函数：建筑高度报表 | [倾斜函数.sql#L428](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/函数/倾斜函数.sql#L428) |
-| `gis_tilt_building_refresh` | 函数：建筑面 + 高度写成果表 | [倾斜函数.sql#L503](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/函数/倾斜函数.sql#L503) |
-| `gis_ground_z` | 函数：统一地面高程入口 | [倾斜函数.sql#L375](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/函数/倾斜函数.sql#L375) |
-| 文字说明 | 现状与调用示例 | [PG操作.md#L870-L914](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/PG操作.md#L870-L914) |
+| `gis_tilt_building` | 成果表 | [倾斜建表.sql#L52](../函数/倾斜建表.sql#L52) |
+| `gis_building_height_report` | 函数：建筑高度报表 | [倾斜函数.sql#L485](../函数/倾斜函数.sql#L485) |
+| `gis_tilt_building_refresh` | 函数：建筑面 + 高度写成果表 | [倾斜函数.sql#L562](../函数/倾斜函数.sql#L562) |
+| `gis_ground_z` | 函数：统一地面高程入口 | [倾斜函数.sql#L432](../函数/倾斜函数.sql#L432) |
+| 文字说明 | 现状与调用示例 | [PG操作.md](../PG操作.md) |
 
 ## 2. 文件分工
 
-- 建表 DDL 写入 [PG建筑提取.sql](./PG建筑提取.sql)，本文件只写说明和调用方式。
-- 高度反推、成果刷新类函数也写入 [PG建筑提取.sql](./PG建筑提取.sql)，按依赖顺序排列，函数定义前先用 `gis_drop_function` 清理。
+- 成果表 DDL 见 [倾斜建表.sql](../函数/倾斜建表.sql#L52)。
+- 高度反推和成果刷新函数见 [倾斜函数.sql](../函数/倾斜函数.sql#L432)。导入和切换项目 DSM/DTM 后再调用成果刷新。
 - 与 DSM/DTM 入库切换相关的操作仍留在 [PG操作.md](../PG操作.md)，本文件不重复。
 
 ## 3. 编写约定

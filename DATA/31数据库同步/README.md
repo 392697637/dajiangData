@@ -1,6 +1,6 @@
 # 数据库同步说明
 
-**整理日期** 2026-12-02
+**整理日期** 2026-12-29
 
 ## 1. 项目简介
 
@@ -27,7 +27,7 @@ PSQL_BIN = r"C:\Program Files\PostgreSQL\17\bin\psql.exe"
 
 ```powershell
 # 进入数据库同步项目目录
-cd DATA/数据库同步
+cd DATA/31数据库同步
 
 # 在项目目录下创建独立的 Python 虚拟环境
 python -m venv .venv
@@ -44,7 +44,7 @@ python -m pip install -e .
 源码包位于 `src/dbsync/`，安装后的 `dbsync` 命令由 `pyproject.toml` 指向 `dbsync.main:main`。
 
 ```text
-数据库同步/                              # PostgreSQL 数据库同步项目根目录
+31数据库同步/                              # PostgreSQL 数据库同步项目根目录
 ├── .gitignore                      # 忽略本机配置、虚拟环境、日志和构建产物
 ├── pyproject.toml                  # 定义项目元数据、打包规则和启动入口
 ├── requirements.txt                # 列出可通过 pip 安装的运行依赖
@@ -81,19 +81,19 @@ python -m pip install -e .
 核心配置文件是：
 
 ```text
-DATA/数据库同步/src/dbsync/config.py
+DATA/31数据库同步/src/dbsync/config.py
 ```
 
 核心同步逻辑文件是：
 
 ```text
-DATA/数据库同步/src/dbsync/core/dbsync.py
+DATA/31数据库同步/src/dbsync/core/dbsync.py
 ```
 
 执行顺序如下：
 
 ```text
-读取 DATA/数据库同步/src/dbsync/config.py 配置
+读取 DATA/31数据库同步/src/dbsync/config.py 配置
     ↓
 连接已配置的源库
     ↓
@@ -103,12 +103,12 @@ DATA/数据库同步/src/dbsync/core/dbsync.py
     ↓
 按顺序同步：表 -> 函数 -> 视图
     ↓
-写入 DATA/数据库同步/logs/dbsync_YYYYMMDD.log 传输日志
+写入 DATA/31数据库同步/logs/dbsync_YYYYMMDD.log 传输日志
 ```
 
 #### 1. 配置解析原理
 
-`DATA/数据库同步/src/dbsync/config.py` 中有三类同步配置：
+`DATA/31数据库同步/src/dbsync/config.py` 中有三类同步配置：
 
 ```python
 SYNC_TABLES = []
@@ -323,10 +323,10 @@ Database sync list command finished without transfer
 
 #### 7. 传输日志原理
 
-每次执行 `DATA/数据库同步/src/dbsync/main.py` 都会创建或追加当天日志：
+每次执行 `DATA/31数据库同步/src/dbsync/main.py` 都会创建或追加当天日志：
 
 ```text
-DATA/数据库同步/logs/dbsync_YYYYMMDD.log
+DATA/31数据库同步/logs/dbsync_YYYYMMDD.log
 ```
 
 日志记录内容包括：
@@ -516,10 +516,10 @@ CREATE VIEW ...
 
 ### 传输日志
 
-每次执行 `DATA/数据库同步/src/dbsync/main.py` 都会写入传输日志：
+每次执行 `DATA/31数据库同步/src/dbsync/main.py` 都会写入传输日志：
 
 ```text
-DATA/数据库同步/logs/dbsync_YYYYMMDD.log
+DATA/31数据库同步/logs/dbsync_YYYYMMDD.log
 ```
 
 日志会记录：

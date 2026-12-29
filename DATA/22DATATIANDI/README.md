@@ -1,6 +1,6 @@
 # DATATIANDI · 天地图
 
-**整理日期** 2026-12-02
+**整理日期** 2026-12-29
 
 ## 1. 项目简介
 
@@ -18,7 +18,7 @@
 
 ```powershell
 # 进入天地图项目目录
-cd DATA/DATATIANDI
+cd DATA/22DATATIANDI
 
 # 在项目目录下创建独立的 Python 虚拟环境
 python -m venv .venv
@@ -35,7 +35,7 @@ python -m pip install -e .
 源码包位于 `src/datatiandi/`，安装后的 `datatiandi` 命令由 `pyproject.toml` 指向 `datatiandi.main:main`。
 
 ```text
-DATATIANDI/                         # 天地图 POI 采集项目根目录
+22DATATIANDI/                         # 天地图 POI 采集项目根目录
 ├── .gitignore                      # 忽略本机配置、虚拟环境、日志和构建产物
 ├── pyproject.toml                  # 定义项目元数据、打包规则和启动入口
 ├── requirements.txt                # 列出可通过 pip 安装的运行依赖

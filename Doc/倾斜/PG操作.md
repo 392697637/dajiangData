@@ -1,5 +1,7 @@
 # PG 操作文件：倾斜摄影障碍网格和路径数据
 
+**整理日期** 2026-12-29
+
 本文件负责把 WebODM 产出的 DSM、DTM 和模型元数据写入现有 PostgreSQL/PostGIS 库，生成三维障碍网格并刷新路径规划数据。文中的 SQL 面向现有 `public` schema 和 `gis_grid_nodes_<project_id>` 项目网格表。
 
 **核心原则**：不另起 `uav` schema，不新建整套成果归档表，只在现有体系里新增项目和期次两个维度。所有生产操作先写 staging，验收通过后再切换 active。
@@ -310,7 +312,7 @@ public.gis_dtm_<project_id>_staging
 
 **项目区外廓**（footprint）用一张配置表登记：
 
-建表 SQL 见 [倾斜建表.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜建表.sql#L16-L44)：`gis_tilt_product` 每项目一行，记录 `project_id`、`block_code`、`footprint`、`active_period`、`active_table`、`dtm_active_table`、`webodm_task_id`，staging 表名按规则推导（见上）。整个文件执行一次即可（重复执行不报错）。表里的 `active_table`、`footprint` 等字段由 3.2.2 的 `gis_tilt_swap` 自动登记，不需要手工维护。
+建表 SQL 见 [倾斜建表.sql](函数/倾斜建表.sql#L16)：`gis_tilt_product` 每项目一行，记录 `project_id`、`block_code`、`footprint`、`active_period`、`active_table`、`dtm_active_table`、`webodm_task_id`，staging 表名按规则推导（见上）。整个文件执行一次即可（重复执行不报错）。表里的 `active_table`、`footprint` 等字段由 3.2.2 的 `gis_tilt_swap` 自动登记，不需要手工维护。
 
 # 3. DSM / DTM 导入与切换
 
@@ -431,7 +433,7 @@ FROM public.gis_dsm_2c95908e958f3b75019593551f520126_staging;
 
 首次使用先建函数（只建一次，之后每次切项目直接调用）：
 
-函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L35-L188)：`gis_dem_fix_srid(p_project_id)` 单参数，坐标已是 4326 时直接返回，米制坐标用全省底图 `gis_dem_henan` 的覆盖范围反推 UTM zone 后重投影。
+函数定义见 [倾斜函数.sql](函数/倾斜函数.sql#L35)：`gis_dem_fix_srid(p_project_id)` 单参数，坐标已是 4326 时直接返回，米制坐标用全省底图 `gis_dem_henan` 的覆盖范围反推 UTM zone 后重投影。
 
 每次使用直接调用（只需传项目 ID，zone 自动探测）：
 
@@ -498,7 +500,7 @@ staging 表验证通过后，在本节完成切换和打标：第 8 步把 stagi
 
 ### 3.2.1 函数定义（建一次，永久复用）
 
-函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L205-L366)：`gis_tilt_swap(p_project_id, p_active_period, p_webodm_task_id)`，校验 staging 后切换成 active，并自动登记 `gis_tilt_product`。
+函数定义见 [倾斜函数.sql](函数/倾斜函数.sql#L205)：`gis_tilt_swap(p_project_id, p_active_period, p_webodm_task_id)`，校验 staging 后切换成 active，并自动登记 `gis_tilt_product`。
 
 ### 3.2.2 第 8 步：切换成 active（psql）
 
@@ -542,7 +544,7 @@ ANALYZE public.gis_dsm_2c95908e958f3b75019593551f520126_active;
 SELECT * FROM public.gis_mark_dsm_obstacle('2c95908e958f3b75019593551f520126', 15);
 ~~~
 
-函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L675-L810)：`gis_mark_dsm_obstacle(p_project_id, p_clearance)`，按 `alt <= dsm_z + clearance` 把体素写入 `block_mask & 8` 并同步 `is_flyable`。判定为什么可以直接比较海拔、不需要换算离地高度，见 10.1；位定义见 1.2.1。
+函数定义见 [倾斜函数.sql](函数/倾斜函数.sql#L726)：`gis_mark_dsm_obstacle(p_project_id, p_clearance)`，按 `alt <= dsm_z + clearance` 把体素写入 `block_mask & 8` 并同步 `is_flyable`。判定为什么可以直接比较海拔、不需要换算离地高度，见 10.1；位定义见 1.2.1。
 
 **前提：网格表已存在。** `gis_grid_nodes_<project_id>` 由现有函数 `gis_generate_3d_grid` 生成，函数定义在 `PGSQL/函数/2电子围栏/3.1粗三维网格生成.sql`（本库尚未部署时先整体执行该文件创建函数）。函数建好后按项目 footprint 生成网格（海拔 95~155 米、间距 20 米），再跑上面的打标：
 
@@ -711,7 +713,7 @@ SELECT ST_Z(public.gis_dem_elevation_base(
 
 调用方永远只调这一个函数，不用关心"这个点在不在项目区内"：
 
-函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L381-L420)：`gis_ground_z(p_geom)`，项目区内走精细 DTM，区外或 NoData 兜底全省 `gis_dem_henan`。
+函数定义见 [倾斜函数.sql](函数/倾斜函数.sql#L432)：`gis_ground_z(p_geom)`，项目区内走精细 DTM，区外或 NoData 兜底全省 `gis_dem_henan`。
 
 ## 4.2 面：多边形内的最大地物高度
 
@@ -738,7 +740,7 @@ SELECT
 
 ## 5.1 统一更新函数 `gis_dem_patch_update()`
 
-函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L826-L991)：`gis_dem_patch_update(p_project_id, p_buffer_m, p_do_backup)`，把项目 DTM 重采样后覆盖到全省 `gis_dem_henan` 对应范围，事务内校验失败自动回滚。
+函数定义见 [倾斜函数.sql](函数/倾斜函数.sql#L877)：`gis_dem_patch_update(p_project_id, p_buffer_m, p_do_backup)`，把项目 DTM 重采样后覆盖到全省 `gis_dem_henan` 对应范围，事务内校验失败自动回滚。
 
 ## 5.2 调用方式
 
@@ -780,7 +782,7 @@ DROP TABLE public.gis_dem_henan_bak_2c95908e958f3b75019593551f520126_20261211153
 
 ## 6.1 按视域返回网格
 
-后端使用 `gis_get_project_grid` 按项目、视域和高度分页返回，不能一次把整张表拉到浏览器：
+后端使用 `gis_get_project_grid` 按项目、视域和整数高度区间分页返回。部署后先确认数据库已经加载该查询函数。[查询函数定义](../../PGSQL/函数/2电子围栏/3.1粗三维网格生成.sql#L369)
 
 ~~~sql
 SELECT *
@@ -831,7 +833,7 @@ DSM 障碍位 `block_mask & 8` 已经在 3.2.3 写完（位定义见 1.2.1）。
 
 ## 7.1 规划航线
 
-障碍位写完后，直接调用现有 A* 函数即可，不需要为倾斜新增规划入口。
+障碍位写完后，可调用下方已有 A* 入口。仓库另有倾斜项目单段规划 V2，要求高度模式 0、强制网格搜索和有效项目 ID。V2 默认只返回结果，指定 p_save_result = true 时写入 gis_flight_paths。[线路规划.sql](函数/线路规划.sql#L216)
 
 **单段规划（主力，常用这个）**
 
@@ -905,7 +907,7 @@ LIMIT 1;
 
 **建表（只建一次，永久复用）**：
 
-表定义见 [倾斜建表.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜建表.sql#L52-L79)：`gis_tilt_building` 存项目建筑面及其高度，字段为 `project_id`、`active_period`、`building_id`、`height_nominal`（矢量标称）、`ground_z`（地面海拔）、`roof_z`（DSM 屋顶海拔）、`height_real`（`roof_z - ground_z`）、`geom`（建筑面 EPSG:4326），唯一键 `(project_id, building_id)`，含 GiST 空间索引。整个文件执行一次即可（重复执行不报错）。
+表定义见 [倾斜建表.sql](函数/倾斜建表.sql#L52)：`gis_tilt_building` 存项目建筑面及其高度，字段为 `project_id`、`active_period`、`building_id`、`height_nominal`（矢量标称）、`ground_z`（地面海拔）、`roof_z`（DSM 屋顶海拔）、`height_real`（`roof_z - ground_z`）、`geom`（建筑面 EPSG:4326），唯一键 `(project_id, building_id)`，含 GiST 空间索引。整个文件执行一次即可（重复执行不报错）。
 
 **每次刷新（重飞切换 active 后重跑，按项目整体重写，不残留已拆除建筑）**：
 
@@ -914,7 +916,7 @@ SELECT * FROM public.gis_tilt_building_refresh('2c95908e958f3b75019593551f520126
 -- 返回 code=200，count 为写入的建筑数量
 ```
 
-函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L511-L659)：`gis_tilt_building_refresh(p_project_id)`，先按 `project_id` 删除旧记录再整体插入；`roof_z` 取建筑面范围内 `ST_Clip + ST_SummaryStats` 的 max（无覆盖时回退中心点 DSM 采样），`ground_z` 走 `gis_ground_z`（区内 DTM、区外兜底全省 DEM）。
+函数定义见 [倾斜函数.sql](函数/倾斜函数.sql#L562)：`gis_tilt_building_refresh(p_project_id)`，先按 `project_id` 删除旧记录再整体插入；`roof_z` 取建筑面范围内 `ST_Clip + ST_SummaryStats` 的 max（无覆盖时回退中心点 DSM 采样），`ground_z` 走 `gis_ground_z`（区内 DTM、区外兜底全省 DEM）。
 
 **取用示例（前端取建筑面 + 高度）**：
 
@@ -933,7 +935,7 @@ ORDER BY height_real DESC NULLS LAST;
 SELECT * FROM public.gis_building_height_report('2c95908e958f3b75019593551f520126');
 ```
 
-函数定义见 [倾斜函数.sql](file:///e:/工作/项目/前端/dajiangData/Doc/倾斜/倾斜函数.sql#L434-L494)：`gis_building_height_report(p_project_id)`，一次输出全部建筑的标称高度、DSM 反推高度和差值。
+函数定义见 [倾斜函数.sql](函数/倾斜函数.sql#L485)：`gis_building_height_report(p_project_id)`，一次输出全部建筑的标称高度、DSM 反推高度和差值。
 
 典型用法：
 

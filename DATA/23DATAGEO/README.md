@@ -1,6 +1,6 @@
 # DATAGEO · 公开地理数据采集
 
-**整理日期** 2026-12-03
+**整理日期** 2026-12-29
 
 ## 1. 项目简介
 
@@ -66,7 +66,7 @@ datageo run --config .\sources.poi86.example.json
 
 ```powershell
 # 从仓库根目录进入项目
-cd DATA/DATAGEO
+cd DATA/23DATAGEO
 
 # 创建并激活本项目的虚拟环境
 python -m venv .venv
@@ -81,7 +81,7 @@ python -m pip install -e .
 ## 4. 目录说明与项目架构
 
 ```text
-DATAGEO/
+23DATAGEO/
 ├── .env                          # 本机环境配置，由使用者填写数据库连接
 ├── .gitignore                     # 忽略本机配置、下载缓存、输出和虚拟环境
 ├── README.md                      # 项目说明

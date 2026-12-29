@@ -1,6 +1,6 @@
 # DATASHP · GeoJSON 转 Shapefile
 
-**整理日期** 2026-12-11
+**整理日期** 2026-12-29
 
 ## 1. 项目简介
 
@@ -48,6 +48,8 @@ python -m pip install -e .
 | `DATASHP_MAX_TEXT_BYTES` | `254` | 单条文本字段的字节上限，1 至 254 |
 
 命令行参数 `--output` / `--encoding` / `--crs` 会覆盖同名配置。
+
+可用仓库自带的 GeoJSON 验证本机安装。[转换样例](data/sample.geojson) · [配置模板](.env.example)
 
 ## 5. 使用
 

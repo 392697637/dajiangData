@@ -1,8 +1,12 @@
 # 41DAYAFILES
 
+**整理日期** 2026-12-29
+
 这个小工具通过 MinIO/S3 的 `ListObjectsV2` 接口递归获取一个对象前缀下的文件，并根据对象 key 生成文件夹条目。
 
 S3/MinIO 没有真正的文件夹。`a/b/c.jpg` 只是一条对象 key，`a/` 和 `a/b/` 是从 key 推导出的虚拟文件夹。只有以 `/` 结尾的目录标记对象才是存储服务中实际存在的空文件夹。
+
+安装需要 Python 3.10 或更高版本。包定义中的 dayafiles 命令对应 dayafiles.cli:main。[pyproject.toml](pyproject.toml)
 
 ## 安装
 

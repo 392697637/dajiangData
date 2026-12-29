@@ -1,5 +1,7 @@
 # baseFunction 公共函数说明
 
+**整理日期** 2026-12-29
+
 本目录存放 GIS SQL 脚本的公共基础函数。这里的函数会被多个业务脚本复用，通常需要在业务函数脚本之前执行。
 
 ## 执行顺序
@@ -19,6 +21,8 @@
    - 创建并执行 `public.gis_refresh_all_tables()`。
    - 用于对所有用户表执行 `ANALYZE`，刷新 PostgreSQL 统计信息。
    - 依赖 `gis_drop_function.sql`。
+
+业务脚本需要写日志时，先确认日志表和对应业务函数已按部署方式加载。[日志表](../1baseTable/gis_error_log.sql) · [数据库部署](../../../部署/README.md)
 
 ## 使用约定
 
