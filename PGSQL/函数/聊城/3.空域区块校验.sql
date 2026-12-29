@@ -254,7 +254,7 @@ BEGIN
         p_project_id, p_route_geojson);
 
     -- 记录函数调用日志：入参和函数名称写入gis_error_log
-    PERFORM public.gis_write_error_log(600, 'gis_flight_route_airspace', v_log_sql);
+    -- PERFORM public.gis_write_error_log(600, 'gis_flight_route_airspace', v_log_sql);
 
     -- 一、校验项目和航线文本；参数不完整时直接返回400，不执行后续空间查询。
     IF p_project_id IS NULL OR btrim(p_project_id) = '' THEN
@@ -449,7 +449,7 @@ BEGIN
         p_project_id, p_point_geojson);
 
     -- 记录函数调用日志：入参和函数名称写入gis_error_log
-    PERFORM public.gis_write_error_log(600, 'gis_flight_point_airspace', v_log_sql);
+    -- PERFORM public.gis_write_error_log(600, 'gis_flight_point_airspace', v_log_sql);
 
     -- 一、项目和点位文本均为必填；此处只校验输入，尚未查询空域区块。
     IF p_project_id IS NULL OR btrim(p_project_id) = '' THEN
@@ -700,7 +700,7 @@ BEGIN
         p_project_id, p_task_id, p_route_geojson, p_route_height, p_use_date, p_task_time_plan);
 
     -- 记录函数调用日志：入参和函数名称写入gis_error_log
-    PERFORM public.gis_write_error_log(600, 'gis_flight_task_airspace', v_log_sql);
+    -- PERFORM public.gis_write_error_log(600, 'gis_flight_task_airspace', v_log_sql);
 
     -- 一、基础参数校验。
     IF p_project_id IS NULL OR btrim(p_project_id) = '' THEN
@@ -1295,7 +1295,7 @@ BEGIN
         p_project_id, p_route_geojson, COALESCE(p_route_height::text, 'NULL'), p_only_enabled);
 
     -- 记录函数调用日志：入参和函数名称写入gis_error_log
-    PERFORM public.gis_write_error_log(600, 'gis_flight_airspace_check', v_log_sql);
+    -- PERFORM public.gis_write_error_log(600, 'gis_flight_airspace_check', v_log_sql);
 
     -- 一、检查项目、航线文本、备用高度和启用状态开关，参数错误统一返回400分类。
     IF p_project_id IS NULL OR btrim(p_project_id) = '' THEN
@@ -1975,7 +1975,7 @@ BEGIN
         p_task_id, p_telemetry::text, p_rules::text, p_deviation_threshold::text);
 
     -- 记录函数调用日志：入参和函数名称写入gis_error_log
-    PERFORM public.gis_write_error_log(600, 'gis_uav_flight_deviation_check', v_log_sql);
+    -- PERFORM public.gis_write_error_log(600, 'gis_uav_flight_deviation_check', v_log_sql);
     -- 任务ID须非空，遥测须为JSON对象；参数错误统一交由下方异常分支返回400。
     IF COALESCE(v_task_id, '') = ''
        OR jsonb_typeof(p_telemetry) IS DISTINCT FROM 'object' THEN

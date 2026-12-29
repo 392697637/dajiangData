@@ -2854,7 +2854,7 @@ INSERT INTO "public"."wrj_jfq_dj" VALUES (2313, 30295596, 'Northern Cagayan Inte
 -- ----------------------------
 -- Auto increment value for wrj_jfq_dj
 -- ----------------------------
-SELECT setval('"public"."wrj_jfq_dj_gid_seq"', 1, false);
+SELECT setval('public.wrj_jfq_dj_gid_seq', MAX(gid)) FROM public.wrj_jfq_dj;
 
 -- ----------------------------
 -- Indexes structure for table wrj_jfq_dj
@@ -3024,14 +3024,14 @@ ALTER TABLE "public"."bo_ground_ele" ADD CONSTRAINT "bo_ground_ele_pkey" PRIMARY
 
 -- ===== BEGIN FILE: 05-gis_error_log.sql =====
  
-CREATE SEQUENCE IF NOT EXISTS "public"."gis_error_log_id_seq";
 -- ----------------------------
 -- Table structure for gis_error_log
 -- ----------------------------
 DROP TABLE IF EXISTS "public"."gis_error_log";
+CREATE SEQUENCE IF NOT EXISTS "public"."gis_error_log_id_seq";
 
 CREATE TABLE "public"."gis_error_log" (
-  "id" int8 NOT NULL DEFAULT nextval('gis_error_log_id_seq'::regclass),
+  "id" int8 NOT NULL DEFAULT nextval('public.gis_error_log_id_seq'::regclass),
   "code" int4,
   "msg" text COLLATE "pg_catalog"."default",
   "sqlstring" text COLLATE "pg_catalog"."default",
@@ -3063,17 +3063,19 @@ COMMENT ON INDEX "public"."idx_gis_error_log_create_time" IS 'PG相关GIS错误�
 -- ----------------------------
 ALTER TABLE "public"."gis_error_log" ADD CONSTRAINT "gis_error_log_pkey" PRIMARY KEY ("id");
 
+SELECT setval('public.gis_error_log_id_seq', MAX(id)) FROM public.gis_error_log;
+
 -- ===== END FILE: 05-gis_error_log.sql =====
 
 -- ===== BEGIN FILE: 06-gis_flight_paths.sql =====
 
-CREATE SEQUENCE IF NOT EXISTS "public"."gis_flight_paths_id_seq";
 -- ----------------------------
 -- Table structure for gis_flight_paths
 -- ----------------------------
 DROP TABLE IF EXISTS "public"."gis_flight_paths";
+CREATE SEQUENCE IF NOT EXISTS "public"."gis_flight_paths_id_seq";
 CREATE TABLE "public"."gis_flight_paths" (
-  "id" int4 NOT NULL DEFAULT nextval('gis_flight_paths_id_seq'::regclass),
+  "id" int4 NOT NULL DEFAULT nextval('public.gis_flight_paths_id_seq'::regclass),
   "project_id" char(32) COLLATE "pg_catalog"."default" DEFAULT NULL::bpchar,
   "create_user" varchar(32) COLLATE "pg_catalog"."default" DEFAULT NULL::character varying,
   "create_time" timestamp(6) NOT NULL DEFAULT now(),
@@ -3147,13 +3149,13 @@ ALTER TABLE "public"."gis_flight_paths" ADD CONSTRAINT "gis_flight_paths_pkey" P
 
 -- ===== BEGIN FILE: 07-jc_sheng.sql =====
 
-CREATE SEQUENCE IF NOT EXISTS "public"."jc_sheng_gid_seq";
 -- ----------------------------
 -- Table structure for jc_sheng
 -- ----------------------------
 DROP TABLE IF EXISTS "public"."jc_sheng";
+CREATE SEQUENCE IF NOT EXISTS "public"."jc_sheng_gid_seq";
 CREATE TABLE "public"."jc_sheng" (
-  "gid" int4 NOT NULL DEFAULT nextval('jc_sheng_gid_seq'::regclass),
+  "gid" int4 NOT NULL DEFAULT nextval('public.jc_sheng_gid_seq'::regclass),
   "shengname" varchar(24) COLLATE "pg_catalog"."default",
   "shengid" varchar(10) COLLATE "pg_catalog"."default",
   "shengcode" varchar(10) COLLATE "pg_catalog"."default",
@@ -3219,17 +3221,19 @@ CREATE INDEX "jc_sheng_gis_dem_table_idx" ON "public"."jc_sheng" USING btree (
 -- ----------------------------
 ALTER TABLE "public"."jc_sheng" ADD CONSTRAINT "jc_sheng_pkey" PRIMARY KEY ("gid");
 
+SELECT setval('public.jc_sheng_gid_seq', MAX(gid)) FROM public.jc_sheng;
+
 -- ===== END FILE: 07-jc_sheng.sql =====
 
 -- ===== BEGIN FILE: 08-jc_shi.sql =====
 
-CREATE SEQUENCE IF NOT EXISTS "public"."jc_shi_gid_seq";
 -- ----------------------------
 -- Table structure for jc_shi
 -- ----------------------------
 DROP TABLE IF EXISTS "public"."jc_shi";
+CREATE SEQUENCE IF NOT EXISTS "public"."jc_shi_gid_seq";
 CREATE TABLE "public"."jc_shi" (
-  "gid" int4 NOT NULL DEFAULT nextval('jc_shi_gid_seq'::regclass),
+  "gid" int4 NOT NULL DEFAULT nextval('public.jc_shi_gid_seq'::regclass),
   "shiid" varchar(10) COLLATE "pg_catalog"."default",
   "shicode" varchar(10) COLLATE "pg_catalog"."default",
   "shiname" varchar(30) COLLATE "pg_catalog"."default",
@@ -3633,17 +3637,19 @@ CREATE INDEX "jc_shi_geom_idx" ON "public"."jc_shi" USING gist (
 -- ----------------------------
 ALTER TABLE "public"."jc_shi" ADD CONSTRAINT "jc_shi_pkey" PRIMARY KEY ("gid");
 
+SELECT setval('public.jc_shi_gid_seq', MAX(gid)) FROM public.jc_shi;
+
 -- ===== END FILE: 08-jc_shi.sql =====
 
 -- ===== BEGIN FILE: 09-jc_xian.sql =====
  
-CREATE SEQUENCE IF NOT EXISTS "public"."jc_xian_gid_seq";
 -- ----------------------------
 -- Table structure for jc_xian
 -- ----------------------------
 DROP TABLE IF EXISTS "public"."jc_xian";
+CREATE SEQUENCE IF NOT EXISTS "public"."jc_xian_gid_seq";
 CREATE TABLE "public"."jc_xian" (
-  "gid" int4 NOT NULL DEFAULT nextval('jc_xian_gid_seq'::regclass),
+  "gid" int4 NOT NULL DEFAULT nextval('public.jc_xian_gid_seq'::regclass),
   "xianid" varchar(10) COLLATE "pg_catalog"."default",
   "xiancode" varchar(10) COLLATE "pg_catalog"."default",
   "xianname" varchar(24) COLLATE "pg_catalog"."default",
@@ -6564,6 +6570,8 @@ CREATE INDEX "jc_xian_geom_idx" ON "public"."jc_xian" USING gist (
 -- Primary Key structure for table jc_xian
 -- ----------------------------
 ALTER TABLE "public"."jc_xian" ADD CONSTRAINT "jc_xian_pkey" PRIMARY KEY ("gid");
+
+SELECT setval('public.jc_xian_gid_seq', MAX(gid)) FROM public.jc_xian;
 
 -- ===== END FILE: 09-jc_xian.sql =====
 
