@@ -44,6 +44,8 @@ raster2pgsql -s 4326 -I -C -M -t 256x256 -b 1:32BF "D:\MAPDATA\DEM\4326\NINGXIA-
 raster2pgsql -s 4326 -I -C -M -t 256x256 -b 1:32BF "D:\MAPDATA\DEM\4326\SICHUAN-4326.tif" public.gis_dem_sichuan > D:\MAPDATA\DEM\4326\gis_dem_sichuan.sql
 raster2pgsql -s 4326 -I -C -M -t 256x256 -b 1:32BF "D:\MAPDATA\DEM\4326\ZHEJIANG-4326.tif" public.gis_dem_zhejiang > D:\MAPDATA\DEM\4326\gis_dem_zhejiang.sql
 raster2pgsql -s 4326 -I -C -M -t 256x256 -b 1:32BF "D:\MAPDATA\DEM\4326\HENAN-4326.tif" public.gis_dem_henan > D:\MAPDATA\DEM\4326\gis_dem_henan.sql
+
+raster2pgsql -s 4326 -I -C -M -t 256x256 -b 1:32BF "D:\MAPDATA\DEM\4326\SHANXI-4326.tif" public.gis_dem_shanxi > D:\MAPDATA\DEM\4326\gis_dem_shanxi.sql
 -------------------------DEV-------------------------
 set PGPASSWORD=KtdpostSQL@2026!@#
 psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_2026gis -f D:\MAPDATA\DEM\4326\gis_dem_shandong.sql
@@ -53,6 +55,8 @@ psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_2026gis -f D:\MAPDATA\DEM\4326
 psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_2026gis -f D:\MAPDATA\DEM\4326\gis_dem_sichuan.sql
 psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_2026gis -f D:\MAPDATA\DEM\4326\gis_dem_zhejiang.sql
 psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_2026gis -f D:\MAPDATA\DEM\4326\gis_dem_henan.sql
+
+psql -h 192.168.110.6 -p 5432 -U zhuoyi -d ktd_lx_2026gis -f F:\DITU\dem\4326\gis_dem_shanxi.sql
 -------------------------TEST-------------------------
 set PGPASSWORD=KtdpostSQL@2026!@#
 psql -h 192.168.110.15 -p 5432 -U zhuoyi -d ktd_lx_2026gis -f D:\MAPDATA\DEM\4326\gis_dem_shandong.sql
