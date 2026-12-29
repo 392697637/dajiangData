@@ -13243,3 +13243,728 @@ SELECT * FROM gis_mark_electric_fence(
 
 -- ===== END FILE: 11-zhixing.sql =====
 
+--2026/12/29 一键起飞相关函数
+-- =============================================================================
+-- 删除函数
+-- =============================================================================
+SELECT gis_drop_function('gis_write_error_log');
+
+-- =============================================================================
+-- 创建函数gis_write_error_log
+-- =============================================================================
+CREATE OR REPLACE FUNCTION public.gis_write_error_log(
+    p_code integer,
+    p_msg text,
+    p_sqlstring text
+)
+RETURNS void
+LANGUAGE plpgsql
+VOLATILE
+AS $$
+BEGIN
+    -- 参数作为列值直接写入，p_sqlstring中的引号、JSON及SQL文本均作为普通日志内容保存。
+    INSERT INTO public.gis_error_log(code, msg, sqlstring)
+    VALUES (p_code, p_msg, p_sqlstring);
+END;
+$$;
+
+COMMENT ON FUNCTION public.gis_write_error_log(integer, text, text)
+IS 'PG相关GIS错误日志写入函数';
+-- =============================================================================
+-- 删除函数
+-- =============================================================================
+-- 统一删除public下同名旧函数及全部重载，再创建航飞模式位于最后的新签名；五参调用默认相对机库高度、垂直爬升。
+SELECT public.gis_drop_function('public.gis_uav_flight_deviation_line');
+
+-- =============================================================================
+-- 函数介绍：5.gis_uav_flight_deviation_line
+-- 主要作用：统一规划航点的高度基准，再按航飞模式生成从机库起飞到返回机库降落的完整三维航线。
+-- 入参说明：
+--   p_uav_location   机库所在地面位置；geometry；必填；非空PointZ，XY为经纬度，Z为有限的地面海拔高度（米），不含机库距地高度。
+--   p_ground_height  机库相对地面高度；double precision；必填；非负有限值（米），地面机库传0。
+--   p_safe_height    安全起飞高度；double precision；必填；相对机库的非负有限高度（米）。
+--   p_return_height  配置返航高度；double precision；必填；相对机库的非负有限高度（米）；实际返航高度取其与末航点高度的较大值。
+--   p_route          原规划航线；geometry；必填；有效且非空的LineStringZ或MultiLineStringZ，原航点Z为相对机库高度（米）。
+--   p_is_altitude    输出高度基准；boolean；选填，默认false；false=相对机库高度，true=海拔高度，不能为NULL。
+--   p_flight_mode    航飞模式；integer；选填，默认1；1=垂直爬升，2=倾斜爬升，不能为NULL。
+-- 入参校验：
+--   1. 机库和规划航线的SRID须为4326或0；SRID=0按WGS84解释，不执行坐标变换。
+--   2. 所有经度须位于[-180,180]、纬度须位于[-90,90]，机库须包含有限Z，原航点须包含非负有限Z。
+--   3. 机库距地高度、安全起飞高度、返航高度均不能为空、不能小于0，不能为NaN或正负Infinity。
+--   4. 多段航线须按存储顺序在XYZ三维空间首尾衔接，不允许空航段、断开或自动反转航段。
+--   5. 航飞模式仅允许1或2，不能为NULL；输出高度类型不能为NULL。
+--   6. 两种输出类型的原航线Z均须为相对机库高度，不能直接传入海拔或距地高度。
+-- 返回说明：
+--   geometry          完整三维航线，实际为SRID=4326的LineStringZ；起点和终点均为机库点。
+--   相对高度分支：机库点Z=0，规划航点Z=原航点Z，安全点Z=p_safe_height，返航点Z=max(末航点Z,p_return_height)。
+--   海拔高度分支：机库起飞点海拔=ST_Z(p_uav_location)+p_ground_height；机库点Z=机库起飞点海拔。
+--   规划航点Z=原航点Z+机库起飞点海拔，安全点Z=机库起飞点海拔+p_safe_height，返航点Z=max(换算后末航点Z,机库起飞点海拔+p_return_height)。
+-- 航飞模式说明：
+--   1. 垂直爬升：机库 → 机库上方爬升点（首航点与安全点高度的较大值） → 必要时增加首航点上方同高度点 → 换算后的规划航线 → 末航点处返航高度点 → 机库上方返航点 → 机库。
+--   2. 倾斜爬升：机库 → 机库上方安全起飞点 → 换算后的规划航线 → 末航点处返航高度点 → 机库上方返航点 → 机库。
+-- 异常结果说明：
+--   1. 参数或航线连续性无效时抛出参数校验异常，并说明具体错误。
+--   2. 由gis_uav_flight_deviation_check调用时，上述异常转换为code=400、ischeck=false的校验结果。
+-- 注意事项：
+--   1. 相对高度输出非负，海拔输出允许负Z；所有Z统一表示所选高度基准，XY仍为WGS84经纬度，高度单位均为米。
+--   2. 两个分支均不查询DEM，按业务约定忽略不同航点与机库之间的地形高差。
+--   3. 海拔分支采用与相对分支相同的路径逻辑，各点Z统一加机库起飞点海拔（所在地面海拔+机库距地高度）；地面与遥测海拔须采用相同高程基准。
+--   4. 保留原航点和航段的顺序与方向；末航点低于配置返航高度时先垂直爬升，否则直接按末航点高度平飞返航；回到机库上方后垂直降落。
+--   5. 只组合三维航点，不做投影、空间冲突、飞行时间或障碍物校验；后续距离计算由调用方选择米制坐标系。
+--   6. 起飞、规划、返航位置重合时可出现连续相同点；本函数保留构造顺序，不额外删除重复点。
+-- 日志与异常：入口先写一条600调用日志，sqlstring保存格式化后的调用SQL以便复现输入；日志与调用方共用事务，不单独提交。
+--             参数、几何或航线连续性无效时直接抛出异常，由调用方转换为对应的参数错误结果。
+-- 依赖说明：PostGIS；两种高度输出均不依赖DEM查询函数或地形数据。
+-- =============================================================================
+CREATE OR REPLACE FUNCTION public.gis_uav_flight_deviation_line(
+    p_uav_location geometry,
+    p_ground_height double precision,
+    p_safe_height double precision,
+    p_return_height double precision,
+    p_route geometry,
+    p_is_altitude boolean DEFAULT false,
+    p_flight_mode integer DEFAULT 1
+)
+RETURNS geometry
+LANGUAGE plpgsql
+VOLATILE
+AS $$
+DECLARE
+    -- v_route是统一SRID后的原规划线；遍历部件时以v_previous_end校验下一部件的三维衔接。
+    v_route geometry;
+    v_part record;
+    v_previous_end geometry;
+    -- 按原几何路径展开并保存规划航点，随后在数组前后补充安全点或返航爬升点。
+    v_points geometry[];
+    v_point_index integer;
+    v_point_height double precision;
+    -- 相对分支为0，海拔分支为地面海拔+机库距地高度；作为全部航点共用的Z偏移。
+    v_home_height double precision;
+    -- 机库点、机库正上方起飞点、机库正上方返航点，三者XY相同，Z按阶段分别确定。
+    v_home geometry;
+    v_takeoff geometry;
+    v_return geometry;
+    v_last_point geometry;
+    v_takeoff_height double precision;
+    -- 入口日志文本；%L将几何EWKT、数值和布尔按SQL字面量格式化，NULL保留为NULL。
+    v_log_sql text;
+BEGIN
+    -- 入口600日志先于参数校验；几何参数用EWKT文本记录，便于直接复现本次调用。
+    v_log_sql := format(
+        'SELECT public.gis_uav_flight_deviation_line(%L, %L, %L, %L, %L, %L, %L);',
+        ST_AsEWKT(p_uav_location),
+        p_ground_height::text,
+        p_safe_height::text,
+        p_return_height::text,
+        ST_AsEWKT(p_route),
+        p_is_altitude::text,
+        p_flight_mode::text
+    );
+    -- PERFORM public.gis_write_error_log(600, 'gis_uav_flight_deviation_line', v_log_sql);
+
+    -- 一、机库所在地面位置须有有效经纬度和地面海拔Z；即使输出相对高度，也先校验完整的地面三维位置。
+    IF p_uav_location IS NULL OR ST_IsEmpty(p_uav_location)
+       OR GeometryType(p_uav_location) <> 'POINT' THEN
+        RAISE EXCEPTION USING MESSAGE = '机库位置必须为非空的WGS84三维点';
+    END IF;
+    IF ST_SRID(p_uav_location) NOT IN (0, 4326)
+       OR NOT (ST_X(p_uav_location) BETWEEN -180 AND 180)
+       OR NOT (ST_Y(p_uav_location) BETWEEN -90 AND 90)
+       OR ST_Z(p_uav_location) IS NULL
+       OR ST_Z(p_uav_location)::text IN ('NaN', 'Infinity', '-Infinity') THEN
+        RAISE EXCEPTION USING MESSAGE = '机库位置须使用WGS84经纬度并包含有限的地面海拔高度';
+    END IF;
+    -- 这三个输入高度均要求非负有限；海拔换算后的航点Z则可以为负，两者校验范围不同。
+    IF EXISTS (
+        SELECT 1 FROM (VALUES (p_ground_height), (p_safe_height), (p_return_height)) h(value)
+        WHERE h.value IS NULL OR h.value < 0 OR h.value::text IN ('NaN', 'Infinity', '-Infinity')
+    ) THEN
+        RAISE EXCEPTION USING MESSAGE = '机库距地高度、安全起飞高度及返航高度必须为非负有限值（米）';
+    END IF;
+    IF p_flight_mode IS NULL OR p_flight_mode NOT IN (1, 2) THEN
+        RAISE EXCEPTION USING MESSAGE = '航飞模式必须为1（垂直爬升）或2（倾斜爬升）';
+    END IF;
+    IF p_is_altitude IS NULL THEN
+        RAISE EXCEPTION USING MESSAGE = '航线高度类型不能为空：false为相对机库高度，true为海拔高度';
+    END IF;
+    -- 二、原航线须为有效三维线，原Z表示相对机库高度，不能用海拔或距地高度直接传入。
+    IF p_route IS NULL OR ST_IsEmpty(p_route)
+       OR GeometryType(p_route) NOT IN ('LINESTRING', 'MULTILINESTRING')
+       OR NOT ST_IsValid(p_route) THEN
+        RAISE EXCEPTION USING MESSAGE = '规划航线必须为有效且非空的三维LineString或MultiLineString';
+    END IF;
+    IF ST_SRID(p_route) NOT IN (0, 4326) OR EXISTS (
+        SELECT 1 FROM ST_DumpPoints(p_route) d
+        WHERE NOT (ST_X(d.geom) BETWEEN -180 AND 180)
+           OR NOT (ST_Y(d.geom) BETWEEN -90 AND 90)
+           OR ST_Z(d.geom) IS NULL OR ST_Z(d.geom) < 0
+           OR ST_Z(d.geom)::text IN ('NaN', 'Infinity', '-Infinity')
+    ) THEN
+        RAISE EXCEPTION USING MESSAGE = '规划航点须使用WGS84经纬度并包含非负有限的相对机库高度';
+    END IF;
+    -- 前面已限制SRID为0或4326；此处统一标记并保留XYZ，不执行经纬度坐标变换。
+    v_route := ST_SetSRID(ST_Force3DZ(p_route), 4326);
+    -- 多段航线不能凭空补线，且不能用ST_LineMerge改变原有航段的方向和顺序。
+    -- d.path确定部件原始顺序，衔接要求XYZ完全相等，不使用距离容差或端点吸附。
+    FOR v_part IN SELECT d.geom FROM ST_Dump(v_route) d ORDER BY d.path LOOP
+        IF ST_IsEmpty(v_part.geom) THEN
+            RAISE EXCEPTION USING MESSAGE = '多段规划航线不能包含空航段';
+        END IF;
+        IF v_previous_end IS NOT NULL AND (
+            ST_X(v_previous_end) <> ST_X(ST_StartPoint(v_part.geom))
+            OR ST_Y(v_previous_end) <> ST_Y(ST_StartPoint(v_part.geom))
+            OR ST_Z(v_previous_end) <> ST_Z(ST_StartPoint(v_part.geom))
+        ) THEN
+            RAISE EXCEPTION USING MESSAGE = '多段规划航线必须按飞行顺序在三维空间首尾衔接';
+        END IF;
+        v_previous_end := ST_EndPoint(v_part.geom);
+    END LOOP;
+    -- 三、两种输出均按相对机库逻辑换算；海拔输出以地面海拔加机库距地高度作为起飞点海拔。
+    -- 即使相对分支不使用地面海拔和距地高度换算，这些输入仍已通过前面的统一参数校验。
+    v_home_height := CASE WHEN p_is_altitude THEN ST_Z(p_uav_location) + p_ground_height ELSE 0 END;
+    -- 按原几何路径顺序保存航点，避免排序、合线或去重改变飞行路线。
+    SELECT array_agg(d.geom ORDER BY d.path) INTO v_points FROM ST_DumpPoints(v_route) d;
+    FOR v_point_index IN 1..array_length(v_points, 1) LOOP
+        -- 原航点已相对机库；相对输出保留原Z，海拔输出加机库起飞点海拔，不再减机库距地高度。
+        v_point_height := ST_Z(v_points[v_point_index]) + v_home_height;
+        -- 经纬度保持原值，只替换高度；最终所有规划航点采用同一高度基准。
+        v_points[v_point_index] := ST_SetSRID(ST_MakePoint(
+            ST_X(v_points[v_point_index]), ST_Y(v_points[v_point_index]), v_point_height
+        ), 4326);
+    END LOOP;
+    -- 四、建立同基准机库起飞点：相对模式以机库为0，海拔模式为所在地面海拔加机库距地高度。
+    v_home := ST_SetSRID(ST_MakePoint(ST_X(p_uav_location), ST_Y(p_uav_location), v_home_height), 4326);
+    -- 五、先计算安全起飞点高度；模式1爬升至安全点与首航点高度的较大值，模式2直接采用安全点。
+    -- 两种模式均先从v_home垂直飞至v_takeoff；区别在于之后是平飞至首航点上方，还是直线斜飞至首航点。
+    v_takeoff_height := v_home_height + p_safe_height;
+    IF p_flight_mode = 1 THEN
+        IF ST_Z(v_points[1]) < v_takeoff_height THEN
+            -- 安全点更高时，增加首航点正上方的同高度点，先平飞到该点，再垂直下降至原首航点。
+            v_points := ARRAY[ST_SetSRID(ST_MakePoint(
+                ST_X(v_points[1]), ST_Y(v_points[1]), v_takeoff_height
+            ), 4326)] || v_points;
+        ELSE
+            -- 首航点不低于安全点时，保持升至首航点高度后直接平飞的路径。
+            v_takeoff_height := ST_Z(v_points[1]);
+        END IF;
+    END IF;
+    -- 模式2跳过上述模式1的首航点高度调整，起飞点保留配置的安全起飞高度。
+    v_takeoff := ST_SetSRID(ST_MakePoint(ST_X(p_uav_location), ST_Y(p_uav_location), v_takeoff_height), 4326);
+    -- 两种航飞模式均在同一高度基准下取末航点与配置返航高度的较大值，作为实际返航高度。
+    v_last_point := v_points[array_length(v_points, 1)];
+    -- v_return在机库上方；greatest保证返航不会先从末航点下降到较低的配置高度。
+    v_return := ST_SetSRID(ST_MakePoint(
+        ST_X(p_uav_location), ST_Y(p_uav_location),
+        greatest(ST_Z(v_last_point), v_home_height + p_return_height)
+    ), 4326);
+    IF ST_Z(v_last_point) < ST_Z(v_return) THEN
+        -- 末航点较低时在原经纬度处垂直爬升；较高或等高时直接平飞，不增加同位置点。
+        v_points := v_points || ARRAY[ST_SetSRID(ST_MakePoint(
+            ST_X(v_last_point), ST_Y(v_last_point), ST_Z(v_return)
+        ), 4326)];
+    END IF;
+    -- 六、连接起飞、全部规划航点、必要的末航点爬升点、机库上方返航点和降落点。
+    -- 最后一段由v_return垂直降至v_home；输出保留规划方向，首尾均为同一个机库起飞点。
+    RETURN ST_MakeLine(ARRAY[v_home, v_takeoff] || v_points || ARRAY[v_return, v_home]);
+END;
+$$;
+COMMENT ON FUNCTION public.gis_uav_flight_deviation_line(geometry, double precision, double precision, double precision, geometry, boolean, integer)
+IS '构造无人机完整起飞、规划、返航和降落三维航线：输入航点Z相对机库，支持相对机库或海拔高度输出';
+
+-- =============================================================================
+-- 删除函数
+-- =============================================================================
+-- 删除旧入口和同名重载，避免数据库中残留旧定义。
+SELECT public.gis_drop_function('public.gis_uav_flight_takeoff_check');
+
+-- =============================================================================
+-- 函数介绍：gis_uav_flight_takeoff_check
+-- 主要作用：统一计划、在飞航线的高度基准并检测三维空间冲突。
+-- 处理步骤：
+--   1. 校验输入集合为JSON数组，校验R为非负有限值。
+--   2. 解析每条航线，保留原始JSON；机库位置有效时调用完整航线函数，否则直接使用原始航线。
+--   3. 按计划集合后在飞集合的顺序全局校验uav_id唯一性，一个机库只保留一条输入航线；重复项忽略并写数据库日志。
+--   4. 以第一条计划航线的有效机库位置或原始航线首点为中心建立局部AEQD投影，XY转换为米，Z按上述规则保留。
+--   5. 两个集合均完成逐项解析后，若计划集合为空，返回code=200、ischeck=true和两个空数组。
+--   6. 计划与计划只比较i<j；计划与在飞逐一比较。
+--   7. 用ST_3DDWithin按R粗筛航线对，再用ST_DumpSegments拆分航线，最终仅保留三维距离<R的航段对。
+--   8. 命中一对航段即可确认航线对冲突，并计算该航段对进入/离开R范围的位置写入points。
+--   9. 根据冲突数组统计数量，组装msg中的冲突类型数量和机库ID。
+-- 高度约定：
+--   1. gis_uav_flight_deviation_line(..., true, flight_mode)返回海拔基准的完整航线；机库位置缺失或无效时沿用原始航线。
+--   2. 位置有效时机库起飞、规划、返航和降落段均参与判断；位置缺失或无效时只检查传入的原始route。
+--   3. 不查询DEM；使用完整航线函数时加机库起飞点海拔统一基准，位置缺失或无效时直接使用原始航线高度，由调用方保证与其他计算航线同基准。
+--      机库起飞点海拔=ST_Z(uav_location)+ground_height；原规划航点海拔=原Z+机库起飞点海拔。
+--   4. 冲突严格按原始三维距离<R判定，不扩大R。
+-- =============================================================================
+
+CREATE OR REPLACE FUNCTION public.gis_uav_flight_takeoff_check(
+    p_plan_routes jsonb,
+    p_realtime_routes jsonb DEFAULT '[]'::jsonb,
+    p_buffer_radius double precision DEFAULT 0
+)
+RETURNS TABLE (
+    code integer,
+    msg text,
+    ischeck boolean,
+    plan_conflicts jsonb,
+    realtime_conflicts jsonb
+)
+LANGUAGE plpgsql
+VOLATILE
+AS $$
+DECLARE
+    -- 遍历输入项时保留集合类型、原始序号和JSON内容，便于错误定位及返回原航线。
+    v_item record;
+    v_data jsonb;
+    -- 两个数组下标一一对应，按去重后的“计划在前、在飞在后”顺序保存原始对象与计算几何。
+    v_inputs jsonb[] := ARRAY[]::jsonb[];
+    v_routes geometry[] := ARRAY[]::geometry[];
+    v_route geometry;
+    v_location geometry;
+    v_location_valid boolean := false;
+    -- v_center只由第一条保留的计划航线确定，全部航线共用v_projection，避免坐标系不同导致距离不可比。
+    v_center geometry;
+    v_projection text;
+    -- v_plan_count是去重后计划航线数量，也是在合并数组中区分计划和在飞的下标分界。
+    v_plan_count integer;
+    -- v_limit始终等于已校验的输入R；用于粗筛及严格判定，不是双方缓冲半径之和。
+    v_limit double precision;
+    v_result jsonb;
+    -- 当前候选航线对及其两个航段；航线对循环内再逐一检查双方航段组合。
+    v_pair record;
+    v_plan_segment geometry;
+    v_conflict_segment geometry;
+    -- v_boundaries保存当前冲突航段对进入、离开R范围的最近短线，供points组装使用。
+    v_boundaries geometry[];
+    v_points jsonb := '[]'::jsonb;
+    v_has_conflict boolean := false;
+    v_conflict_item jsonb;
+    -- 按航线对积累两类冲突，最终分别转换成返回的JSON数组。
+    v_plan_items jsonb[] := ARRAY[]::jsonb[];
+    v_realtime_items jsonb[] := ARRAY[]::jsonb[];
+    -- ID集合用于跨集合去重，计划航线数量只统计未重复项，不按原始JSON项数确定分界。
+    v_plan_uav_ids text[] := ARRAY[]::text[];
+    v_realtime_uav_ids text[] := ARRAY[]::text[];
+    v_uav_id text;
+    -- 重复项的忽略说明既写600日志，也在成功返回的msg中汇总展示。
+    v_duplicate_logs text[] := ARRAY[]::text[];
+    v_duplicate_log text;
+    v_duplicate_msg text := '';
+    v_plan_conflict_count integer := 0;
+    v_realtime_conflict_count integer := 0;
+    v_conflict_uav_ids text;
+    v_msg text;
+    v_log_sql text;
+BEGIN
+    -- %L按SQL字面量格式处理JSON、半径和NULL，日志中的调用SQL可用于复现本次输入。
+    v_log_sql := format(
+        'SELECT * FROM public.gis_uav_flight_takeoff_check(%L, %L, %L);',
+        p_plan_routes::text, p_realtime_routes::text, p_buffer_radius::text
+    );
+    -- 入口600日志先于参数校验，因此不合法的输入调用也会尝试记录。
+    -- PERFORM public.gis_write_error_log(600, 'gis_uav_flight_takeoff_check', v_log_sql);
+
+    -- 显式区分JSON数组、JSON null及SQL NULL，防止把错误集合当成空数组继续处理。
+    IF jsonb_typeof(p_plan_routes) IS DISTINCT FROM 'array'
+       OR jsonb_typeof(p_realtime_routes) IS DISTINCT FROM 'array' THEN
+        code := 400;
+        msg := '计划航线和在飞航线集合必须为JSON数组，空集合请传[]';
+        ischeck := false;
+        plan_conflicts := '[]'::jsonb;
+        realtime_conflicts := '[]'::jsonb;
+        RETURN NEXT;
+        RETURN;
+    END IF;
+    -- 避免NaN、Infinity；NULL不能悄悄导致所有冲突漏报。
+    IF p_buffer_radius IS NULL OR p_buffer_radius < 0
+       OR p_buffer_radius::text IN ('NaN', 'Infinity', '-Infinity') THEN
+        code := 400;
+        msg := '缓冲半径必须为非负有限值（米）';
+        ischeck := false;
+        plan_conflicts := '[]'::jsonb;
+        realtime_conflicts := '[]'::jsonb;
+        RETURN NEXT;
+        RETURN;
+    END IF;
+    -- 直接使用调用方半径，不增加距离容差；R=0时任何非负距离都不满足distance<R。
+    v_limit := p_buffer_radius;
+    v_plan_count := 0;
+
+    -- 一、按计划、在飞的顺序解析一次，原始对象和计算几何分别保存。
+    -- group_order确保计划集合优先，同一集合内按ord保留输入顺序，因此跨集合重复时计划项优先。
+    FOR v_item IN
+        SELECT '计划' AS kind, p.ord, p.data, 1 AS group_order
+        FROM jsonb_array_elements(p_plan_routes) WITH ORDINALITY AS p(data, ord)
+        UNION ALL
+        SELECT '在飞', r.ord, r.data, 2
+        FROM jsonb_array_elements(p_realtime_routes) WITH ORDINALITY AS r(data, ord)
+        ORDER BY group_order, ord
+    LOOP
+        BEGIN
+            -- 每项先校验对象和机库ID，再判断重复；重复项直接忽略，不继续解析它的route或机库参数。
+            v_data := v_item.data;
+            IF jsonb_typeof(v_data) IS DISTINCT FROM 'object' THEN
+                RAISE EXCEPTION '航线项必须为JSON对象';
+            END IF;
+            IF COALESCE(jsonb_typeof(v_data->'uav_id'), 'null') NOT IN ('string', 'number')
+               OR btrim(v_data->>'uav_id') = '' THEN
+                RAISE EXCEPTION 'uav_id必须为非空字符串或数字';
+            END IF;
+            -- 数字ID与字符串ID统一按文本比较；首尾空白不参与唯一性判断，返回原始JSON时仍保留原值。
+            v_uav_id := btrim(v_data->>'uav_id');
+            IF v_uav_id = ANY(v_plan_uav_ids) OR v_uav_id = ANY(v_realtime_uav_ids) THEN
+                v_duplicate_log := format(
+                    '%s航线集合第%s项uav_id=%s重复，已忽略后出现的航线，保留先出现的航线',
+                    v_item.kind, v_item.ord, v_uav_id
+                );
+                -- 重复项单独写600日志；CONTINUE保留先出现项，不覆盖已保存的航线。
+                PERFORM public.gis_write_error_log(
+                    600, 'gis_uav_flight_takeoff_check: ' || v_duplicate_log, v_log_sql
+                );
+                v_duplicate_logs := array_append(v_duplicate_logs, v_duplicate_log);
+                CONTINUE;
+            END IF;
+            -- 仅非重复项进入ID集合与数量统计，保证后续v_inputs/v_routes中的计划分界一致。
+            IF v_item.kind = '计划' THEN
+                v_plan_uav_ids := array_append(v_plan_uav_ids, v_uav_id);
+                v_plan_count := v_plan_count + 1;
+            ELSE
+                v_realtime_uav_ids := array_append(v_realtime_uav_ids, v_uav_id);
+            END IF;
+            -- route为必填项；解析后须是有效且非空的线几何，不能用点、面或缺失航线参与检查。
+            IF jsonb_typeof(v_data->'route') IS DISTINCT FROM 'object' THEN
+                RAISE EXCEPTION 'route必须为GeoJSON三维航线对象';
+            END IF;
+            v_route := public.gis_geojson_to_geom((v_data->'route')::text);
+            IF v_route IS NULL OR ST_IsEmpty(v_route)
+               OR GeometryType(v_route) NOT IN ('LINESTRING', 'MULTILINESTRING')
+               OR NOT ST_IsValid(v_route) THEN
+                RAISE EXCEPTION 'route必须为有效且非空的三维LineString或MultiLineString';
+            END IF;
+            -- 逐点校验经纬度与Z；此处要求原航点高度非负，补齐后转换成的海拔高度不在这里重新限制。
+            IF ST_SRID(v_route) NOT IN (0, 4326) OR EXISTS (
+                SELECT 1 FROM ST_DumpPoints(v_route) d
+                WHERE NOT (ST_X(d.geom) BETWEEN -180 AND 180)
+                   OR NOT (ST_Y(d.geom) BETWEEN -90 AND 90)
+                   OR ST_Z(d.geom) IS NULL OR ST_Z(d.geom) < 0
+                   OR ST_Z(d.geom)::text IN ('NaN', 'Infinity', '-Infinity')
+            ) THEN
+                RAISE EXCEPTION 'route必须使用WGS84经纬度并包含非负有限的三维高度';
+            END IF;
+            -- 整条非空仍可能含空部件，须检查MultiLineString的每个部件。
+            IF EXISTS (
+                SELECT 1
+                FROM ST_Dump(v_route) d
+                WHERE ST_IsEmpty(d.geom)
+            ) THEN
+                RAISE EXCEPTION 'MultiLineString航线不能包含空航段';
+            END IF;
+            -- 按部件路径顺序比较上一部件末点与当前部件首点，XYZ必须完全衔接，不采用距离容差。
+            IF EXISTS (
+                SELECT 1
+                FROM (
+                    SELECT d.geom,
+                           lag(d.geom) OVER (ORDER BY d.path) AS previous_geom
+                    FROM ST_Dump(v_route) d
+                ) parts
+                WHERE previous_geom IS NOT NULL
+                  AND (
+                      ST_X(ST_EndPoint(previous_geom)) <> ST_X(ST_StartPoint(geom))
+                      OR ST_Y(ST_EndPoint(previous_geom)) <> ST_Y(ST_StartPoint(geom))
+                      OR ST_Z(ST_EndPoint(previous_geom)) <> ST_Z(ST_StartPoint(geom))
+                  )
+            ) THEN
+                RAISE EXCEPTION 'MultiLineString航线各段必须按飞行顺序在三维空间首尾衔接';
+            END IF;
+
+            -- 计划和在飞航线使用同一套机库、起飞高度及飞行模式字段。
+            -- 机库位置缺失、格式错误或不满足PointZ要求时，跳过完整起降航线构造，直接使用原始航线。
+            v_location := NULL;
+            BEGIN
+                v_location := public.gis_geojson_to_geom((v_data->'uav_location')::text);
+            EXCEPTION WHEN OTHERS THEN
+                -- 机库位置是可选信息，解析失败只触发沿用原航线，不把该航线整体判为参数错误。
+                v_location := NULL;
+            END;
+            v_location_valid := false;
+            IF v_location IS NOT NULL
+               AND NOT ST_IsEmpty(v_location)
+               AND GeometryType(v_location) = 'POINT' THEN
+                IF ST_SRID(v_location) IN (0, 4326)
+                   AND ST_X(v_location) BETWEEN -180 AND 180
+                   AND ST_Y(v_location) BETWEEN -90 AND 90
+                   AND ST_Z(v_location) IS NOT NULL
+                   AND ST_Z(v_location)::text NOT IN ('NaN', 'Infinity', '-Infinity') THEN
+                    v_location_valid := true;
+                END IF;
+            END IF;
+            IF v_location_valid THEN
+                -- true要求公共函数输出海拔航线；返航高度及飞行模式仅在字段缺省时取默认值。
+                -- 机库距地高度、安全高度等参数由公共函数校验，异常由本项外层捕获并返回400。
+                v_route := public.gis_uav_flight_deviation_line(
+                    v_location,
+                    (v_data->>'ground_height')::double precision,
+                    (v_data->>'safe_height')::double precision,
+                    CASE WHEN v_data ? 'return_height' THEN (v_data->>'return_height')::double precision
+                         ELSE (v_data->>'safe_height')::double precision END,
+                    v_route,
+                    true,
+                    CASE WHEN v_data ? 'flight_mode' THEN (v_data->>'flight_mode')::integer ELSE 1 END
+                );
+            END IF;
+            -- 第一条保留的计划航线确定共用投影中心；没有有效机库时，选该航线按路径顺序的首点。
+            IF v_item.kind = '计划' AND v_center IS NULL THEN
+                IF v_location_valid THEN
+                    v_center := v_location;
+                ELSE
+                    SELECT d.geom
+                    INTO v_center
+                    FROM ST_DumpPoints(v_route) d
+                    ORDER BY d.path
+                    LIMIT 1;
+                END IF;
+            END IF;
+            -- 原始JSON用于输出，补齐后的geometry仅用于计算；二者保持相同数组下标。
+            v_inputs := array_append(v_inputs, v_data);
+            v_routes := array_append(v_routes, v_route);
+        EXCEPTION WHEN OTHERS THEN
+            -- 任一非重复航线解析或补齐失败即结束整次校验，返回集合类型、原始序号及数据库错误原因。
+            code := 400;
+            msg := format('%s航线集合第%s项：%s', v_item.kind, v_item.ord, SQLERRM);
+            ischeck := false;
+            plan_conflicts := '[]'::jsonb;
+            realtime_conflicts := '[]'::jsonb;
+            RETURN NEXT;
+            RETURN;
+        END;
+    END LOOP;
+
+    IF cardinality(v_duplicate_logs) > 0 THEN
+        v_duplicate_msg := '；已忽略重复航线：' || array_to_string(v_duplicate_logs, '；');
+    END IF;
+
+    -- 没有计划航线便没有需要比较的航线对；在飞集合已在上方完成解析，不再两两互查。
+    IF v_plan_count = 0 THEN
+        code := 200;
+        msg := '校验完成：未发现冲突' || v_duplicate_msg;
+        ischeck := true;
+        plan_conflicts := '[]'::jsonb;
+        realtime_conflicts := '[]'::jsonb;
+        RETURN NEXT;
+        RETURN;
+    END IF;
+    -- AEQD以当前中心建立局部米制XY坐标，已有的Z高度按米保留，用于后续三维距离计算。
+    v_projection := format(
+        '+proj=aeqd +lat_0=%s +lon_0=%s +datum=WGS84 +units=m +no_defs',
+        ST_Y(v_center), ST_X(v_center)
+    );
+
+    -- 二、每条计算航线只投影一次；逐航段判断冲突，暂不计算交点。
+    FOR v_pair IN
+    -- MATERIALIZED复用投影结果，避免在航线配对、航段拆分时重复转换同一条航线。
+    WITH routes AS MATERIALIZED (
+        SELECT r.ord, v_inputs[r.ord::integer] AS original,
+               ST_Transform(r.geom, v_projection) AS geom
+        FROM unnest(v_routes) WITH ORDINALITY AS r(geom, ord)
+    ), pairs AS MATERIALIZED (
+        -- a始终是计划航线；a.ord<b.ord排除自身及反向重复对，也自然排除了在飞与在飞的配对。
+        -- ST_3DDWithin按distance<=R粗筛，最终是否冲突由下方航段三维距离<R决定。
+        SELECT a.ord AS plan_ord, b.ord AS conflict_ord,
+               CASE WHEN b.ord <= v_plan_count THEN 'plan_conflicts'
+                    ELSE 'realtime_conflicts' END AS kind,
+               a.original AS plan_input, b.original AS conflict_input
+        FROM routes a JOIN routes b ON a.ord < b.ord
+        WHERE a.ord <= v_plan_count AND ST_3DDWithin(a.geom, b.geom, v_limit)
+    ), segments AS MATERIALIZED (
+        -- 只拆分候选航线；d.path保留部件及航段顺序，起飞、返航、降落段若已补齐也一并参与。
+        SELECT r.ord, d.path AS segment_path, d.geom
+        FROM routes r CROSS JOIN LATERAL ST_DumpSegments(r.geom) d
+        WHERE EXISTS (SELECT 1 FROM pairs p WHERE r.ord IN (p.plan_ord, p.conflict_ord))
+    ), segment_arrays AS (
+        -- 每条航线的航段按原路径顺序组成数组，后续FOREACH据此遍历航段对。
+        SELECT ord, array_agg(geom ORDER BY segment_path) AS geoms
+        FROM segments
+        GROUP BY ord
+    )
+    SELECT p.*, a.geoms AS plan_segments, b.geoms AS conflict_segments
+    FROM pairs p
+    JOIN segment_arrays a ON a.ord = p.plan_ord
+    JOIN segment_arrays b ON b.ord = p.conflict_ord
+    ORDER BY p.plan_ord, p.conflict_ord
+    LOOP
+        -- 每条航线对单独记录是否命中，并重置交点明细容器。
+        v_has_conflict := false;
+        v_boundaries := ARRAY[]::geometry[];
+        v_points := '[]'::jsonb;
+        FOREACH v_plan_segment IN ARRAY v_pair.plan_segments LOOP
+            FOREACH v_conflict_segment IN ARRAY v_pair.conflict_segments LOOP
+                -- 直接比较三维最短距离，严格排除仅接触R边界的航段对。
+                IF ST_3DDistance(v_plan_segment, v_conflict_segment) >= v_limit THEN
+                    CONTINUE;
+                END IF;
+
+                -- 交点及进入/离开边界计算：沿计划航段求进入、离开R范围的位置。
+                -- 沿计划航段到对方线段的距离为凸函数，因此<R的部分形成一个连续区间。
+                -- 以最近点为已知内点，向计划航段首、尾分别查找区间两端，不按返回点坐标重新排序。
+                -- 每侧最多二分64次，沿计划航段的搜索区间不大于0.00000001米时提前结束。
+                DECLARE
+                    v_first geometry := ST_StartPoint(v_plan_segment);
+                    v_last geometry := ST_EndPoint(v_plan_segment);
+                    -- 最近短线的方向与传参顺序一致：起点在计划航段，终点在冲突航段。
+                    v_nearest_line geometry := ST_3DShortestLine(v_plan_segment, v_conflict_segment);
+                    v_nearest_point geometry;
+                    v_inside_point geometry;
+                    v_probe geometry;
+                    v_length double precision := ST_3DLength(v_plan_segment);
+                    v_dx double precision := ST_X(v_last) - ST_X(v_first);
+                    v_dy double precision := ST_Y(v_last) - ST_Y(v_first);
+                    v_dz double precision := ST_Z(v_last) - ST_Z(v_first);
+                    -- t=0为计划航段首点，t=1为末点；inside/outside分别维护范围内、范围外的搜索端点。
+                    v_nearest_t double precision := 0;
+                    v_inside_t double precision;
+                    v_outside_t double precision;
+                    v_middle_t double precision;
+                    v_side integer;
+                    v_iteration integer;
+                BEGIN
+                    -- 粗筛包含边界，此处排除最短距离>=R的航段对；仅相切或整段贴着R边界都不产生冲突。
+                    IF v_nearest_line IS NULL OR ST_3DLength(v_nearest_line) >= v_limit THEN
+                        CONTINUE;
+                    END IF;
+                    -- 通过严格距离检查后再确认该航线对冲突，并记录本航段对的进入/离开点对。
+                    v_has_conflict := true;
+                    -- 最短线起点位于计划航段，终点位于对方航段；起点是距离严格<R的已知内点。
+                    v_nearest_point := ST_StartPoint(v_nearest_line);
+                    IF v_length > 0 THEN
+                        -- 用三维长度比例得到最近点在线段上的参数t，限定到[0,1]以消除微小计算越界。
+                        v_nearest_t := greatest(0::double precision, least(1::double precision,
+                            ST_3DDistance(v_first, v_nearest_point) / v_length));
+                    END IF;
+                    -- 零长度航段保留t=0，避免除零；两侧都返回同一个位置。
+                    FOR v_side IN 1..2 LOOP
+                        -- 第一侧求进入位置，第二侧求离开位置；端点本身在R内时直接保留该端点。
+                        v_probe := CASE WHEN v_side = 1 THEN v_first ELSE v_last END;
+                        IF ST_3DDistance(v_probe, v_conflict_segment) >= v_limit THEN
+                            -- 当前端点位于范围外或边界上，以它为外点、最近点为内点建立搜索区间。
+                            v_inside_t := v_nearest_t;
+                            v_outside_t := CASE WHEN v_side = 1 THEN 0 ELSE 1 END;
+                            v_inside_point := v_nearest_point;
+                            FOR v_iteration IN 1..64 LOOP
+                                EXIT WHEN abs(v_inside_t - v_outside_t) * v_length <= 0.00000001;
+                                v_middle_t := (v_inside_t + v_outside_t) / 2;
+                                -- 沿计划航段的XYZ方向向量插值，保证倾斜和垂直航段也按三维位置求解。
+                                v_probe := ST_Translate(v_first, v_dx * v_middle_t, v_dy * v_middle_t, v_dz * v_middle_t);
+                                -- 只有严格<R的探测点才更新内点，距离等于R时更新外点。
+                                IF ST_3DDistance(v_probe, v_conflict_segment) < v_limit THEN
+                                    v_inside_t := v_middle_t;
+                                    v_inside_point := v_probe;
+                                ELSE
+                                    v_outside_t := v_middle_t;
+                                END IF;
+                            END LOOP;
+                            -- 返回仍满足<R的内侧近似点，而不是最后一次可能位于外侧的探测点。
+                            v_probe := v_inside_point;
+                        END IF;
+                        -- 为当前进入/离开位置重新求对方最近点；同一航段对按开始、结束顺序连续追加两条短线。
+                        v_boundaries := array_append(v_boundaries,
+                            ST_3DShortestLine(v_probe, v_conflict_segment));
+                    END LOOP;
+                END;
+                EXIT;
+            END LOOP;
+            EXIT WHEN v_has_conflict;
+        END LOOP;
+        -- 候选航线对若只有边界接触，所有航段都会被严格判定排除，此时整对不计入冲突。
+        IF NOT v_has_conflict THEN
+            CONTINUE;
+        END IF;
+
+        -- 每两条短线为同一航段对的开始、结束；保持航段与端点的原有顺序。
+        -- 所有点对直接聚合为一个数组，不再按航段对嵌套分组；无明细时返回[]。
+        SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                   -- 两端点各自转回WGS84 PointZ；坐标最多9位小数，距离仍来自转换前的米制短线。
+                   'plan_point', ST_AsGeoJSON(ST_Transform(ST_StartPoint(s.line), v_projection, 4326), 9, 0)::jsonb,
+                   'conflict_point', ST_AsGeoJSON(ST_Transform(ST_EndPoint(s.line), v_projection, 4326), 9, 0)::jsonb,
+                   -- 近零距离显示为0只影响返回值，航段是否冲突已在前面的严格<R判断中确定。
+                   'distance_m', CASE WHEN ST_3DLength(s.line) <= 0.0000001 THEN 0::double precision
+                                      ELSE ST_3DLength(s.line) END
+               ) ORDER BY s.ord), '[]'::jsonb)
+        INTO v_points
+        FROM unnest(v_boundaries) WITH ORDINALITY s(line, ord);
+
+        -- 每条航线对只生成一条冲突记录，附双方原始route及本航段对的进入/离开点。
+        v_conflict_item := jsonb_build_object(
+            'route_type', CASE WHEN v_pair.kind = 'plan_conflicts' THEN '计划航线冲突' ELSE '在飞航线冲突' END,
+            'plan_uav_id', v_pair.plan_input->'uav_id',
+            'plan_route', v_pair.plan_input->'route',
+            'conflict_uav_id', v_pair.conflict_input->'uav_id',
+            'conflict_route', v_pair.conflict_input->'route',
+            'points', v_points
+        );
+        IF v_pair.kind = 'plan_conflicts' THEN
+            v_plan_items := array_append(v_plan_items, v_conflict_item);
+        ELSE
+            v_realtime_items := array_append(v_realtime_items, v_conflict_item);
+        END IF;
+    END LOOP;
+    -- 三、按航线对汇总两类结果；空的PL/pgSQL数组转换为[]，冲突数量不按points的个数统计。
+    v_result := jsonb_build_object('plan_conflicts', to_jsonb(v_plan_items),
+                                  'realtime_conflicts', to_jsonb(v_realtime_items));
+    v_plan_conflict_count := jsonb_array_length(v_result->'plan_conflicts');
+    v_realtime_conflict_count := jsonb_array_length(v_result->'realtime_conflicts');
+
+    IF v_plan_conflict_count + v_realtime_conflict_count = 0 THEN
+        v_msg := '校验完成：未发现冲突' || v_duplicate_msg;
+        code := 200;
+        msg := v_msg;
+        ischeck := true;
+        plan_conflicts := v_result->'plan_conflicts';
+        realtime_conflicts := v_result->'realtime_conflicts';
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    -- 汇总两类冲突中的双方机库ID，去重并按文本排序，避免同一机库参与多对冲突时在msg中反复出现。
+    SELECT string_agg(uav_id, ', ' ORDER BY uav_id)
+    INTO v_conflict_uav_ids
+    FROM (
+        SELECT DISTINCT item->>'plan_uav_id' AS uav_id
+        FROM jsonb_array_elements((v_result->'plan_conflicts') || (v_result->'realtime_conflicts')) AS e(item)
+        UNION
+        SELECT DISTINCT item->>'conflict_uav_id' AS uav_id
+        FROM jsonb_array_elements((v_result->'plan_conflicts') || (v_result->'realtime_conflicts')) AS e(item)
+    ) ids
+    WHERE uav_id IS NOT NULL AND uav_id <> '';
+
+    -- 发现冲突仍表示校验执行完成，所以code=200、ischeck=false，详细数量与机库写入msg。
+    v_msg := format(
+        '校验完成：发现%s条冲突（计划与计划%s条，计划与在飞%s条），机库ID：%s',
+        v_plan_conflict_count + v_realtime_conflict_count,
+        v_plan_conflict_count,
+        v_realtime_conflict_count,
+        COALESCE(v_conflict_uav_ids, '未提供')
+    ) || v_duplicate_msg;
+    code := 200;
+    msg := v_msg;
+    ischeck := false;
+    plan_conflicts := v_result->'plan_conflicts';
+    realtime_conflicts := v_result->'realtime_conflicts';
+    RETURN NEXT;
+    RETURN;
+EXCEPTION
+    WHEN OTHERS THEN
+        -- 兜底处理入口日志、投影、距离计算及结果组装等外层异常，不把执行失败当作无冲突。
+        code := 500;
+        msg := format('执行异常：%s', SQLERRM);
+        ischeck := false;
+        plan_conflicts := '[]'::jsonb;
+        realtime_conflicts := '[]'::jsonb;
+        RETURN NEXT;
+        RETURN;
+END;
+$$;
+
+COMMENT ON FUNCTION public.gis_uav_flight_takeoff_check(jsonb, jsonb, double precision)
+IS '一键起飞三维航线冲突检查：以中心线三维距离<R判断冲突，不含边界，R=0时不判冲突，points返回命中航段对的进入/离开点';
+
